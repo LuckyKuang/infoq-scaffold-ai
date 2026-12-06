@@ -10,6 +10,6 @@
   },
   "devDependencies": {
     "chrome-devtools-mcp": "1.13.0",
-    "playwright": "1.65.1"
+    "playwright": "1.65.2"
   }
 }
