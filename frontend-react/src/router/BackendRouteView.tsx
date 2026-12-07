@@ -44,7 +44,13 @@ export default function BackendRouteView() {
   }
 
   if (componentName === 'ParentView') {
-    return <Navigate to="/404" replace />;
+    // 目录型菜单本身被摊平：跳转到首个子路由，避免直接访问目录路径时落到 404
+    return routeDef?.redirect ? <Navigate to={routeDef.redirect} replace /> : <Navigate to="/404" replace />;
+  }
+
+  // 目录型菜单没有组件：跳转到首个子路由，避免直接访问目录路径时落到 404
+  if (!routeDef?.component && routeDef?.redirect) {
+    return <Navigate to={routeDef.redirect} replace />;
   }
 
   if (componentName === 'InnerLink') {

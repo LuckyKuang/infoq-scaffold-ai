@@ -447,8 +447,8 @@ mysql_query() {
 
 mysql_exec_root() {
   local sql="$1"
-  if ! printf "SET SESSION sql_mode='NO_BACKSLASH_ESCAPES';\n%s\n" "${sql}" |
-    compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot' >/dev/null 2>&1; then
+  if ! printf "SET SESSION sql_mode='NO_BACKSLASH_ESCAPES';\nSET NAMES utf8mb4;\n%s\n" "${sql}" |
+    compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot --default-character-set=utf8mb4' >/dev/null 2>&1; then
     echo "[backend] MySQL 更新失败（SQL 与凭据未输出），请按受控数据库诊断流程核查" >&2
     return 1
   fi

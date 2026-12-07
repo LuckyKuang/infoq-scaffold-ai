@@ -121,7 +121,7 @@ describe('store/permission generateRoutes', () => {
     );
 
     expect(rewriteRoutes.length).toBe(3);
-    expect(rewriteRoutes.find((route: RouteNode) => route.path === '/nested')?.children?.[0]?.path).toBe('parent/notice');
+    expect(rewriteRoutes.find((route: RouteNode) => route.path === '/nested')?.children?.some((child: RouteNode) => child.path === 'parent/notice')).toBe(true);
     expect(store.getRoutes()[0].path).toBe('/const-home');
     expect(store.getSidebarRoutes()[0].path).toBe('/const-home');
     expect(store.getDefaultRoutes()[0].path).toBe('/const-home');
@@ -134,5 +134,43 @@ describe('store/permission generateRoutes', () => {
 
     expect(storeFromHook.$id).toBe('permission');
     expect(storeFromHook.$id).toBe(directStore.$id);
+  });
+
+  it('rewrites component-less directory menus to a parent view with first child redirect', async () => {
+    type DirectoryNode = {
+      path: string;
+      component?: unknown;
+      redirect?: ((to: { path: string }) => string) | string;
+      children?: DirectoryNode[];
+    };
+
+    permissionStoreMocks.getRouters.mockResolvedValueOnce({
+      data: [
+        {
+          path: '/system',
+          name: 'System',
+          children: [
+            {
+              path: 'log',
+              name: 'Log',
+              component: 'ParentView',
+              children: [{ path: 'operLog', name: 'OperLog', component: 'monitor/operLog/index', meta: { title: '操作日志' } }]
+            }
+          ]
+        }
+      ]
+    });
+
+    const store = permissionMod.usePermissionStore();
+    const rewriteRoutes = (await store.generateRoutes()) as DirectoryNode[];
+    const systemRoute = rewriteRoutes.find((route) => route.path === '/system');
+    const directoryRedirect = systemRoute?.children?.find((route) => route.path === 'log');
+
+    // ParentView 目录被摊平后应保留一条只做重定向的记录
+    expect(directoryRedirect?.component).toBeUndefined();
+    expect(typeof directoryRedirect?.redirect).toBe('function');
+    expect((directoryRedirect?.redirect as (to: { path: string }) => string)({ path: '/system/log' })).toBe(
+      '/system/log/operLog'
+    );
   });
 });

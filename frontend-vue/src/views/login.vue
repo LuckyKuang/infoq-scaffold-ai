@@ -157,7 +157,10 @@ const handleLogin = () => {
         loading.value = false;
       } else {
         loading.value = false;
-        ElMessage.error(err instanceof Error ? err.message : '登录失败，请重试');
+        // 拦截器已提示过的错误不再重复弹窗
+        if (!(err as { notified?: boolean })?.notified) {
+          ElMessage.error(err instanceof Error ? err.message : '登录失败，请重试');
+        }
         // 重新获取验证码
         if (captchaEnabled.value) {
           await getCode();

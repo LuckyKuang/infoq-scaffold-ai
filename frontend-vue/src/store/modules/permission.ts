@@ -104,6 +104,11 @@ export const usePermissionStore = defineStore('permission', () => {
         route.component = ParentView;
       } else if (route.component?.toString() === 'InnerLink') {
         route.component = InnerLink;
+      } else if (!route.component && route.children && route.children.length) {
+        // 目录型菜单（menu_type=M）没有组件，落到 404 视图；改为父级容器并跳转首个子菜单
+        route.component = ParentView;
+        const firstChild = route.children[0];
+        route.redirect = (to: { path: string }) => `${to.path.replace(/\/$/, '')}/${String(firstChild.path).replace(/^\//, '')}`;
       } else {
         route.component = loadView(String(route.component || ''), route.name as string);
       }
@@ -111,7 +116,10 @@ export const usePermissionStore = defineStore('permission', () => {
         route.children = filterAsyncRouter(route.children, route, type);
       } else {
         delete route.children;
-        delete route.redirect;
+        // 只做重定向的目录记录必须保留 redirect 函数
+        if (typeof route.redirect !== 'function') {
+          delete route.redirect;
+        }
       }
       return true;
     });
@@ -121,6 +129,13 @@ export const usePermissionStore = defineStore('permission', () => {
     childrenMap.forEach((el) => {
       el.path = lastRouter ? lastRouter.path + '/' + el.path : el.path;
       if (el.children && el.children.length && el.component?.toString() === 'ParentView') {
+        // 父级菜单本身会被摊平，保留一条只做重定向的记录，避免直接访问目录路径落到 404
+        const firstChildPath = String(el.children[0].path).replace(/^\//, '');
+        children.push({
+          path: el.path,
+          meta: el.meta,
+          redirect: (to: { path: string }) => `${to.path.replace(/\/$/, '')}/${firstChildPath}`
+        } as unknown as RouteRecordRaw);
         children = children.concat(filterChildren(el.children, el));
       } else {
         children.push(el);
