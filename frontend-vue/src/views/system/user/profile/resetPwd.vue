@@ -61,12 +61,23 @@ const rules = ref({
 
 /** 提交按钮 */
 const submit = () => {
-  pwdRef.value?.validate(async (valid: boolean) => {
-    if (valid) {
-      await updateUserPwd(user.value.oldPassword, user.value.newPassword);
-      proxy?.$modal.msgSuccess('修改成功');
+  const form = pwdRef.value;
+  if (!form) {
+    return;
+  }
+  // Element Plus 校验失败会拒绝返回的 Promise；统一吞掉拒绝，避免未处理异常
+  const result = form.validate((valid: boolean) => {
+    if (!valid) {
+      return;
     }
+    void updateUserPwd(user.value.oldPassword, user.value.newPassword).then(
+      () => proxy?.$modal.msgSuccess('修改成功'),
+      () => undefined // 拦截器已提示失败原因
+    );
   });
+  if (result && typeof (result as Promise<boolean>).catch === 'function') {
+    (result as Promise<boolean>).catch(() => undefined);
+  }
 };
 /** 关闭按钮 */
 const close = () => {
