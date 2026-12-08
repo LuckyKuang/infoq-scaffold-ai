@@ -11,6 +11,7 @@ export default {
     login: 'Login',
     logging: 'Logging...',
     code: 'Verification Code',
+    refreshCode: 'Refresh code',
     rememberUsername: 'Remember username',
     switchRegisterPage: 'Sign up now',
     switchForgotPasswordPage: 'Forgot password',

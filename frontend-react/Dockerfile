@@ -49,4 +49,4 @@ COPY --from=builder /infoq/react/dist/ /usr/share/nginx/html/
 # 默认容器监听 80，部署时可通过 -e NGINX_PORT=8081 -p 8081:8081 覆盖
 EXPOSE 80
 
-CMD ["sh", "-c", "printf '%s\n' 'server {' \"    listen ${NGINX_PORT};\" '    server_name _;' '    root /usr/share/nginx/html;' '    index index.html;' '' '    location / {' '        try_files $uri $uri/ /index.html;' '    }' '}' > /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'"]
+CMD ["sh", "-c", "printf '%s\n' 'server {' \"    listen ${NGINX_PORT};\" '    server_name _;' '    root /usr/share/nginx/html;' '    index index.html;' '' '    location ^~ /assets/ {' '        try_files $uri =404;' '    }' '' '    location = /index.html {' '        add_header Cache-Control \"no-cache, no-store, must-revalidate\";' '    }' '' '    location / {' '        try_files $uri $uri/ /index.html;' '    }' '}' > /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'"]

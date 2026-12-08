@@ -13,7 +13,7 @@ export type LayoutSetting = {
 };
 
 export const defaultLayoutSettings: LayoutSetting = {
-  theme: '#409EFF',
+  theme: '#1F6FD0',
   sideTheme: 'theme-dark',
   topNav: false,
   tagsView: true,

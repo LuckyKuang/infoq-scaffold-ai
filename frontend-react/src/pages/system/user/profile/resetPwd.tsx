@@ -55,10 +55,17 @@ export default function ResetPwd() {
         <Button
           type="primary"
           onClick={async () => {
-            const values = await form.validateFields();
-            await updateUserPwd(values.oldPassword, values.newPassword);
-            modal.msgSuccess('修改成功');
-            form.resetFields();
+            const values = await form.validateFields().catch(() => null);
+            if (!values) {
+              return;
+            }
+            try {
+              await updateUserPwd(values.oldPassword, values.newPassword);
+              modal.msgSuccess('修改成功');
+              form.resetFields();
+            } catch {
+              // 拦截器已提示失败原因，避免未处理的 Promise 拒绝
+            }
           }}
         >
           保存

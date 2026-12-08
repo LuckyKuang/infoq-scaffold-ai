@@ -8,9 +8,9 @@
       <template v-if="appStore.device !== 'mobile'">
         <search-menu ref="searchMenuRef" />
         <el-tooltip content="搜索" effect="dark" placement="bottom">
-          <div class="right-menu-item hover-effect" @click="openSearchMenu">
-            <svg-icon class-name="search-icon" icon-class="search" />
-          </div>
+          <button type="button" class="right-menu-item hover-effect" aria-label="搜索菜单" @click="openSearchMenu">
+            <svg-icon class-name="search-icon" icon-class="search" aria-hidden="true" />
+          </button>
         </el-tooltip>
         <!-- 消息 -->
         <el-tooltip :content="proxy.$t('navbar.message')" effect="dark" placement="bottom">
@@ -18,7 +18,14 @@
             <el-popover placement="bottom" trigger="click" transition="el-zoom-in-top" :width="300" :persistent="false" @show="noticeStore.refresh()">
               <template #reference>
                 <el-badge :value="newNotice > 0 ? newNotice : ''" :max="99">
-                  <div class="right-menu-item hover-effect" style="display: block"><svg-icon icon-class="message" /></div>
+                  <button
+                    type="button"
+                    class="right-menu-item hover-effect"
+                    style="display: block"
+                    :aria-label="newNotice > 0 ? `通知，${newNotice} 条未读` : '通知'"
+                  >
+                    <svg-icon icon-class="message" aria-hidden="true" />
+                  </button>
                 </el-badge>
               </template>
               <template #default>
@@ -45,9 +52,17 @@
       </template>
       <div class="avatar-container">
         <el-dropdown class="right-menu-item hover-effect" trigger="click" @command="handleCommand">
-          <div class="avatar-wrapper">
-            <img :src="userStore.avatar" class="user-avatar" />
-            <el-icon><caret-bottom /></el-icon>
+          <div
+            class="avatar-wrapper"
+            role="button"
+            tabindex="0"
+            aria-label="打开用户菜单"
+            aria-haspopup="menu"
+            @keydown.enter.prevent="($event.target as HTMLElement).click()"
+            @keydown.space.prevent="($event.target as HTMLElement).click()"
+          >
+            <img :src="userStore.avatar" class="user-avatar" alt="" />
+            <el-icon aria-hidden="true"><caret-bottom /></el-icon>
           </div>
           <template #dropdown>
             <el-dropdown-menu>
@@ -156,14 +171,14 @@ onMounted(() => {
 }
 
 .navbar {
-  height: 50px;
+  height: var(--iq-header-h);
   overflow: hidden;
   position: relative;
   //background: #fff;
   box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
 
   .hamburger-container {
-    line-height: 46px;
+    line-height: calc(var(--iq-header-h) - 10px);
     height: 100%;
     float: left;
     cursor: pointer;
@@ -192,20 +207,19 @@ onMounted(() => {
   .right-menu {
     float: right;
     height: 100%;
-    line-height: 50px;
+    line-height: var(--iq-header-h);
     display: flex;
-
-    &:focus {
-      outline: none;
-    }
 
     .right-menu-item {
       display: inline-block;
       padding: 0 8px;
       height: 100%;
       font-size: 18px;
-      color: #5a5e66;
+      color: var(--iq-content-secondary);
       vertical-align: text-bottom;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
 
       &.hover-effect {
         cursor: pointer;

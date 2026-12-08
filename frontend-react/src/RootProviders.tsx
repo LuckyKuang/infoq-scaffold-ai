@@ -8,6 +8,9 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import { useAppStore } from '@/store/modules/app';
 import { useSettingsStore } from '@/store/modules/settings';
 
+const FONT_FAMILY =
+  '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif';
+
 export default function RootProviders() {
   const language = useAppStore((state) => state.language);
   const size = useAppStore((state) => state.size);
@@ -17,9 +20,9 @@ export default function RootProviders() {
     () => ({
       token: {
         colorPrimary: primary,
-        borderRadius: 8,
-        borderRadiusLG: 12,
-        fontFamily: 'Helvetica Neue, Helvetica, PingFang SC, Hiragino Sans GB, Microsoft YaHei, Arial, sans-serif',
+        borderRadius: 6,
+        borderRadiusLG: 10,
+        fontFamily: FONT_FAMILY,
         ...(dark ? {} : { colorBgLayout: '#f5f7f9' })
       },
       algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm
@@ -35,13 +38,15 @@ export default function RootProviders() {
     document.documentElement.style.setProperty('--current-color', primary);
     document.documentElement.style.setProperty('--table-header-bg', dark ? designToken.colorBgContainer : '#f8f8f9');
     document.documentElement.style.setProperty('--table-header-text', dark ? designToken.colorText : '#515a6e');
-    document.documentElement.style.setProperty('--btn-primary-bg', dark ? designToken.colorPrimaryBg : designToken.colorPrimary);
-    document.documentElement.style.setProperty('--btn-primary-border', dark ? designToken.colorPrimaryBorder : designToken.colorPrimary);
-    document.documentElement.style.setProperty('--btn-primary-hover-bg', dark ? designToken.colorPrimaryBgHover : designToken.colorPrimaryHover);
-    document.documentElement.style.setProperty('--btn-primary-hover-border', dark ? designToken.colorPrimaryBorderHover : designToken.colorPrimaryHover);
+    // 实心按钮底色统一取主色本身：暗色下 colorPrimaryBg 是浅底 token，
+    // 用作实心面会让按钮变成浅色块并削弱白字对比度
+    document.documentElement.style.setProperty('--btn-primary-bg', designToken.colorPrimary);
+    document.documentElement.style.setProperty('--btn-primary-border', designToken.colorPrimary);
+    document.documentElement.style.setProperty('--btn-primary-hover-bg', designToken.colorPrimaryHover);
+    document.documentElement.style.setProperty('--btn-primary-hover-border', designToken.colorPrimaryHover);
     document.body.style.backgroundColor = designToken.colorBgLayout;
     document.body.style.color = designToken.colorText;
-    document.body.style.fontFamily = 'Helvetica Neue, Helvetica, PingFang SC, Hiragino Sans GB, Microsoft YaHei, Arial, sans-serif';
+    document.body.style.fontFamily = FONT_FAMILY;
   }, [
     dark,
     designToken.colorBgContainer,

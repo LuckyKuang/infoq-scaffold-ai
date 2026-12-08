@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | 主题入口 | `frontend-react/src/RootProviders.tsx` | `frontend-vue/src/layout/components/Settings/index.vue`、`src/utils/theme.ts` |
 | 全局样式 | `frontend-react/src/styles/index.scss` | `frontend-vue/src/assets/styles/index.scss`、`variables.scss`、`element-ui.scss`、`scaffold.scss` |
-| 品牌色默认值 | settings store 的 `#409EFF` | `src/settings.ts` 的 `#409EFF` |
+| 品牌色默认值 | settings store 的 `#1F6FD0` | `src/settings.ts` 的 `#1F6FD0` |
 | 主题机制 | Ant Design token 与 `theme.defaultAlgorithm` / `theme.darkAlgorithm` | Element Plus CSS variables；`handleThemeStyle` 更新主色明暗阶 |
 | 表头颜色 | `--table-header-bg` / `--table-header-text` | `--tableHeaderBg` / `--tableHeaderTextColor` |
 
@@ -22,15 +22,31 @@
 
 侧栏的 `theme-light` / `theme-dark` 是壳层偏好，与整站深色模式有区别。React 菜单使用 `--menu-*` 变量，Vue 使用 `--menuBg` / `--menuColor` 等；不得直接在另一端复用变量名或声称两端每个颜色完全一致。
 
+### 设计令牌
+
+两端各自维护一组 `--iq-*` 令牌，角色语义一致、命名各守本端，不得跨端引用。角色与取值见 `docs/specs/design-system/spec.md`，实测对比度由 `node tools/check_contrast.mjs` 校验（当前 60 项全部达标）。
+
+关键规则：语义色必须区分"实心面底色"与"文字/图标色"两组令牌。暗色下亮阶色（如 `#4C9AFF`、`#F07A7A`）只能作文字与图标，不得作为实心面承载白字——`#4C9AFF` 承载白字仅 2.85:1。实心面令牌明暗同值，保证白字 ≥ 4.5:1。
+
+例外：Ant Design 的 `darkAlgorithm` 会把 `colorPrimary` 派生为更亮的 `#1D61B4`（白字 6.14:1）。这是框架算法行为，实测达标，因此 React 暗色实心按钮允许该派生值；Vue 侧不派生，保持 `#1F6FD0`。
+
+Element Plus 的 `--el-color-primary` 只设基准值，`light-*` / `dark-*` 派生阶由 `src/utils/theme.ts` 的 `handleThemeStyle` 运行时统一计算；不要在 SCSS 中重复硬编码派生阶。
+
 ## 3. 排版
 
-两端全局字体栈均以 `Helvetica Neue, Helvetica, PingFang SC, Hiragino Sans GB, Microsoft YaHei, Arial, sans-serif` 为基础，全局 label 加粗为 `700`。具体标题字号、行高和控件间距仍由页面/组件样式决定；新增页面应沿用所在工作区的相邻实现。
+两端全局字体栈以系统字体优先：`-apple-system, BlinkMacSystemFont, "Segoe UI", PingFang SC, Hiragino Sans GB, Microsoft YaHei, "Helvetica Neue", Arial, sans-serif`。React 必须同步 `RootProviders.tsx` 中的 `FONT_FAMILY` 常量与 Ant Design `token.fontFamily`，否则 body 内联样式会覆盖 stylesheet 取值。
+
+表单标签字重为 `500`，层次由字号与颜色承担，不使用全局 `700`。字号阶梯为 12/13/14/16/20 px（辅助/数据/正文/区块标题/页面标题），字重只用 400/500/600；12px 不得承载唯一信息。具体标题字号、行高和控件间距仍由页面/组件样式决定；新增页面应沿用所在工作区的相邻实现。
 
 ## 4. 布局与容器
 
-两端全局 `.app-container` 当前内边距为 `20px`，`.panel` / `.search` 使用 `0.75rem` 内边距和圆角，hover 阴影为 `0 4px 16px rgba(0, 0, 0, 0.08)`。React 全局卡片与 Vue Element Plus 卡片覆盖有 `12px` 圆角；控件圆角和页面专属容器以真实组件/样式为准，不假定存在统一 `.app-card`。
+两端全局 `.app-container` 内边距为 `24px`，视口 `≥1280px` 时为 `32px`。`.panel` / `.search` 使用 `0.75rem` 内边距与 `10px` 圆角，**不叠加 hover 阴影与过渡**：面板在列表页反复出现，对高频交互加动效不符合动效底线。
 
-TagsView 位于导航栏下方，用于切换访问过的页面。是否缓存由路由 metadata、标签状态和各端缓存实现共同决定。
+圆角只有两档：控件 `6px`、容器 `10px`。React 由 `RootProviders` 的 `borderRadius: 6` / `borderRadiusLG: 10` 供给，Vue 由 `--iq-radius-control` / `--iq-radius-container` 供给。
+
+壳层尺寸：顶栏 `56px`、标签页 `32px`、侧栏展开 `216px`、收起 `56px`。表格表头 `40px`，行高下限 `40px`（舒适 44 / 密集 36），密度切换只改行高下限与 `padding-block`，不改变字号。行内出现开关时实际行高由控件决定（Ant Design 实测 41px、Element Plus 45px），不得为压到 40px 而把控件缩到桌面最小命中区以下。
+
+TagsView 位于导航栏下方，用于切换访问过的页面。活动态只保留左缘 `3px` 主色标记与字重，不再使用填充块或用白点；是否缓存由路由 metadata、标签状态和各端缓存实现共同决定。
 
 ## 5. 组件样式边界
 
@@ -49,6 +65,16 @@ React 认证页使用 `AuthPageShell`；Vue 认证页使用各自 SFC 中的布�
 React 在 `RootProviders.tsx` 同时切换 `html.dark`、`data-theme-mode` 和 `color-scheme`，并更新 Ant Design token；自定义覆盖主要使用 `html[data-theme-mode='dark']`。Vue 通过 `useDark` 切换 `html.dark`，并从 `src/main.ts` 引入 Element Plus 的 `dark/css-vars.css`。
 
 当前没有仓库级 WCAG 达标报告，不能宣称已符合 WCAG。交付受影响页面前需核对明暗主题对比度、键盘操作、焦点可见性、表单标签与错误提示；组件库默认能力不能替代页面验收。
+
+已落地的无障碍底线：
+
+- 全局 `:focus-visible` 提供 `2px` 焦点环、`outline-offset: 2px`，对相邻背景 ≥ 3:1。仓库内不再存在无替代的 `outline: none`；新增代码不得重新引入。
+- 图标按钮必须有可访问名称。Vue 的 Hamburger、搜索、消息、GitHub、全屏、语言、字号入口与头像触发器，React 的汉堡按钮与头像触发器均已按钮化或补齐 `role` / `tabindex` / `aria-label`。
+- 验证码图片必须包在 `button` 内并提供 `aria-label`，不得只依赖图片 `onClick`。
+- `prefers-reduced-motion: reduce` 下全局关闭 `transition` 与 `animation`（两端各一处 `!important`，为无障碍必需）。
+- 状态不得只靠颜色区分：表格状态同时使用形状（●/○）与文字。
+
+对比度不足 `#409EFF` 白字（2.78:1）、`#42b983` 标签页白字、暗色 `--subMenuActiveText` 与 `--subMenuBg` 同值（1.00:1）等缺陷已在本轮修复，回归由 `tools/check_contrast.mjs` 与 `tools/test_check_contrast.mjs` 守护。
 
 ## 8. 小屏 Web 范围
 

@@ -14,17 +14,36 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   font-family:
-    Helvetica Neue,
-    Helvetica,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
     PingFang SC,
     Hiragino Sans GB,
     Microsoft YaHei,
+    'Helvetica Neue',
+    Helvetica,
     Arial,
     sans-serif;
 }
 
 label {
-  font-weight: 700;
+  font-weight: 500;
+}
+
+/* 焦点可见性：不使用全局 outline:none，统一由此提供 2px 焦点环 */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--iq-focus-ring);
+  outline-offset: 2px;
+}
+
+/* 减少动效偏好：全局关闭过渡与动画。此处 !important 为无障碍必需 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }
 
 html {
@@ -55,21 +74,12 @@ html.dark svg {
   padding: 4px 0;
 }
 
-a:focus,
-a:active {
-  outline: none;
-}
-
 a,
 a:focus,
 a:hover {
   cursor: pointer;
   color: inherit;
   text-decoration: none;
-}
-
-div:focus {
-  outline: none;
 }
 
 .fr {
@@ -126,33 +136,34 @@ aside {
   -moz-osx-font-smoothing: grayscale;
 
   a {
-    color: #337ab7;
+    color: var(--iq-accent-text);
     cursor: pointer;
 
     &:hover {
-      color: rgb(32, 160, 255);
+      color: var(--iq-accent-hover);
     }
   }
 }
 
 //main-container全局样式
 .app-container {
-  padding: 20px;
+  padding: var(--iq-space-6);
+}
+
+@media (min-width: 1280px) {
+  .app-container {
+    padding: var(--iq-space-8);
+  }
 }
 
 // search面板样式
 .panel,
 .search {
   margin-bottom: 0.75rem;
-  border-radius: 0.75rem;
-  border: 1px solid var(--el-border-color-light);
-  background-color: var(--el-bg-color-overlay);
+  border-radius: var(--iq-radius-container);
+  border: 1px solid var(--iq-border);
+  background-color: var(--iq-surface);
   padding: 0.75rem;
-  transition: all cubic-bezier(0.4, 0, 0.2, 1) 0.3s;
-
-  &:hover {
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-  }
 }
 
 .components-container {
@@ -190,11 +201,11 @@ aside {
 
 .link-type,
 .link-type:focus {
-  color: #337ab7;
+  color: var(--iq-accent-text);
   cursor: pointer;
 
   &:hover {
-    color: rgb(32, 160, 255);
+    color: var(--iq-accent-hover);
   }
 }
 

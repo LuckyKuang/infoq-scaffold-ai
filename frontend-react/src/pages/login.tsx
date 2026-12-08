@@ -163,7 +163,6 @@ export default function LoginPage() {
             placeholder={t('login.password')}
             autoComplete="current-password"
             prefix={<SvgIcon iconClass="password" size={14} style={authIconStyle} />}
-            visibilityToggle={false}
             onPressEnter={() => form.submit()}
           />
         </Form.Item>
@@ -180,19 +179,33 @@ export default function LoginPage() {
             </Form.Item>
             <div style={{ width: '33%', height: 40 }}>
               {codeUrl ? (
-                <img
-                  src={codeUrl}
-                  alt={t('login.code')}
+                <button
+                  type="button"
+                  onClick={getCode}
+                  aria-label={t('login.refreshCode')}
                   style={{
+                    display: 'block',
+                    lineHeight: 0,
                     width: '100%',
                     height: '100%',
-                    display: 'block',
-                    paddingLeft: 12,
-                    boxSizing: 'border-box',
+                    padding: 0,
+                    border: 0,
+                    background: 'transparent',
                     cursor: 'pointer'
                   }}
-                  onClick={getCode}
-                />
+                >
+                  <img
+                    src={codeUrl}
+                    alt={t('login.code')}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      display: 'block',
+                      paddingLeft: 12,
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                </button>
               ) : null}
             </div>
           </div>

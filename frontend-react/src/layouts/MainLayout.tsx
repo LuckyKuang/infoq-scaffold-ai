@@ -235,7 +235,7 @@ export default function MainLayout() {
   ]);
 
   const hideSidebar = sidebarHide;
-  const siderWidth = device === 'mobile' ? 0 : 200;
+  const siderWidth = device === 'mobile' ? 0 : 216;
   const effectiveSideTheme = dark ? 'theme-dark' : sideTheme;
   const menuTheme = effectiveSideTheme === 'theme-light' ? 'light' : 'dark';
   const sidebarTextColor = menuTheme === 'dark' ? colorTextLightSolid : colorText;
@@ -284,7 +284,7 @@ export default function MainLayout() {
           collapsible
           collapsed={!sidebarOpened}
           width={siderWidth}
-          collapsedWidth={device === 'mobile' ? 0 : 54}
+          collapsedWidth={device === 'mobile' ? 0 : 56}
           theme={menuTheme}
         >
           {sidebarLogo ? (
@@ -328,6 +328,8 @@ export default function MainLayout() {
                 className="hamburger-container"
                 type="text"
                 icon={sidebarOpened ? <MenuFoldOutlined /> : <MenuUnfoldOutlined />}
+                aria-label={sidebarOpened ? '收起侧栏' : '展开侧栏'}
+                aria-expanded={sidebarOpened}
                 onClick={toggleSideBar}
               />
             )}
@@ -368,12 +370,12 @@ export default function MainLayout() {
                 }
               }}
             >
-              <div className="avatar-container">
-                <div className="avatar-wrapper" style={{ color: colorTextSecondary }}>
+              <button type="button" className="avatar-container" aria-label="打开用户菜单" aria-haspopup="menu">
+                <span className="avatar-wrapper" style={{ color: colorTextSecondary }}>
                   <Avatar className="user-avatar" shape="square" size={40} src={avatar || undefined} icon={<UserOutlined />} />
                   <CaretDownOutlined className="avatar-arrow" />
-                </div>
-              </div>
+                </span>
+              </button>
             </Dropdown>
           </div>
         </Header>

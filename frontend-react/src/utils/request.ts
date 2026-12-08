@@ -75,7 +75,9 @@ const service = axios.create({
   baseURL: import.meta.env.VITE_APP_BASE_API,
   timeout: 50000,
   headers: {
-    clientid: import.meta.env.VITE_APP_CLIENT_ID
+    clientid: import.meta.env.VITE_APP_CLIENT_ID,
+    // 加密后的 body 是字符串，axios 默认会推断成 form-urlencoded，导致后端 @RequestBody 拒绝
+    'Content-Type': 'application/json;charset=utf-8'
   },
   transitional: {
     clarifyTimeoutError: true
@@ -94,7 +96,7 @@ service.interceptors.request.use(
 
     const isToken = config.headers?.isToken === false;
     const isRepeatSubmit = config.headers?.repeatSubmit === false;
-    const isEncrypt = config.headers?.isEncrypt === 'true';
+    const isEncrypt = String(config.headers?.isEncrypt) === 'true';
 
     if (getToken() && !isToken) {
       config.headers.Authorization = `Bearer ${getToken()}`;

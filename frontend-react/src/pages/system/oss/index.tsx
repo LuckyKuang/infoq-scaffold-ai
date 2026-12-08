@@ -12,6 +12,7 @@ import {
 } from '@ant-design/icons';
 import { Button, Card, Col, DatePicker, Form, Image, Input, Row, Space, Table, Tooltip, Upload } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import type { SorterResult, SortOrder } from 'antd/es/table/interface';
 import type { UploadFile, UploadProps } from 'antd/es/upload/interface';
 import type { Dayjs } from 'dayjs';
 import { useNavigate } from 'react-router-dom';
@@ -39,6 +40,30 @@ const initialQuery: OssQuery = {
 };
 
 const formatRange = (range: [Dayjs, Dayjs] | null) => (range ? [range[0].format('YYYY-MM-DD HH:mm:ss'), range[1].format('YYYY-MM-DD HH:mm:ss')] : []);
+
+// 排序参数在 AntD（ascend/descend）与后端（ascending/descending）之间转换，
+// 与 monitor/loginInfo 的实现保持一致
+const defaultSortColumn = 'createTime';
+
+const toBackendSortOrder = (order?: SortOrder) => {
+  if (order === 'ascend') {
+    return 'ascending';
+  }
+  if (order === 'descend') {
+    return 'descending';
+  }
+  return undefined;
+};
+
+const toAntSortOrder = (value?: string): SortOrder | undefined => {
+  if (value === 'ascending') {
+    return 'ascend';
+  }
+  if (value === 'descending') {
+    return 'descend';
+  }
+  return undefined;
+};
 
 const isImage = (suffix?: string) => ['.png', '.jpg', '.jpeg', '.gif', '.webp'].includes((suffix || '').toLowerCase());
 
@@ -152,7 +177,10 @@ export default function OssPage() {
       title: '创建时间',
       dataIndex: 'createTime',
       width: 160,
-      align: 'center'
+      align: 'center',
+      sorter: true,
+      sortDirections: ['descend', 'ascend'],
+      sortOrder: query.orderByColumn === 'createTime' ? toAntSortOrder(query.isAsc) : undefined
     },
     {
       title: '上传人',
@@ -164,7 +192,10 @@ export default function OssPage() {
       title: '服务商',
       dataIndex: 'service',
       width: 120,
-      align: 'center'
+      align: 'center',
+      sorter: true,
+      sortDirections: ['descend', 'ascend'],
+      sortOrder: query.orderByColumn === 'service' ? toAntSortOrder(query.isAsc) : undefined
     },
     {
       title: '操作',
@@ -444,7 +475,6 @@ export default function OssPage() {
                 icon={<DeleteOutlined />}
                 onClick={() => handleDelete()}
                 disabled={selectedIds.length === 0}
-                style={{ borderColor: '#ffccc7' }}
               >
                 删除
               </Button>
@@ -475,6 +505,19 @@ export default function OssPage() {
           columns={columns}
           dataSource={list}
           pagination={false}
+          onChange={(_, __, sorter) => {
+            const currentSorter = (Array.isArray(sorter) ? sorter[0] : sorter) as SorterResult<OssVO> | undefined;
+            const nextOrderByColumn = currentSorter?.field ? String(currentSorter.field) : defaultSortColumn;
+            const nextIsAsc = toBackendSortOrder(currentSorter?.order) || 'ascending';
+            const next = {
+              ...query,
+              pageNum: 1,
+              orderByColumn: nextOrderByColumn,
+              isAsc: nextIsAsc
+            };
+            setQuery(next);
+            loadList(next, dateRange);
+          }}
           rowSelection={{
             selectedRowKeys: selectedIds,
             onChange: (keys) => setSelectedIds(keys as Array<string | number>)

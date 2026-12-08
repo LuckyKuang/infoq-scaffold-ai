@@ -8,6 +8,7 @@ export type RouteComponentMapItem = {
   path: string;
   query?: string;
   meta?: AppRoute['meta'];
+  redirect?: string;
 };
 
 const normalizeRoutePath = (routePath: string, parentPath = '') => {
@@ -161,7 +162,9 @@ export const buildRouteComponentMap = (routes: AppRoute[]) => {
         component: item.component,
         path,
         query: item.query,
-        meta: item.meta
+        meta: item.meta,
+        // 目录型菜单（无组件或 ParentView）本身会被摊平：记录首个子路由，供 BackendRouteView 跳转
+        redirect: (item.component && item.component !== 'ParentView') || !item.children?.length ? item.redirect : resolveRoutePath(item.children[0].path, path)
       };
       if (item.children && item.children.length > 0) {
         walk(item.children, path);

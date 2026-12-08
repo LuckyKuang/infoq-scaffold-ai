@@ -145,7 +145,7 @@ service.interceptors.request.use(
     // 是否需要防止数据重复提交
     const isRepeatSubmit = config.headers?.repeatSubmit === false;
     // 是否需要加密
-    const isEncrypt = config.headers?.isEncrypt === 'true';
+    const isEncrypt = String(config.headers?.isEncrypt) === 'true';
 
     if (getToken() && !isToken) {
       config.headers['Authorization'] = 'Bearer ' + getToken(); // 让每个请求携带自定义token 请根据实际情况自行修改
@@ -236,13 +236,13 @@ service.interceptors.response.use(
       return Promise.reject(Object.assign(new Error('无效的会话，或者会话已过期，请重新登录。'), { status: 401 }));
     } else if (code === HttpStatus.SERVER_ERROR) {
       ElMessage({ message: msg, type: 'error' });
-      return Promise.reject(new Error(msg));
+      return Promise.reject(Object.assign(new Error(msg), { notified: true }));
     } else if (code === HttpStatus.WARN) {
       ElMessage({ message: msg, type: 'warning' });
-      return Promise.reject(new Error(msg));
+      return Promise.reject(Object.assign(new Error(msg), { notified: true }));
     } else if (code !== HttpStatus.SUCCESS) {
       ElNotification.error({ title: msg });
-      return Promise.reject('error');
+      return Promise.reject(Object.assign(new Error(msg), { notified: true }));
     } else {
       return res.data;
     }

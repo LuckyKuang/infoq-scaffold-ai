@@ -10,8 +10,11 @@ describe('components/Hamburger', () => {
     });
 
     expect(wrapper.find('svg').classes()).toContain('is-active');
+    // 根元素为 button，需提供可访问名称与展开状态
+    expect(wrapper.get('button').attributes('aria-label')).toBe('收起侧栏');
+    expect(wrapper.get('button').attributes('aria-expanded')).toBe('true');
 
-    await wrapper.find('div').trigger('click');
+    await wrapper.get('button').trigger('click');
     expect(wrapper.emitted('toggleClick')).toBeTruthy();
     expect(wrapper.emitted('toggleClick')).toHaveLength(1);
   });
