@@ -239,7 +239,7 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 .tags-view-container {
-  height: 34px;
+  height: var(--iq-tags-h);
   width: 100%;
   background-color: var(--el-bg-color);
   border: 1px solid var(--el-border-color-light);
@@ -251,18 +251,18 @@ onMounted(() => {
       display: inline-block;
       position: relative;
       cursor: pointer;
-      height: 26px;
-      line-height: 25px;
+      height: 24px;
+      line-height: 23px;
       background-color: var(--el-bg-color);
       border: 1px solid var(--el-border-color-light);
-      color: #495060;
+      color: var(--iq-content-secondary);
       padding: 0 8px;
-      font-size: 12px;
+      font-size: 13px;
       margin-left: 5px;
-      margin-top: 4px;
-      border-radius: 4px;
+      margin-top: 3px;
+      border-radius: var(--iq-radius-control);
       &:hover {
-        color: var(--el-color-primary);
+        color: var(--iq-accent-text);
       }
       &:first-of-type {
         margin-left: 15px;
@@ -271,18 +271,20 @@ onMounted(() => {
         margin-right: 15px;
       }
       &.active {
-        background-color: #42b983;
-        color: #fff;
-        border-color: #42b983;
+        // 活动态只保留一处强调：左缘标记 + 字重，取消填充块与白点
+        background-color: var(--iq-accent-soft);
+        color: var(--iq-accent-text);
+        font-weight: 600;
+        border-color: var(--iq-accent-text);
         &::before {
           content: '';
-          background: #fff;
-          display: inline-block;
-          width: 8px;
-          height: 8px;
-          border-radius: 50%;
-          position: relative;
-          margin-right: 5px;
+          position: absolute;
+          left: 0;
+          top: 3px;
+          bottom: 3px;
+          width: 3px;
+          border-radius: 2px;
+          background: var(--iq-accent-solid);
         }
       }
     }

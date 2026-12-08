@@ -74,7 +74,51 @@ h6 {
 }
 
 .el-form .el-form-item__label {
-  font-weight: 700;
+  font-weight: 500;
+}
+
+/* 控件与容器圆角统一到令牌值，与 React 端一致 */
+.el-button {
+  border-radius: var(--iq-radius-control) !important;
+}
+
+.el-card,
+.panel,
+.search {
+  border-radius: var(--iq-radius-container) !important;
+}
+
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  border-radius: var(--iq-radius-control);
+}
+
+/* plain 变体：统一为透明底 + 语义色文字与边框。
+   Element 默认给浅色底（主色文字 on #E8F0FA 仅 4.31:1，success 更差），
+   这里改用令牌值，明暗两套均 ≥4.5:1 */
+.el-button--primary.is-plain {
+  color: var(--iq-accent-text) !important;
+  border-color: var(--iq-accent-text) !important;
+  background: transparent !important;
+}
+
+.el-button--success.is-plain {
+  color: var(--iq-success) !important;
+  border-color: var(--iq-success) !important;
+  background: transparent !important;
+}
+
+.el-button--warning.is-plain {
+  color: var(--iq-warning) !important;
+  border-color: var(--iq-warning) !important;
+  background: transparent !important;
+}
+
+.el-button--danger.is-plain {
+  color: var(--iq-danger) !important;
+  border-color: var(--iq-danger) !important;
+  background: transparent !important;
 }
 .el-dialog:not(.is-fullscreen) {
   margin-top: 6vh !important;
@@ -103,13 +147,28 @@ h6 {
       margin-left: 1px;
     }
   }
+  // 密度基线 40px：行高是下限，配合 28px 行内按钮与 6px padding 才能稳定落在 40。
+  // Element Plus 的运行时样式会覆盖同名声明，此处需 !important
+  .el-table__cell {
+    padding: 6px 0 !important;
+    line-height: 20px;
+  }
+  .el-table__body tr > td.el-table__cell {
+    height: var(--iq-row-h, 40px);
+  }
+  // 行内按钮取 24px：32px 会把内容撑到 32.8，使 40px 下限失效
+  // 行内按钮与 React 端统一为 28px
+  .el-table .el-button {
+    height: 28px !important;
+    padding-inline: 8px !important;
+  }
 }
 
 /** 表单布局 **/
 .form-header {
   font-size: 15px;
-  color: #6379bb;
-  border-bottom: 1px solid #ddd;
+  color: var(--iq-accent-text);
+  border-bottom: 1px solid var(--iq-border);
   margin: 8px 10px 25px 10px;
   padding-bottom: 5px;
 }
@@ -125,8 +184,8 @@ h6 {
 /* tree border */
 .tree-border {
   margin-top: 5px;
-  border: 1px solid #e5e6e7;
-  background: #ffffff none;
+  border: 1px solid var(--iq-border);
+  background: var(--iq-surface) none;
   border-radius: 4px;
   width: 100%;
 }
@@ -149,7 +208,7 @@ h6 {
 /** 表格更多操作下拉样式 */
 .el-table .el-dropdown-link {
   cursor: pointer;
-  color: #409eff;
+  color: var(--iq-accent-text);
   margin-left: 10px;
 }
 
@@ -200,30 +259,10 @@ h6 {
   margin-bottom: 10px;
 }
 
-/* button color */
-.el-button--cyan.is-active,
-.el-button--cyan:active {
-  background: #20b2aa;
-  border-color: #20b2aa;
-  color: #ffffff;
-}
-
-.el-button--cyan:focus,
-.el-button--cyan:hover {
-  background: #48d1cc;
-  border-color: #48d1cc;
-  color: #ffffff;
-}
-
-.el-button--cyan {
-  background-color: #20b2aa;
-  border-color: #20b2aa;
-  color: #ffffff;
-}
-
 /* text color */
+/* 语义文字色：亮阶在正文尺寸下对比度不足，统一改为深阶 */
 .text-navy {
-  color: #1ab394;
+  color: #217a3c;
 }
 
 .text-primary {
@@ -231,23 +270,23 @@ h6 {
 }
 
 .text-success {
-  color: #1c84c6;
+  color: #217a3c;
 }
 
 .text-info {
-  color: #23c6c8;
+  color: #5a5e66;
 }
 
 .text-warning {
-  color: #f8ac59;
+  color: #a05a00;
 }
 
 .text-danger {
-  color: #ed5565;
+  color: #c03639;
 }
 
 .text-muted {
-  color: #888888;
+  color: #6b6f76;
 }
 
 /* image */
@@ -281,4 +320,27 @@ h6 {
 /* 表格右侧工具栏样式 */
 .top-right-btn {
   margin-left: auto;
+}
+
+/* 禁用态统一：Element 的 plain 规则会把禁用色仍设成语义色，
+   视觉上像可用；这里统一为次要文字色 + 边框色，与 React 端一致 */
+.el-button.is-disabled,
+.el-button.is-disabled:hover,
+.el-button.is-disabled:focus {
+  color: var(--iq-content-muted) !important;
+  border-color: var(--iq-border) !important;
+  background: transparent !important;
+}
+
+/* 空态占位图：Element 默认只有文字，Ant Design 带插图。
+   用 mask 补一个同尺寸的线性占位图，避免逐页加 empty slot */
+.el-table__empty-text::before {
+  content: '';
+  display: block;
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 10px;
+  background-color: var(--iq-content-muted);
+  opacity: 0.5;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 6h7l2 2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / contain;
 }

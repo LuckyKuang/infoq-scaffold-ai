@@ -15,6 +15,7 @@
         <el-input
           v-model="loginForm.password"
           type="password"
+          show-password
           size="large"
           auto-complete="off"
           :placeholder="proxy.$t('login.password')"
@@ -35,7 +36,9 @@
           <template #prefix><svg-icon icon-class="validCode" class="el-input__icon input-icon" /></template>
         </el-input>
         <div class="login-code">
-          <img :src="codeUrl" class="login-code-img" @click="getCode" />
+          <button type="button" class="login-code-button" :aria-label="proxy.$t('login.refreshCode')" @click="getCode">
+            <img :src="codeUrl" class="login-code-img" :alt="proxy.$t('login.code')" />
+          </button>
         </div>
       </el-form-item>
       <el-checkbox v-model="loginForm.rememberMe" style="margin: 0 0 25px 0">{{ proxy.$t('login.rememberUsername') }}</el-checkbox>
@@ -317,6 +320,17 @@ onMounted(() => {
   width: 33%;
   height: 40px;
   float: right;
+
+  .login-code-button {
+    display: block;
+    line-height: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
 
   img {
     cursor: pointer;

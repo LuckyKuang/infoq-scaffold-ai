@@ -12,7 +12,7 @@ type SettingsDrawerProps = {
   onClose: () => void;
 };
 
-const presetColors = ['#409EFF', '#ff4500', '#ff8c00', '#ffd700', '#90ee90', '#00ced1', '#1e90ff', '#c71585'];
+const presetColors = ['#1F6FD0', '#ff4500', '#ff8c00', '#ffd700', '#90ee90', '#00ced1', '#1e90ff', '#c71585'];
 
 export default function SettingsDrawer({ open, onClose }: SettingsDrawerProps) {
   const { t } = useTranslation();

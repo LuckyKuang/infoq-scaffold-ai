@@ -1,16 +1,27 @@
 // 处理主题样式
 export const handleThemeStyle = (theme: string) => {
-  document.documentElement.style.setProperty('--el-color-primary', theme);
+  // 主题色来自 localStorage，可能被其他工作区写成缺失或非法值；
+  // 直接进入派生会抛 "Cannot read properties of undefined (reading 'replace')"，
+  // 这里显式跳过并留痕，避免整个应用渲染中断
+  if (typeof theme !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(theme.trim())) {
+    console.warn('[theme] 跳过非法的主题色:', theme);
+    return;
+  }
+  const primary = theme.trim();
+  document.documentElement.style.setProperty('--el-color-primary', primary);
   for (let i = 1; i <= 9; i++) {
-    document.documentElement.style.setProperty(`--el-color-primary-light-${i}`, `${getLightColor(theme, i / 10)}`);
+    document.documentElement.style.setProperty(`--el-color-primary-light-${i}`, `${getLightColor(primary, i / 10)}`);
   }
   for (let i = 1; i <= 9; i++) {
-    document.documentElement.style.setProperty(`--el-color-primary-dark-${i}`, `${getDarkColor(theme, i / 10)}`);
+    document.documentElement.style.setProperty(`--el-color-primary-dark-${i}`, `${getDarkColor(primary, i / 10)}`);
   }
 };
 
 // hex颜色转rgb颜色
 export const hexToRgb = (str: string): string[] => {
+  if (typeof str !== 'string') {
+    throw new TypeError(`hexToRgb 需要字符串颜色值，收到 ${typeof str}`);
+  }
   str = str.replace('#', '');
   const hexs = str.match(/../g);
   for (let i = 0; i < 3; i++) {

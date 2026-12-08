@@ -1,5 +1,7 @@
 // global transition css
 
+/* 减少动效偏好由 index.scss 的全局规则统一处理，此处不再重复 */
+
 /* fade */
 .fade-enter-active,
 .fade-leave-active {

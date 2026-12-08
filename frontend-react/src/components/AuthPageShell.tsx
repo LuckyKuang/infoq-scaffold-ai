@@ -17,7 +17,7 @@ export default function AuthPageShell({ title, children }: AuthPageShellProps) {
       width: 400,
       maxWidth: '100%',
       padding: '25px 25px 5px',
-      borderRadius: 6,
+      borderRadius: 10,
       zIndex: 1,
       background: dark ? 'rgb(15 20 27 / 90%)' : token.colorBgElevated,
       border: `1px solid ${dark ? 'rgb(255 255 255 / 14%)' : 'rgb(255 255 255 / 72%)'}`,
@@ -32,8 +32,8 @@ export default function AuthPageShell({ title, children }: AuthPageShellProps) {
       margin: '0 auto 30px auto',
       flex: 1,
       textAlign: 'center',
-      color: dark ? token.colorTextHeading : '#707070',
-      fontWeight: 700
+      color: dark ? token.colorTextHeading : '#1f2329',
+      fontWeight: 600
     }),
     [dark, token.colorTextHeading]
   );

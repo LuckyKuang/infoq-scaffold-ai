@@ -1,0 +1,962 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-sidebar="dark" data-vp="desktop" data-state="default" data-density="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>静态演示：frontend-design-system</title>
+<style>
+  /* ===== 令牌层：角色语义，两端可实现为各自命名 ===== */
+  :root {
+    --iq-accent-solid: #1F6FD0;
+    --iq-accent-text: #1F6FD0;
+    --iq-accent-hover: #1A5FB4;
+    --iq-accent-soft: #F2F6FD;
+    --iq-content: #1F2329;
+    --iq-content-secondary: #5A5E66;
+    --iq-content-muted: #6B6F76;
+    --iq-danger: #C03639;
+    --iq-success: #217A3C;
+    --iq-warning: #A05A00;
+    /* 实心面令牌：明暗两套同值，保证白字 ≥4.5:1 */
+    --iq-danger-solid: #C03639;
+    --iq-success-solid: #217A3C;
+    --iq-warning-solid: #A05A00;
+    --iq-info: #5A5E66;
+    --iq-surface: #FFFFFF;
+    --iq-surface-raised: #F5F7FB;
+    --iq-border: #E4E7ED;
+    --iq-focus-ring: #1F6FD0;
+
+    --iq-radius-control: 6px;
+    --iq-radius-container: 10px;
+    --iq-space-1: 4px;
+    --iq-space-2: 8px;
+    --iq-space-3: 12px;
+    --iq-space-4: 16px;
+    --iq-space-6: 24px;
+    --iq-space-8: 32px;
+
+    --iq-header-h: 56px;
+    --iq-tags-h: 32px;
+    --iq-sider-w: 216px;
+    --iq-sider-w-collapsed: 56px;
+    --iq-thead-h: 40px;
+    --iq-row-h: 40px;
+    --iq-page-pad: 24px;
+
+    --iq-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    --iq-shadow-raised: 0 1px 2px rgb(16 24 40 / 6%);
+  }
+
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --iq-accent-solid: #1F6FD0;
+    --iq-accent-text: #4C9AFF;
+    --iq-accent-hover: #6FAEFF;
+    --iq-accent-soft: #1B2A3D;
+    --iq-content: #E8EAED;
+    --iq-content-secondary: #9AA0A6;
+    --iq-content-muted: #8A9096;
+    --iq-danger: #F07A7A;
+    --iq-success: #63C08A;
+    --iq-warning: #E0A050;
+    --iq-info: #9AA0A6;
+    --iq-surface: #17181A;
+    --iq-surface-raised: #1F2023;
+    --iq-border: #303236;
+    --iq-focus-ring: #79B8FF;
+    --iq-shadow-raised: 0 1px 2px rgb(0 0 0 / 40%);
+  }
+
+  /* 侧栏壳层偏好：与整站明暗解耦 */
+  :root[data-sidebar="light"] {
+    --iq-sider-bg: var(--iq-surface);
+    --iq-sider-text: var(--iq-content-secondary);
+    --iq-sider-hover: var(--iq-surface-raised);
+    --iq-sider-active-bg: var(--iq-accent-soft);
+    --iq-sider-active-text: var(--iq-accent-text);
+    --iq-sider-border: var(--iq-border);
+  }
+  :root[data-sidebar="dark"] {
+    --iq-sider-bg: #15171A;
+    --iq-sider-text: #B9BEC6;
+    --iq-sider-hover: #1F2226;
+    --iq-sider-active-bg: var(--iq-accent-solid);
+    --iq-sider-active-text: #FFFFFF;
+    --iq-sider-border: transparent;
+  }
+  html[data-theme="dark"][data-sidebar="dark"] {
+    --iq-sider-bg: #101114;
+  }
+
+  /* ===== 基础 ===== */
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: var(--iq-font);
+    font-size: 14px;
+    line-height: 22px;
+    color: var(--iq-content);
+    background: var(--iq-surface-raised);
+    -webkit-font-smoothing: antialiased;
+  }
+  :where(a, button, input, select, [tabindex]):focus-visible {
+    outline: 2px solid var(--iq-focus-ring);
+    outline-offset: 2px;
+    border-radius: inherit;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .icon { width: 18px; height: 18px; flex: 0 0 auto; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .icon-sm { width: 16px; height: 16px; }
+  .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+
+  /* ===== 壳层 ===== */
+  .shell { display: flex; min-height: 100vh; }
+
+  .sider {
+    width: var(--iq-sider-w);
+    flex: 0 0 auto;
+    background: var(--iq-sider-bg);
+    border-inline-end: 1px solid var(--iq-sider-border);
+    display: flex;
+    flex-direction: column;
+    transition: width 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  :root[data-sider="collapsed"] .sider { width: var(--iq-sider-w-collapsed); }
+  :root[data-sider="collapsed"] .sider .sider-label,
+  :root[data-sider="collapsed"] .brand-name { display: none; }
+
+  .brand {
+    height: var(--iq-header-h);
+    display: flex; align-items: center; gap: var(--iq-space-2);
+    padding-inline: var(--iq-space-4);
+    flex: 0 0 auto;
+  }
+  .brand-mark {
+    width: 24px; height: 24px; flex: 0 0 auto;
+    border-radius: 6px;
+    background: var(--iq-accent-solid);
+    color: #FFFFFF;
+    display: grid; place-items: center;
+    font-size: 13px; font-weight: 600;
+  }
+  .brand-name { font-size: 14px; font-weight: 600; color: var(--iq-sider-text); white-space: nowrap; }
+
+  .nav { padding: var(--iq-space-2) var(--iq-space-2) var(--iq-space-4); overflow-y: auto; }
+  .nav-item, .nav-group {
+    display: flex; align-items: center; gap: var(--iq-space-3);
+    width: 100%;
+    min-height: 40px;
+    padding: 0 var(--iq-space-3);
+    margin-bottom: 2px;
+    border-radius: var(--iq-radius-control);
+    color: var(--iq-sider-text);
+    font-size: 14px;
+    text-align: start;
+  }
+  .nav-item:hover, .nav-group:hover { background: var(--iq-sider-hover); }
+  .nav-group[aria-expanded="true"] { color: var(--iq-sider-text); }
+  .nav-item[aria-current="page"] {
+    background: var(--iq-sider-active-bg);
+    color: var(--iq-sider-active-text);
+    font-weight: 600;
+  }
+  .nav-group .chevron { margin-inline-start: auto; transition: transform 200ms ease; }
+  .nav-group[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+  .nav-sub { padding-inline-start: var(--iq-space-6); margin-bottom: var(--iq-space-2); }
+  .nav-sub .nav-item { min-height: 36px; font-size: 14px; }
+
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+  .topbar {
+    height: var(--iq-header-h);
+    flex: 0 0 auto;
+    display: flex; align-items: center; gap: var(--iq-space-3);
+    padding-inline: var(--iq-space-4);
+    background: var(--iq-surface);
+    border-bottom: 1px solid var(--iq-border);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .icon-btn {
+    width: 32px; height: 32px;
+    display: grid; place-items: center;
+    border-radius: var(--iq-radius-control);
+    color: var(--iq-content-secondary);
+  }
+  .icon-btn:hover { background: var(--iq-surface-raised); color: var(--iq-content); }
+  .crumbs { display: flex; align-items: center; gap: var(--iq-space-2); font-size: 13px; color: var(--iq-content-secondary); min-width: 0; }
+  .crumbs .sep { color: var(--iq-content-muted); }
+  .crumbs .current { color: var(--iq-content); font-weight: 500; }
+  .topbar-right { margin-inline-start: auto; display: flex; align-items: center; gap: var(--iq-space-1); }
+
+  .badge-dot { position: relative; }
+  .badge-dot::after {
+    content: ""; position: absolute; top: 7px; inset-inline-end: 7px;
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--iq-danger);
+    box-shadow: 0 0 0 2px var(--iq-surface);
+  }
+  .user-btn {
+    display: flex; align-items: center; gap: var(--iq-space-2);
+    height: 40px; padding: 0 var(--iq-space-2);
+    border-radius: var(--iq-radius-control);
+    color: var(--iq-content-secondary);
+  }
+  .user-btn:hover { background: var(--iq-surface-raised); }
+  .avatar {
+    width: 28px; height: 28px; border-radius: 6px;
+    background: var(--iq-accent-soft); color: var(--iq-accent-text);
+    display: grid; place-items: center; font-size: 12px; font-weight: 600;
+  }
+  .user-name { font-size: 13px; color: var(--iq-content); }
+
+  /* ===== 标签页：活动态只保留左缘标记 ===== */
+  .tags {
+    height: var(--iq-tags-h);
+    flex: 0 0 auto;
+    display: flex; align-items: stretch; gap: var(--iq-space-1);
+    padding-inline: var(--iq-space-4);
+    background: var(--iq-surface);
+    border-bottom: 1px solid var(--iq-border);
+    overflow-x: auto;
+  }
+  .tag {
+    position: relative;
+    display: inline-flex; align-items: center; gap: var(--iq-space-2);
+    padding-inline: var(--iq-space-3);
+    font-size: 13px;
+    color: var(--iq-content-secondary);
+    white-space: nowrap;
+    border-inline-end: 1px solid var(--iq-border);
+  }
+  .tag:hover { color: var(--iq-content); background: var(--iq-surface-raised); }
+  .tag[aria-current="page"] {
+    color: var(--iq-content);
+    font-weight: 600;
+    background: var(--iq-surface-raised);
+  }
+  .tag[aria-current="page"]::before {
+    content: ""; position: absolute; inset-inline-start: 0; top: 0; bottom: 0;
+    width: 3px; background: var(--iq-accent-solid);
+  }
+  .tag .tag-close { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; color: var(--iq-content-muted); }
+  .tag .tag-close:hover { background: var(--iq-border); color: var(--iq-content); }
+
+  /* ===== 内容区 ===== */
+  .content { flex: 1; padding: var(--iq-page-pad); display: flex; flex-direction: column; gap: var(--iq-space-4); }
+  .panel {
+    background: var(--iq-surface);
+    border: 1px solid var(--iq-border);
+    border-radius: var(--iq-radius-container);
+    padding: var(--iq-space-4);
+  }
+
+  .query {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: var(--iq-space-3) var(--iq-space-4);
+    align-items: center;
+  }
+  .field { display: flex; align-items: center; gap: var(--iq-space-2); min-width: 0; }
+  .field > label {
+    flex: 0 0 auto;
+    width: 72px;
+    text-align: end;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--iq-content-secondary);
+  }
+  .control {
+    flex: 1 1 auto; min-width: 0;
+    height: 32px;
+    padding: 0 var(--iq-space-3);
+    font: inherit; font-size: 14px;
+    color: var(--iq-content);
+    background: var(--iq-surface);
+    border: 1px solid var(--iq-border);
+    border-radius: var(--iq-radius-control);
+  }
+  .control::placeholder { color: var(--iq-content-muted); }
+  .control:hover { border-color: var(--iq-content-muted); }
+  select.control { appearance: none; background-image: none; }
+  input[type="checkbox"] { accent-color: var(--iq-accent-solid); width: 14px; height: 14px; margin: 0; }
+  .query-actions { display: flex; gap: var(--iq-space-2); grid-column: 1 / -1; justify-self: end; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--iq-space-2);
+    height: 32px; padding: 0 var(--iq-space-3);
+    font-size: 14px;
+    border-radius: var(--iq-radius-control);
+    border: 1px solid var(--iq-border);
+    background: var(--iq-surface);
+    color: var(--iq-content);
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--iq-content-muted); }
+  .btn-primary {
+    background: var(--iq-accent-solid);
+    border-color: var(--iq-accent-solid);
+    color: #FFFFFF;
+  }
+  .btn-primary:hover { background: var(--iq-accent-hover); border-color: var(--iq-accent-hover); }
+  .btn-danger {
+    background: var(--iq-danger-solid);
+    border-color: var(--iq-danger-solid);
+    color: #FFFFFF;
+  }
+  .btn-danger:hover { background: color-mix(in srgb, var(--iq-danger-solid) 88%, #000); border-color: color-mix(in srgb, var(--iq-danger-solid) 88%, #000); }
+  .btn-text { border-color: transparent; background: transparent; color: var(--iq-accent-text); }
+  .btn-text:hover { background: var(--iq-accent-soft); border-color: transparent; }
+  .btn-sm { height: 28px; padding: 0 var(--iq-space-2); font-size: 13px; }
+
+  /* ===== 表格：密度脊 ===== */
+  .table-panel { padding: 0; overflow: hidden; position: relative; }
+  .table-toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--iq-space-2);
+    padding: var(--iq-space-4);
+    border-bottom: 1px solid var(--iq-border);
+  }
+  .toolbar-left { display: flex; gap: var(--iq-space-2); flex-wrap: wrap; }
+  .toolbar-right { margin-inline-start: auto; display: flex; align-items: center; gap: var(--iq-space-2); }
+  .density-switch { display: inline-flex; border: 1px solid var(--iq-border); border-radius: var(--iq-radius-control); overflow: hidden; }
+  .density-switch button {
+    height: 30px; padding: 0 var(--iq-space-2); font-size: 12px;
+    color: var(--iq-content-secondary);
+    border-inline-end: 1px solid var(--iq-border);
+  }
+  .density-switch button:last-child { border-inline-end: 0; }
+  .density-switch button[aria-pressed="true"] { background: var(--iq-accent-soft); color: var(--iq-accent-text); font-weight: 600; }
+
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    height: var(--iq-thead-h);
+    padding: 0 var(--iq-space-3);
+    text-align: start;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--iq-content-secondary);
+    background: var(--iq-surface-raised);
+    border-bottom: 1px solid var(--iq-border);
+    white-space: nowrap;
+  }
+  tbody td {
+    height: var(--iq-row-h);
+    padding: 0 var(--iq-space-3);
+    border-bottom: 1px solid var(--iq-border);
+    color: var(--iq-content);
+    white-space: nowrap;
+  }
+  tbody tr:hover td { background: var(--iq-surface-raised); }
+  tbody tr:last-child td { border-bottom: 0; }
+  /* 表头与首列共用同一条结构线 */
+  thead th:first-child, tbody td:first-child { border-inline-end: 1px solid var(--iq-border); }
+  .col-check { width: 44px; }
+  .cell-actions { display: flex; gap: var(--iq-space-1); }
+  .mono { font-variant-numeric: tabular-nums; }
+
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+  .status .glyph { font-size: 10px; line-height: 1; }
+  .status-on { color: var(--iq-success); }
+  .status-off { color: var(--iq-content-muted); }
+
+  .pager {
+    display: flex; align-items: center; justify-content: flex-end; gap: var(--iq-space-3);
+    padding: var(--iq-space-3) var(--iq-space-4);
+    border-top: 1px solid var(--iq-border);
+    font-size: 13px;
+    color: var(--iq-content-secondary);
+  }
+  .pager-btns { display: flex; gap: var(--iq-space-1); }
+  .pager-btns button {
+    min-width: 28px; height: 28px; padding: 0 var(--iq-space-2);
+    border-radius: var(--iq-radius-control); border: 1px solid var(--iq-border);
+    color: var(--iq-content-secondary); font-size: 13px;
+  }
+  .pager-btns button[aria-current="page"] {
+    background: var(--iq-accent-solid); border-color: var(--iq-accent-solid); color: #FFFFFF;
+  }
+
+  /* ===== 状态层 ===== */
+  .state { display: none; padding: var(--iq-space-8) var(--iq-space-4); text-align: center; }
+  .state-title { font-size: 16px; font-weight: 600; margin: 0 0 var(--iq-space-2); }
+  .state-text { margin: 0 0 var(--iq-space-4); color: var(--iq-content-secondary); font-size: 14px; }
+  .state-icon { color: var(--iq-content-muted); margin-bottom: var(--iq-space-3); }
+  .alert {
+    display: flex; align-items: flex-start; gap: var(--iq-space-3);
+    padding: var(--iq-space-3) var(--iq-space-4);
+    border: 1px solid var(--iq-danger);
+    border-radius: var(--iq-radius-container);
+    background: color-mix(in srgb, var(--iq-danger) 8%, var(--iq-surface));
+    color: var(--iq-content);
+    font-size: 14px;
+    text-align: start;
+    margin: var(--iq-space-4);
+  }
+  .alert .alert-title { font-weight: 600; color: var(--iq-danger); margin: 0 0 2px; }
+  .alert .alert-body { margin: 0; color: var(--iq-content-secondary); font-size: 13px; }
+  .alert .icon { color: var(--iq-danger); margin-top: 2px; }
+
+  .skeleton-row { display: flex; gap: var(--iq-space-4); padding: var(--iq-space-3) var(--iq-space-3); }
+  .skeleton {
+    height: 12px; border-radius: 3px;
+    background: var(--iq-border);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+  :root[data-state="default"] .state-default,
+  :root[data-state="loading"] .state-loading,
+  :root[data-state="empty"] .state-empty,
+  :root[data-state="error"] .state-error,
+  :root[data-state="forbidden"] .state-forbidden { display: block; }
+  :root[data-state="default"] .state-default { display: block; }
+  :root[data-state="confirm"] .state-confirm { display: block; }
+
+  :root:not([data-state="default"]) .hide-when-state { display: none; }
+  :root[data-state="loading"] .pager { display: none; }
+
+  /* ===== 移动端卡片 ===== */
+  .cards { display: none; }
+  .card {
+    padding: var(--iq-space-3) var(--iq-space-4);
+    border-bottom: 1px solid var(--iq-border);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: start;
+  }
+  .card:last-child { border-bottom: 0; }
+  .card-top { display: flex; align-items: center; justify-content: space-between; gap: var(--iq-space-2); }
+  .card-name { font-size: 14px; font-weight: 600; }
+  .card-meta { font-size: 12px; color: var(--iq-content-muted); text-align: start; }
+  .card-bottom { display: flex; align-items: center; justify-content: space-between; margin-top: var(--iq-space-2); }
+  .card-time { font-size: 12px; color: var(--iq-content-secondary); }
+
+  /* ===== 布局断点 ===== */
+  :root[data-vp="desktop"] { --iq-page-pad: 32px; }
+
+  :root[data-vp="tablet"] { --iq-page-pad: 24px; }
+  :root[data-vp="tablet"] .query { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root[data-vp="tablet"] .sider { display: none; }
+  :root[data-vp="tablet"] .sider.is-open { display: flex; position: fixed; inset-block: 0; inset-inline-start: 0; z-index: 40; box-shadow: 0 0 0 100vmax rgb(0 0 0 / 40%); }
+
+  :root[data-vp="mobile"] { --iq-page-pad: 16px; }
+  :root[data-vp="mobile"] .sider { display: none; }
+  :root[data-vp="mobile"] .sider.is-open { display: flex; position: fixed; inset-block: 0; inset-inline-start: 0; z-index: 40; }
+  :root[data-vp="mobile"] .topbar-hide { display: none; }
+  :root[data-vp="mobile"] .crumbs { display: none; }
+  :root[data-vp="mobile"] .query { display: none; }
+  :root[data-vp="mobile"] .query.is-open { display: grid; }
+  :root[data-vp="mobile"] .field > label { width: 64px; }
+  :root[data-vp="mobile"] .field { flex: 1 1 100%; }
+  :root[data-vp="mobile"] .table-scroll { display: none; }
+  :root[data-vp="mobile"] .cards { display: block; }
+  :root[data-vp="mobile"] .pager { justify-content: center; }
+  :root[data-vp="mobile"] .pager .pager-size { display: none; }
+  :root[data-vp="mobile"] .tags { padding-inline: var(--iq-space-3); }
+  :root[data-vp="mobile"] .toolbar-right .density-switch { display: none; }
+
+  /* ===== 演示控制条 ===== */
+  .demo-toggle {
+    position: fixed; inset-inline-end: 16px; inset-block-end: 16px; z-index: 60;
+    height: 36px; padding: 0 14px;
+    border-radius: var(--iq-radius-control);
+    background: var(--iq-content);
+    color: var(--iq-surface);
+    font-size: 13px;
+    box-shadow: 0 6px 20px rgb(0 0 0 / 22%);
+  }
+  .demo-bar {
+    position: fixed; inset-inline-end: 16px; inset-block-end: 60px; z-index: 59;
+    width: 300px;
+    padding: var(--iq-space-3);
+    display: none;
+    gap: var(--iq-space-3);
+    flex-direction: column;
+    background: var(--iq-surface);
+    border: 1px solid var(--iq-border);
+    border-radius: var(--iq-radius-container);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+    font-size: 12px;
+    color: var(--iq-content-secondary);
+  }
+  .demo-bar.is-open { display: flex; }
+  .demo-row { display: flex; flex-direction: column; gap: 6px; }
+  .demo-row > span { font-weight: 600; color: var(--iq-content); }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+  .seg button {
+    height: 26px; padding: 0 8px; font-size: 12px;
+    border: 1px solid var(--iq-border);
+    border-radius: var(--iq-radius-control);
+    color: var(--iq-content-secondary);
+  }
+  .seg button[aria-pressed="true"] { background: var(--iq-accent-soft); border-color: var(--iq-accent-text); color: var(--iq-accent-text); font-weight: 600; }
+
+  /* ===== 确认弹窗 ===== */
+  .backdrop {
+    position: fixed; inset: 0; z-index: 50;
+    display: none;
+    place-items: center;
+    background: rgb(0 0 0 / 45%);
+    padding: var(--iq-space-4);
+  }
+  :root[data-state="confirm"] .backdrop { display: grid; }
+  .dialog {
+    width: 420px; max-width: 100%;
+    background: var(--iq-surface);
+    border-radius: var(--iq-radius-container);
+    border: 1px solid var(--iq-border);
+    padding: var(--iq-space-6);
+    box-shadow: 0 20px 48px rgb(0 0 0 / 28%);
+  }
+  .dialog h2 { margin: 0 0 var(--iq-space-2); font-size: 16px; font-weight: 600; }
+  .dialog p { margin: 0 0 var(--iq-space-4); font-size: 14px; color: var(--iq-content-secondary); }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: var(--iq-space-2); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 15v5h-5M4 15v5h5M20 9V4h-5"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18"/></symbol>
+  <symbol id="i-type" viewBox="0 0 24 24"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16v4z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v5"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 19a6.5 6.5 0 0 1 13 0"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.6M18 19a6.4 6.4 0 0 0-2-4.6"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 6h6l2 2h8v11H4z"/></symbol>
+</svg>
+
+<div class="shell">
+  <aside class="sider" id="sider" aria-label="主导航">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">IQ</span>
+      <span class="brand-name">InfoQ 管理台</span>
+    </div>
+    <nav class="nav">
+      <button class="nav-item" type="button"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span class="sider-label">工作台</span></button>
+      <button class="nav-group" type="button" aria-expanded="true"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg><span class="sider-label">系统管理</span><svg class="icon icon-sm chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+      <div class="nav-sub">
+        <button class="nav-item" type="button" aria-current="page"><span class="sider-label">用户管理</span></button>
+        <button class="nav-item" type="button"><span class="sider-label">角色管理</span></button>
+        <button class="nav-item" type="button"><span class="sider-label">菜单管理</span></button>
+        <button class="nav-item" type="button"><span class="sider-label">字典管理</span></button>
+      </div>
+      <button class="nav-group" type="button" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg><span class="sider-label">系统监控</span><svg class="icon icon-sm chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+      <button class="nav-group" type="button" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg><span class="sider-label">系统工具</span><svg class="icon icon-sm chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+    </nav>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn" type="button" id="siderToggle" aria-label="收起侧栏" aria-expanded="true">
+        <svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>
+      </button>
+      <nav class="crumbs" aria-label="面包屑">
+        <span>首页</span><span class="sep" aria-hidden="true">/</span>
+        <span>系统管理</span><span class="sep" aria-hidden="true">/</span>
+        <span class="current" aria-current="page">用户管理</span>
+      </nav>
+
+      <div class="topbar-right">
+        <button class="icon-btn topbar-hide" type="button" aria-label="搜索菜单">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+        </button>
+        <button class="icon-btn badge-dot" type="button" aria-label="通知，有未读消息">
+          <svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>
+        </button>
+        <button class="icon-btn topbar-hide" type="button" aria-label="进入全屏">
+          <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
+        </button>
+        <button class="icon-btn topbar-hide" type="button" aria-label="切换语言，当前中文">
+          <svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>
+        </button>
+        <button class="icon-btn topbar-hide" type="button" aria-label="调整字号">
+          <svg class="icon" aria-hidden="true"><use href="#i-type"/></svg>
+        </button>
+        <button class="user-btn" type="button" aria-haspopup="menu" aria-expanded="false">
+          <span class="avatar" aria-hidden="true">管</span>
+          <span class="user-name">管理员</span>
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <nav class="tags" aria-label="已打开的页面">
+      <span class="tag">首页</span>
+      <span class="tag" aria-current="page">用户管理
+        <button class="tag-close" type="button" aria-label="关闭用户管理标签页"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </span>
+      <span class="tag">角色管理
+        <button class="tag-close" type="button" aria-label="关闭角色管理标签页"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </span>
+      <span class="tag">菜单管理
+        <button class="tag-close" type="button" aria-label="关闭菜单管理标签页"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </span>
+    </nav>
+
+    <main class="content">
+      <section class="panel query" id="query" aria-label="查询条件">
+        <div class="field">
+          <label for="q-user">用户名</label>
+          <input class="control" id="q-user" type="text" placeholder="请输入用户名" value="admin">
+        </div>
+        <div class="field">
+          <label for="q-phone">手机号</label>
+          <input class="control" id="q-phone" type="tel" placeholder="请输入手机号">
+        </div>
+        <div class="field">
+          <label for="q-status">状态</label>
+          <select class="control" id="q-status">
+            <option>全部</option><option>正常</option><option>停用</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="q-time">创建时间</label>
+          <input class="control" id="q-time" type="text" placeholder="开始日期  至  结束日期">
+        </div>
+        <div class="query-actions">
+          <button class="btn" type="button">重置</button>
+          <button class="btn btn-primary" type="button">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"/></svg>查询
+          </button>
+        </div>
+      </section>
+
+      <section class="panel table-panel" aria-label="用户列表">
+        <div class="table-toolbar hide-when-state">
+          <div class="toolbar-left">
+            <button class="btn btn-primary" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"/></svg>新建用户</button>
+            <button class="btn" type="button" onclick="document.documentElement.dataset.state='confirm'">批量删除</button>
+            <button class="btn" type="button" id="queryToggle" aria-expanded="false" aria-controls="query"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-filter"/></svg>筛选</button>
+          </div>
+          <div class="toolbar-right">
+            <div class="density-switch" role="group" aria-label="表格密度">
+              <button type="button" data-density="cozy" aria-pressed="false">舒适</button>
+              <button type="button" data-density="default" aria-pressed="true">默认</button>
+              <button type="button" data-density="compact" aria-pressed="false">密集</button>
+            </div>
+            <button class="icon-btn" type="button" aria-label="刷新列表"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+          </div>
+        </div>
+
+        <div class="state state-default hide-when-state">
+          <div class="table-scroll">
+            <table>
+              <caption class="sr-only">用户列表，共 298 条记录</caption>
+              <thead>
+                <tr>
+                  <th class="col-check" scope="col"><span class="sr-only">选择</span></th>
+                  <th scope="col">用户名</th>
+                  <th scope="col">昵称</th>
+                  <th scope="col">部门</th>
+                  <th scope="col">状态</th>
+                  <th scope="col">创建时间</th>
+                  <th scope="col">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="col-check"><input type="checkbox" aria-label="选择 admin"></td>
+                  <td>admin</td><td>管理员</td><td>总部</td>
+                  <td><span class="status status-on"><span class="glyph" aria-hidden="true">●</span>正常</span></td>
+                  <td class="mono">2026-10-12</td>
+                  <td><div class="cell-actions">
+                    <button class="btn btn-text btn-sm" type="button">编辑</button>
+                    <button class="btn btn-text btn-sm" type="button" aria-label="admin 的更多操作">更多</button>
+                  </div></td>
+                </tr>
+                <tr>
+                  <td class="col-check"><input type="checkbox" aria-label="选择 wangwu"></td>
+                  <td>wangwu</td><td>王五</td><td>研发部</td>
+                  <td><span class="status status-off"><span class="glyph" aria-hidden="true">○</span>停用</span></td>
+                  <td class="mono">2026-10-11</td>
+                  <td><div class="cell-actions">
+                    <button class="btn btn-text btn-sm" type="button">编辑</button>
+                    <button class="btn btn-text btn-sm" type="button" aria-label="wangwu 的更多操作">更多</button>
+                  </div></td>
+                </tr>
+                <tr>
+                  <td class="col-check"><input type="checkbox" aria-label="选择 lisi"></td>
+                  <td>lisi</td><td>李四</td><td>市场部</td>
+                  <td><span class="status status-on"><span class="glyph" aria-hidden="true">●</span>正常</span></td>
+                  <td class="mono">2026-10-11</td>
+                  <td><div class="cell-actions">
+                    <button class="btn btn-text btn-sm" type="button">编辑</button>
+                    <button class="btn btn-text btn-sm" type="button" aria-label="lisi 的更多操作">更多</button>
+                  </div></td>
+                </tr>
+                <tr>
+                  <td class="col-check"><input type="checkbox" aria-label="选择 zhaoliu"></td>
+                  <td>zhaoliu</td><td>赵六</td><td>财务部</td>
+                  <td><span class="status status-on"><span class="glyph" aria-hidden="true">●</span>正常</span></td>
+                  <td class="mono">2026-10-10</td>
+                  <td><div class="cell-actions">
+                    <button class="btn btn-text btn-sm" type="button">编辑</button>
+                    <button class="btn btn-text btn-sm" type="button" aria-label="zhaoliu 的更多操作">更多</button>
+                  </div></td>
+                </tr>
+                <tr>
+                  <td class="col-check"><input type="checkbox" aria-label="选择 sunqi"></td>
+                  <td>sunqi</td><td>孙七</td><td>研发部</td>
+                  <td><span class="status status-off"><span class="glyph" aria-hidden="true">○</span>停用</span></td>
+                  <td class="mono">2026-10-09</td>
+                  <td><div class="cell-actions">
+                    <button class="btn btn-text btn-sm" type="button">编辑</button>
+                    <button class="btn btn-text btn-sm" type="button" aria-label="sunqi 的更多操作">更多</button>
+                  </div></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="cards">
+            <article class="card">
+              <div class="card-top"><span class="card-name">admin</span><span class="status status-on"><span class="glyph" aria-hidden="true">●</span>正常</span></div>
+              <div class="card-meta">管理员 · 总部</div>
+              <div class="card-bottom"><span class="card-time mono">2026-10-12</span>
+                <span><button class="btn btn-text btn-sm" type="button">编辑</button><button class="btn btn-text btn-sm" type="button" aria-label="admin 的更多操作">更多</button></span>
+              </div>
+            </article>
+            <article class="card">
+              <div class="card-top"><span class="card-name">wangwu</span><span class="status status-off"><span class="glyph" aria-hidden="true">○</span>停用</span></div>
+              <div class="card-meta">王五 · 研发部</div>
+              <div class="card-bottom"><span class="card-time mono">2026-10-11</span>
+                <span><button class="btn btn-text btn-sm" type="button">编辑</button><button class="btn btn-text btn-sm" type="button" aria-label="wangwu 的更多操作">更多</button></span>
+              </div>
+            </article>
+            <article class="card">
+              <div class="card-top"><span class="card-name">lisi</span><span class="status status-on"><span class="glyph" aria-hidden="true">●</span>正常</span></div>
+              <div class="card-meta">李四 · 市场部</div>
+              <div class="card-bottom"><span class="card-time mono">2026-10-11</span>
+                <span><button class="btn btn-text btn-sm" type="button">编辑</button><button class="btn btn-text btn-sm" type="button" aria-label="lisi 的更多操作">更多</button></span>
+              </div>
+            </article>
+            <article class="card">
+              <div class="card-top"><span class="card-name">zhaoliu</span><span class="status status-on"><span class="glyph" aria-hidden="true">●</span>正常</span></div>
+              <div class="card-meta">赵六 · 财务部</div>
+              <div class="card-bottom"><span class="card-time mono">2026-10-10</span>
+                <span><button class="btn btn-text btn-sm" type="button">编辑</button><button class="btn btn-text btn-sm" type="button" aria-label="zhaoliu 的更多操作">更多</button></span>
+              </div>
+            </article>
+          </div>
+
+          <div class="pager">
+            <span>共 298 条</span>
+            <div class="pager-btns">
+              <button type="button" aria-label="上一页">‹</button>
+              <button type="button" aria-current="page">1</button>
+              <button type="button">2</button>
+              <button type="button">3</button>
+              <button type="button" aria-label="下一页">›</button>
+            </div>
+            <span class="pager-size">20 条/页</span>
+          </div>
+        </div>
+
+        <div class="state state-loading" aria-live="polite">
+          <div style="text-align:start">
+            <div class="skeleton-row"><span class="skeleton" style="width:14px"></span><span class="skeleton" style="width:90px"></span><span class="skeleton" style="width:70px"></span><span class="skeleton" style="width:80px"></span><span class="skeleton" style="width:60px"></span><span class="skeleton" style="width:90px"></span></div>
+            <div class="skeleton-row"><span class="skeleton" style="width:14px"></span><span class="skeleton" style="width:110px"></span><span class="skeleton" style="width:60px"></span><span class="skeleton" style="width:90px"></span><span class="skeleton" style="width:50px"></span><span class="skeleton" style="width:80px"></span></div>
+            <div class="skeleton-row"><span class="skeleton" style="width:14px"></span><span class="skeleton" style="width:80px"></span><span class="skeleton" style="width:80px"></span><span class="skeleton" style="width:70px"></span><span class="skeleton" style="width:60px"></span><span class="skeleton" style="width:100px"></span></div>
+          </div>
+          <p class="state-text" style="margin-top:16px">正在加载用户列表…</p>
+        </div>
+
+        <div class="state state-empty">
+          <div class="state-icon"><svg class="icon" style="width:32px;height:32px" aria-hidden="true"><use href="#i-users"/></svg></div>
+          <h3 class="state-title">还没有用户</h3>
+          <p class="state-text">新建第一个用户后，这里会显示成员列表与权限分配。</p>
+          <button class="btn btn-primary" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"/></svg>新建用户</button>
+        </div>
+
+        <div class="state state-error">
+          <div class="alert" role="alert">
+            <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+            <div>
+              <p class="alert-title">用户列表加载失败</p>
+              <p class="alert-body">后端在 8 秒内没有响应（请求 ID：8f3c-2210）。请检查网络后重试；若持续失败，联系运维确认服务状态。</p>
+            </div>
+          </div>
+          <button class="btn" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-refresh"/></svg>重试</button>
+        </div>
+
+        <div class="state state-forbidden">
+          <div class="state-icon"><svg class="icon" style="width:32px;height:32px" aria-hidden="true"><use href="#i-lock"/></svg></div>
+          <h3 class="state-title">没有查看用户的权限</h3>
+          <p class="state-text">当前角色缺少 <code>system:user:list</code> 权限。请向管理员申请，或切换到具备该权限的角色。</p>
+          <button class="btn" type="button">申请权限</button>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+  <div class="dialog">
+    <h2 id="confirm-title">删除 2 个用户？</h2>
+    <p>admin 与 wangwu 将被移出组织，其角色授权与个人配置同时失效。此操作不可撤销。</p>
+    <div class="dialog-actions">
+      <button class="btn" type="button" onclick="document.documentElement.dataset.state='default'">取消</button>
+      <button class="btn btn-danger" type="button" onclick="document.documentElement.dataset.state='default'">删除 2 个用户</button>
+    </div>
+  </div>
+</div>
+
+<button class="demo-toggle" type="button" id="demoToggle" aria-expanded="false">演示控制</button>
+<div class="demo-bar" id="demoBar" aria-label="演示控制面板">
+  <div class="demo-row">
+    <span>整站主题</span>
+    <div class="seg" data-group="theme">
+      <button type="button" data-value="light" aria-pressed="true">浅色</button>
+      <button type="button" data-value="dark" aria-pressed="false">深色</button>
+    </div>
+  </div>
+  <div class="demo-row">
+    <span>侧栏壳层</span>
+    <div class="seg" data-group="sidebar">
+      <button type="button" data-value="light" aria-pressed="false">浅色</button>
+      <button type="button" data-value="dark" aria-pressed="true">深色</button>
+    </div>
+  </div>
+  <div class="demo-row">
+    <span>视口</span>
+    <div class="seg" data-group="vp">
+      <button type="button" data-value="desktop" aria-pressed="true">桌面</button>
+      <button type="button" data-value="tablet" aria-pressed="false">平板</button>
+      <button type="button" data-value="mobile" aria-pressed="false">移动</button>
+    </div>
+  </div>
+  <div class="demo-row">
+    <span>关键状态</span>
+    <div class="seg" data-group="state">
+      <button type="button" data-value="default" aria-pressed="true">默认</button>
+      <button type="button" data-value="loading" aria-pressed="false">加载</button>
+      <button type="button" data-value="empty" aria-pressed="false">空</button>
+      <button type="button" data-value="error" aria-pressed="false">失败</button>
+      <button type="button" data-value="forbidden" aria-pressed="false">无权限</button>
+      <button type="button" data-value="confirm" aria-pressed="false">破坏性确认</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const root = document.documentElement;
+
+  // 演示控制
+  const toggle = document.getElementById('demoToggle');
+  const bar = document.getElementById('demoBar');
+  toggle.addEventListener('click', () => {
+    const open = bar.classList.toggle('is-open');
+    toggle.setAttribute('aria-expanded', String(open));
+  });
+
+  document.querySelectorAll('.seg').forEach((group) => {
+    const key = group.dataset.group;
+    group.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      group.querySelectorAll('button').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+      // state / density 是局部状态，其余是根属性
+      if (key === 'state') {
+        root.dataset.state = button.dataset.value;
+      } else if (key === 'vp') {
+        vpLocked = true;
+        root.dataset.vp = button.dataset.value;
+      } else {
+        root.dataset[key] = button.dataset.value;
+      }
+      if (key === 'vp') syncVpButtons();
+    });
+  });
+
+  // 密度：只改行高，字号不变
+  const densityHeight = { cozy: '44px', default: '40px', compact: '36px' };
+  document.querySelectorAll('.density-switch button').forEach((button) => {
+    button.addEventListener('click', () => {
+      document.querySelectorAll('.density-switch button').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+      root.style.setProperty('--iq-row-h', densityHeight[button.dataset.density]);
+      root.dataset.density = button.dataset.density;
+    });
+  });
+
+  // 视口跟随真实窗口，手动选择后锁定
+  let vpLocked = false;
+  const computeVp = () => (window.innerWidth < 768 ? 'mobile' : window.innerWidth < 992 ? 'tablet' : 'desktop');
+  const syncVpButtons = () => {
+    document.querySelectorAll('[data-group="vp"] button').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.value === root.dataset.vp));
+    });
+  };
+  window.addEventListener('resize', () => {
+    if (vpLocked) return;
+    root.dataset.vp = computeVp();
+    syncVpButtons();
+  });
+  root.dataset.vp = computeVp();
+  syncVpButtons();
+
+  // 侧栏收起 / 移动端抽屉
+  const sider = document.getElementById('sider');
+  const siderToggle = document.getElementById('siderToggle');
+  siderToggle.addEventListener('click', () => {
+    const vp = root.dataset.vp;
+    if (vp === 'mobile' || vp === 'tablet') {
+      const open = sider.classList.toggle('is-open');
+      siderToggle.setAttribute('aria-expanded', String(open));
+      return;
+    }
+    const collapsed = root.dataset.sider === 'collapsed';
+    root.dataset.sider = collapsed ? 'expanded' : 'collapsed';
+    siderToggle.setAttribute('aria-expanded', String(collapsed));
+    siderToggle.setAttribute('aria-label', collapsed ? '收起侧栏' : '展开侧栏');
+  });
+
+  // 筛选抽屉（移动端折叠查询区）
+  const query = document.getElementById('query');
+  const queryToggle = document.getElementById('queryToggle');
+  queryToggle.addEventListener('click', () => {
+    const open = query.classList.toggle('is-open');
+    queryToggle.setAttribute('aria-expanded', String(open));
+    const control = query.querySelector('input, select');
+    if (open && control) control.focus();
+  });
+
+  // Esc 关闭弹窗与抽屉
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    if (root.dataset.state === 'confirm') {
+      root.dataset.state = 'default';
+      document.querySelector('[data-group="state"] [data-value="default"]').click();
+    }
+    if (sider.classList.contains('is-open')) {
+      sider.classList.remove('is-open');
+      siderToggle.setAttribute('aria-expanded', 'false');
+    }
+  });
+</script>
+</body>
+</html>

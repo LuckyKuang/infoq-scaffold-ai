@@ -25,18 +25,75 @@
   // 添加 tag 相关变量
   --tags-view-active-bg: var(--el-color-primary);
   --tags-view-active-border-color: var(--el-color-primary);
+
+  // 设计令牌：角色语义，与 frontend-react 的 --iq-* 角色对齐、命名各自独立
+  // 实心面令牌明暗同值，保证白字 ≥4.5:1；文字/图标令牌随主题切换
+  --iq-accent-solid: #1f6fd0;
+  --iq-accent-text: #1f6fd0;
+  --iq-accent-hover: #1a5fb4;
+  --iq-accent-soft: #f2f6fd;
+  --iq-content: #1f2329;
+  --iq-content-secondary: #5a5e66;
+  --iq-content-muted: #6b6f76;
+  --iq-danger: #c03639;
+  --iq-danger-solid: #c03639;
+  --iq-success: #217a3c;
+  --iq-success-solid: #217a3c;
+  --iq-warning: #a05a00;
+  --iq-warning-solid: #a05a00;
+  --iq-info: #5a5e66;
+  --iq-surface: #ffffff;
+  --iq-surface-raised: #f5f7fb;
+  --iq-border: #e4e7ed;
+  --iq-focus-ring: #1f6fd0;
+
+  --iq-radius-control: 6px;
+  --iq-radius-container: 10px;
+  --iq-space-1: 4px;
+  --iq-space-2: 8px;
+  --iq-space-3: 12px;
+  --iq-space-4: 16px;
+  --iq-space-6: 24px;
+  --iq-space-8: 32px;
+
+  --iq-header-h: 56px;
+  --iq-tags-h: 32px;
+  --iq-row-h: 40px;
+
+  // Element Plus 主色：只设基准值。light-*/dark-* 派生阶由
+  // utils/theme.ts 的 handleThemeStyle 运行时统一计算，避免两处真值不一致
+  --el-color-primary: #1f6fd0;
 }
 
 html.dark {
+  color-scheme: dark;
   --menuBg: #1d1e1f;
   --menuColor: #bfcbd9;
   --menuActiveText: #f4f4f5;
   --menuHover: #171819;
 
   --subMenuBg: #1d1e1f;
-  --subMenuActiveText: #1d1e1f;
+  // 原值与 --subMenuBg 同为 #1d1e1f（对比度 1.00:1，选中文字不可见）；
+  // #1f6fd0 在深背景上仅 3.37:1，故暗色改用亮阶文字色
+  --subMenuActiveText: #4c9aff;
   --subMenuHover: #171819;
   --subMenuTitleHover: #171819;
+
+  // 暗色令牌：实心面保持明暗同值，文字/图标切亮阶
+  --iq-accent-text: #4c9aff;
+  --iq-accent-hover: #6faeff;
+  --iq-accent-soft: #1b2a3d;
+  --iq-content: #e8eaed;
+  --iq-content-secondary: #9aa0a6;
+  --iq-content-muted: #8a9096;
+  --iq-danger: #f07a7a;
+  --iq-success: #63c08a;
+  --iq-warning: #e0a050;
+  --iq-info: #9aa0a6;
+  --iq-surface: #17181a;
+  --iq-surface-raised: #1f2023;
+  --iq-border: #303236;
+  --iq-focus-ring: #79b8ff;
 
   --fixedHeaderBg: #171819;
   --tableHeaderBg: var(--el-bg-color);
@@ -47,9 +104,12 @@ html.dark {
     --el-color-primary-light-9: #262727;
   }
 
-  .el-button--primary {
-    --el-button-bg-color: var(--el-color-primary-dark-6);
-    --el-button-border-color: var(--el-color-primary-light-2);
+  // 实心按钮底色明暗同值：原 dark-6 会把暗色主按钮压成 #0c2c53，
+  // 与令牌规格冲突，统一回主色（白字 4.95:1）。
+  // 必须排除 plain 变体：plain 是"主色文字 + 浅底"，套用实心底会让文字与背景同值
+  .el-button--primary:not(.is-plain) {
+    --el-button-bg-color: var(--el-color-primary);
+    --el-button-border-color: var(--el-color-primary);
   }
 
   .el-switch {
@@ -111,10 +171,12 @@ $fixed-header-bg: var(--fixedHeaderBg);
 $table-header-bg: var(--tableHeaderBg);
 $table-header-text-color: var(--tableHeaderTextColor);
 
-$--color-primary: #409eff;
-$--color-success: #67c23a;
-$--color-warning: #e6a23c;
-$--color-danger: #f56c6c;
-$--color-info: #909399;
+$--color-primary: #1f6fd0;
+$--color-success: #217a3c;
+$--color-warning: #a05a00;
+$--color-danger: #c03639;
+$--color-info: #5a5e66;
 
-$base-sidebar-width: 200px;
+$base-sidebar-width: 216px;
+// 收起后的宽度，与 $base-sidebar-width 同处维护
+$base-sidebar-collapsed-width: 56px;

@@ -1,7 +1,14 @@
 <template>
   <el-dropdown trigger="click" @command="handleLanguageChange">
-    <div class="lang-select--style">
-      <svg-icon icon-class="language" />
+    <div
+      class="lang-select--style"
+      role="button"
+      tabindex="0"
+      :aria-label="`切换语言，当前 ${appStore.language === 'zh_CN' ? '中文' : 'English'}`"
+      @keydown.enter.prevent="($event.target as HTMLElement).click()"
+      @keydown.space.prevent="($event.target as HTMLElement).click()"
+    >
+      <svg-icon icon-class="language" aria-hidden="true" />
     </div>
     <template #dropdown>
       <el-dropdown-menu>

@@ -411,22 +411,22 @@ export default function UserPage() {
 
   const tableColumns = useMemo<ColumnsType<UserVO>>(() => {
     const nextColumns: UserTableColumn[] = [
-      { title: '用户编号', dataIndex: 'userId', width: 100, align: 'center' as const, hidden: !visibleColumnKeys.has('userId') },
-      { title: '用户名称', dataIndex: 'userName', width: 120, align: 'center' as const, hidden: !visibleColumnKeys.has('userName') },
+      { title: '用户编号', dataIndex: 'userId', width: 80, align: 'center' as const, hidden: !visibleColumnKeys.has('userId') },
+      { title: '用户名称', dataIndex: 'userName', width: 110, align: 'center' as const, ellipsis: true, hidden: !visibleColumnKeys.has('userName') },
       {
         title: '用户昵称',
         dataIndex: 'nickName',
-        width: 120,
+        width: 110,
         align: 'center' as const,
         ellipsis: true,
         hidden: !visibleColumnKeys.has('nickName')
       },
-      { title: '部门', dataIndex: 'deptName', width: 130, align: 'center' as const, ellipsis: true, hidden: !visibleColumnKeys.has('deptName') },
-      { title: '手机号码', dataIndex: 'phonenumber', width: 120, align: 'center' as const, hidden: !visibleColumnKeys.has('phonenumber') },
+      { title: '部门', dataIndex: 'deptName', width: 85, align: 'center' as const, ellipsis: true, hidden: !visibleColumnKeys.has('deptName') },
+      { title: '手机号码', dataIndex: 'phonenumber', width: 110, align: 'center' as const, hidden: !visibleColumnKeys.has('phonenumber') },
       {
         title: '状态',
         dataIndex: 'status',
-        width: 90,
+        width: 70,
         align: 'center' as const,
         hidden: !visibleColumnKeys.has('status'),
         render: (value: string, record) => (
@@ -446,11 +446,11 @@ export default function UserPage() {
           />
         )
       },
-      { title: '创建时间', dataIndex: 'createTime', width: 180, align: 'center' as const, hidden: !visibleColumnKeys.has('createTime') },
+      { title: '创建时间', dataIndex: 'createTime', width: 140, align: 'center' as const, hidden: !visibleColumnKeys.has('createTime') },
       {
         title: '操作',
         key: 'action',
-        width: 180,
+        width: 105,
         align: 'center' as const,
         fixed: 'right' as const,
         render: (_, record) => (
