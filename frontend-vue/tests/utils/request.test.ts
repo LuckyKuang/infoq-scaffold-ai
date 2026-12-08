@@ -394,7 +394,7 @@ describe('utils/request', () => {
       headers: {}
     } as ResponsePayload;
 
-    await expect(responseHandler(warnResp)).rejects.toThrow('warn-msg');
+    await expect(responseHandler(warnResp)).rejects.toMatchObject({ message: 'warn-msg', notified: true });
     expect(messageMock).toHaveBeenCalled();
 
     const unknownResp = {
@@ -403,7 +403,9 @@ describe('utils/request', () => {
       headers: {}
     } as ResponsePayload;
 
-    await expect(responseHandler(unknownResp)).rejects.toBe('error');
+    // 未知码与 5xx/警告一致：抛出携带 msg 与 notified 标记的 Error，
+    // 让调用方拿到可定位的错误信息且不重复提示（此前抛裸字符串 'error'）
+    await expect(responseHandler(unknownResp)).rejects.toMatchObject({ message: 'unknown', notified: true });
     expect(notificationMock.error).toHaveBeenCalled();
   });
 
