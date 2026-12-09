@@ -13,6 +13,10 @@ overrides:
   # cross-spawn 7.0.6 has critical/high command-injection advisories on Windows;
   # eslint pulls it transitively. 7.1.2 is the patched patch-level release.
   cross-spawn: 7.1.2
+  # minimatch 11.0.6-11.0.9 allow a __proto__ options key to poison the shared
+  # matcher cache; 11.0.10 is the first patched release. 11.0.11 carries the same
+  # dependency set and is old enough to clear minimumReleaseAge (11.0.12 is not).
+  minimatch: 11.0.11
   # @vueup/vue-quill accepts "2.0.2 || >=2.0.4 <3"; 2.0.3 is excluded upstream.
   quill: 2.0.2
   typescript-eslint: 8.74.0
