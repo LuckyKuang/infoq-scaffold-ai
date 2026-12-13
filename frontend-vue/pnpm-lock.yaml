@@ -289,8 +289,8 @@ importers:
         specifier: 0.2.3
         version: 0.2.3
       '@vitejs/plugin-vue':
-        specifier: 6.0.11
-        version: 6.0.11(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(sass@1.108.2))(vue@3.5.46(typescript@6.0.3))
+        specifier: 6.1.1
+        version: 6.1.1(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(sass@1.108.2))(vue@3.5.46(typescript@6.0.3))
       '@vitest/coverage-v8':
         specifier: 5.1.1
         version: 5.1.1(vitest@5.1.1)
@@ -1223,8 +1223,8 @@ packages:
     peerDependencies:
       vite: ^5.0.0-0 || ^6.0.0-0 || ^7.0.0-0 || ^8.0.0-0
 
-  '@vitejs/plugin-vue@6.0.11':
-    resolution: {integrity: sha512-m48lskIUJGlB6qUiYhDMI8nd2ngeidz2U4nKTjqI13cFMu5rH8JeEILPkDtK9Fk/TjBA2pkj8AlbenqDaKu+ww==}
+  '@vitejs/plugin-vue@6.1.1':
+    resolution: {integrity: sha512-ESHe2nVa454xILK3YHLF0NCbtk6CMib3VdxAcGuyis1P6amD5WtTxkPXrQc6s6NtGzqz/Nf9aNA22wJJA8rK7g==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       vite: ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
@@ -3914,7 +3914,7 @@ snapshots:
       - ocache
       - srvx
 
-  '@vitejs/plugin-vue@6.0.11(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(sass@1.108.2))(vue@3.5.46(typescript@6.0.3))':
+  '@vitejs/plugin-vue@6.1.1(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(sass@1.108.2))(vue@3.5.46(typescript@6.0.3))':
     dependencies:
       '@rolldown/pluginutils': 1.1.1
       vite: 8.3.8(@types/node@26.6.11)(jiti@2.7.0)(sass@1.108.2)
