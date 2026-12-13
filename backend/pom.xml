@@ -34,7 +34,7 @@
         <bouncycastle.version>1.87</bouncycastle.version>
         <!-- 离线IP地址定位库 -->
         <ip2region.version>3.3.8</ip2region.version>
-        <oshi.version>7.8.0</oshi.version>
+        <oshi.version>7.8.2</oshi.version>
         <!-- OSS 配置 -->
         <aws.sdk.version>2.59.10</aws.sdk.version>
         <!-- 可关闭中间件插件 -->
