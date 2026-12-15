@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.4",
-    "antd": "^6.7.2",
+    "antd": "^6.7.3",
     "axios": "^1.21.1",
     "crypto-js": "^4.2.0",
     "dayjs": "^1.11.23",
