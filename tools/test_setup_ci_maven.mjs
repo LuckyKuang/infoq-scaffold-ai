@@ -69,7 +69,7 @@ const retriedHome = await setupCiMaven({
   fetchImpl: async () => {
     retryCalls += 1;
     return retryCalls === 1
-      ? new Response('limited', {status: 429, headers: {'Retry-After': '2'}})
+      ? new Response('limited', {status: 429, headers: {'Retry-After': '60'}})
       : retryCalls === 2
         ? Promise.reject(new Error('network fixture unavailable'))
         : new Response(retryBytes);
@@ -77,7 +77,7 @@ const retriedHome = await setupCiMaven({
   sleepImpl: async delay => retryDelays.push(delay)
 });
 assert.equal(retryCalls, 3);
-assert.deepEqual(retryDelays, [2000, 2000]);
+assert.deepEqual(retryDelays, [10000, 2000]);
 assert.equal(fs.readFileSync(retried.githubEnvFile, 'utf8'), `MAVEN_HOME=${retriedHome}\n`);
 results.push({name: 'retry-after-and-network-success', status: 'passed'});
 let exhaustedCalls = 0;
