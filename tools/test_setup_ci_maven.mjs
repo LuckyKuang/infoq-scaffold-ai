@@ -15,12 +15,12 @@ const results = [];
 function optionsFor(name) {
   const directory = path.join(evidence, name);
   fs.mkdirSync(directory);
-  const options = {installRoot: path.join(directory, 'install'), githubEnvFile: path.join(directory, 'github-env'), githubPathFile: path.join(directory, 'github-path'), sleepImpl: async () => {}};
+  const options = {installRoot: path.join(directory, 'install'), githubEnvFile: path.join(directory, 'github-env'), githubPathFile: path.join(directory, 'github-path')};
   for (const file of [options.githubEnvFile, options.githubPathFile]) fs.writeFileSync(file, '', 'utf8');
   return options;
 }
 async function rejectsInstall(name, overrides, pattern) {
-  const options = {...optionsFor(name), ...overrides};
+  const options = {...optionsFor(name), sleepImpl: async () => {}, ...overrides};
   await assert.rejects(setupCiMaven(options), pattern);
   assert.equal(fs.readFileSync(options.githubEnvFile, 'utf8'), '', `${name} exposed MAVEN_HOME`);
   assert.equal(fs.readFileSync(options.githubPathFile, 'utf8'), '', `${name} exposed PATH`);
