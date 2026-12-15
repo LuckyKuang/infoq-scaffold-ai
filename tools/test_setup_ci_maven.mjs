@@ -15,12 +15,12 @@ const results = [];
 function optionsFor(name) {
   const directory = path.join(evidence, name);
   fs.mkdirSync(directory);
-  const options = {installRoot: path.join(directory, 'install'), githubEnvFile: path.join(directory, 'github-env'), githubPathFile: path.join(directory, 'github-path'), sleepImpl: async () => {}};
+  const options = {installRoot: path.join(directory, 'install'), githubEnvFile: path.join(directory, 'github-env'), githubPathFile: path.join(directory, 'github-path')};
   for (const file of [options.githubEnvFile, options.githubPathFile]) fs.writeFileSync(file, '', 'utf8');
   return options;
 }
 async function rejectsInstall(name, overrides, pattern) {
-  const options = {...optionsFor(name), ...overrides};
+  const options = {...optionsFor(name), sleepImpl: async () => {}, ...overrides};
   await assert.rejects(setupCiMaven(options), pattern);
   assert.equal(fs.readFileSync(options.githubEnvFile, 'utf8'), '', `${name} exposed MAVEN_HOME`);
   assert.equal(fs.readFileSync(options.githubPathFile, 'utf8'), '', `${name} exposed PATH`);
@@ -69,7 +69,7 @@ const retriedHome = await setupCiMaven({
   fetchImpl: async () => {
     retryCalls += 1;
     return retryCalls === 1
-      ? new Response('limited', {status: 429, headers: {'Retry-After': '2'}})
+      ? new Response('limited', {status: 429, headers: {'Retry-After': '60'}})
       : retryCalls === 2
         ? Promise.reject(new Error('network fixture unavailable'))
         : new Response(retryBytes);
@@ -77,17 +77,20 @@ const retriedHome = await setupCiMaven({
   sleepImpl: async delay => retryDelays.push(delay)
 });
 assert.equal(retryCalls, 3);
-assert.deepEqual(retryDelays, [2000, 2000]);
+assert.deepEqual(retryDelays, [10000, 2000]);
 assert.equal(fs.readFileSync(retried.githubEnvFile, 'utf8'), `MAVEN_HOME=${retriedHome}\n`);
 results.push({name: 'retry-after-and-network-success', status: 'passed'});
 let exhaustedCalls = 0;
+const exhaustedDelays = [];
 await rejectsInstall('retry-exhausted', {
   fetchImpl: async () => {
     exhaustedCalls += 1;
     return new Response('limited', {status: 429});
-  }
+  },
+  sleepImpl: async delay => exhaustedDelays.push(delay)
 }, /after 3 attempt\(s\): HTTP 429/u);
 assert.equal(exhaustedCalls, 3);
+assert.deepEqual(exhaustedDelays, [1000, 2000]);
 let notFoundCalls = 0;
 await rejectsInstall('non-retryable-http', {
   fetchImpl: async () => {
