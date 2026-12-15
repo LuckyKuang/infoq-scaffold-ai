@@ -15,7 +15,7 @@ const results = [];
 function optionsFor(name) {
   const directory = path.join(evidence, name);
   fs.mkdirSync(directory);
-  const options = {installRoot: path.join(directory, 'install'), githubEnvFile: path.join(directory, 'github-env'), githubPathFile: path.join(directory, 'github-path')};
+  const options = {installRoot: path.join(directory, 'install'), githubEnvFile: path.join(directory, 'github-env'), githubPathFile: path.join(directory, 'github-path'), sleepImpl: async () => {}};
   for (const file of [options.githubEnvFile, options.githubPathFile]) fs.writeFileSync(file, '', 'utf8');
   return options;
 }
@@ -56,6 +56,46 @@ fs.mkdirSync(fixtures);
 const packageDirectory = path.join(fixtures, 'apache-maven-3.9.12');
 fs.cpSync(mavenHome, packageDirectory, {recursive: true});
 const executable = path.join(packageDirectory, 'bin', process.platform === 'win32' ? 'mvn.cmd' : 'mvn');
+const retryArchive = path.join(fixtures, 'retry-success.tar.gz');
+const retryPacked = spawnSync('tar', ['-czf', retryArchive, '-C', fixtures, 'apache-maven-3.9.12'], {encoding: 'utf8'});
+assert.equal(retryPacked.status, 0, retryPacked.stderr);
+const retryBytes = fs.readFileSync(retryArchive);
+const retryDelays = [];
+let retryCalls = 0;
+const retried = optionsFor('retry-success');
+const retriedHome = await setupCiMaven({
+  ...retried,
+  expectedSha512: createHash('sha512').update(retryBytes).digest('hex'),
+  fetchImpl: async () => {
+    retryCalls += 1;
+    return retryCalls === 1
+      ? new Response('limited', {status: 429, headers: {'Retry-After': '2'}})
+      : retryCalls === 2
+        ? Promise.reject(new Error('network fixture unavailable'))
+        : new Response(retryBytes);
+  },
+  sleepImpl: async delay => retryDelays.push(delay)
+});
+assert.equal(retryCalls, 3);
+assert.deepEqual(retryDelays, [2000, 2000]);
+assert.equal(fs.readFileSync(retried.githubEnvFile, 'utf8'), `MAVEN_HOME=${retriedHome}\n`);
+results.push({name: 'retry-after-and-network-success', status: 'passed'});
+let exhaustedCalls = 0;
+await rejectsInstall('retry-exhausted', {
+  fetchImpl: async () => {
+    exhaustedCalls += 1;
+    return new Response('limited', {status: 429});
+  }
+}, /after 3 attempt\(s\): HTTP 429/u);
+assert.equal(exhaustedCalls, 3);
+let notFoundCalls = 0;
+await rejectsInstall('non-retryable-http', {
+  fetchImpl: async () => {
+    notFoundCalls += 1;
+    return new Response('missing', {status: 404});
+  }
+}, /HTTP 404/u);
+assert.equal(notFoundCalls, 1);
 for (const [name, content, mode, pattern] of [
   ['wrong-version', process.platform === 'win32' ? '@echo Apache Maven 3.10.0\r\n' : '#!/bin/sh\nprintf "Apache Maven 3.10.0\\n"\n', 0o755, /Expected Maven 3\.9\.12, found 3\.10\.0/u],
   ['failed-executable', process.platform === 'win32' ? '@exit /b 9\r\n' : '#!/bin/sh\nexit 9\n', 0o755, /version probe failed/u],
