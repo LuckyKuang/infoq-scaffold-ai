@@ -10,12 +10,35 @@ const sha512 = '0a1be79f02466533fc1a80abbef8796e4f737c46c6574ede5658b110899942a9
 const archiveUrl = `https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${version}/apache-maven-${version}-bin.tar.gz`;
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+async function downloadArchive(fetchImpl, sleepImpl) {
+  const maxAttempts = 3;
+  for (let attempt = 1; ; attempt += 1) {
+    let response;
+    try {
+      response = await fetchImpl(archiveUrl, {signal: AbortSignal.timeout(30000)});
+    } catch (error) {
+      if (attempt === maxAttempts) throw new Error(`Maven download failed after ${maxAttempts} attempts: ${error.message}`);
+      console.warn(`[ci-maven] download attempt ${attempt}/${maxAttempts} failed: ${error.message}; retrying`);
+      await sleepImpl(1000 * attempt);
+      continue;
+    }
+    if (response.ok) return response;
+    const retryable = response.status === 429 || response.status >= 500;
+    if (!retryable || attempt === maxAttempts) throw new Error(`Maven download failed after ${attempt} attempt(s): HTTP ${response.status}`);
+    const retryAfter = Number(response.headers.get('retry-after'));
+    const delay = Number.isFinite(retryAfter) && retryAfter >= 0 ? Math.min(retryAfter * 1000, 10000) : 1000 * attempt;
+    console.warn(`[ci-maven] download attempt ${attempt}/${maxAttempts} returned HTTP ${response.status}; retrying in ${delay}ms`);
+    await sleepImpl(delay);
+  }
+}
+
 // 下载、完整性和可执行版本是一个安装边界；全部通过后才向后续 Actions step 发布环境。
 export async function setupCiMaven({
   installRoot = path.join(repoRoot, 'tmp', 'ci-maven'),
   githubEnvFile = process.env.GITHUB_ENV,
   githubPathFile = process.env.GITHUB_PATH,
   fetchImpl = fetch,
+  sleepImpl = delay => new Promise(resolve => setTimeout(resolve, delay)),
   expectedSha512 = sha512
 } = {}) {
   for (const [name, file] of [['GITHUB_ENV', githubEnvFile], ['GITHUB_PATH', githubPathFile]]) {
@@ -28,8 +51,7 @@ export async function setupCiMaven({
   fs.mkdirSync(installRoot, {recursive: true});
   const staging = fs.mkdtempSync(path.join(installRoot, 'maven-'));
   try {
-    const response = await fetchImpl(archiveUrl, {signal: AbortSignal.timeout(30000)});
-    if (!response.ok) throw new Error(`Maven download failed: HTTP ${response.status}`);
+    const response = await downloadArchive(fetchImpl, sleepImpl);
     const archive = Buffer.from(await response.arrayBuffer());
     if (archive.length === 0 || archive.length > 32 * 1024 * 1024) throw new Error('Maven archive size is invalid');
     if (createHash('sha512').update(archive).digest('hex') !== expectedSha512) throw new Error('Maven archive SHA-512 mismatch');
