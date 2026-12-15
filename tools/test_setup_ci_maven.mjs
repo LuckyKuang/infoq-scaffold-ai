@@ -81,13 +81,16 @@ assert.deepEqual(retryDelays, [2000, 2000]);
 assert.equal(fs.readFileSync(retried.githubEnvFile, 'utf8'), `MAVEN_HOME=${retriedHome}\n`);
 results.push({name: 'retry-after-and-network-success', status: 'passed'});
 let exhaustedCalls = 0;
+const exhaustedDelays = [];
 await rejectsInstall('retry-exhausted', {
   fetchImpl: async () => {
     exhaustedCalls += 1;
     return new Response('limited', {status: 429});
-  }
+  },
+  sleepImpl: async delay => exhaustedDelays.push(delay)
 }, /after 3 attempt\(s\): HTTP 429/u);
 assert.equal(exhaustedCalls, 3);
+assert.deepEqual(exhaustedDelays, [1000, 2000]);
 let notFoundCalls = 0;
 await rejectsInstall('non-retryable-http', {
   fetchImpl: async () => {

@@ -25,7 +25,8 @@ async function downloadArchive(fetchImpl, sleepImpl) {
     if (response.ok) return response;
     const retryable = response.status === 429 || response.status >= 500;
     if (!retryable || attempt === maxAttempts) throw new Error(`Maven download failed after ${attempt} attempt(s): HTTP ${response.status}`);
-    const retryAfter = Number(response.headers.get('retry-after'));
+    const retryAfterHeader = response.headers.get('retry-after');
+    const retryAfter = retryAfterHeader ? Number(retryAfterHeader) : Number.NaN;
     const delay = Number.isFinite(retryAfter) && retryAfter >= 0 ? Math.min(retryAfter * 1000, 10000) : 1000 * attempt;
     console.warn(`[ci-maven] download attempt ${attempt}/${maxAttempts} returned HTTP ${response.status}; retrying in ${delay}ms`);
     await sleepImpl(delay);
