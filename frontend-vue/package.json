@@ -44,7 +44,7 @@
     "vue-cropper": "1.1.4",
     "vue-i18n": "11.4.23",
     "vue-json-pretty": "2.6.0",
-    "vue-router": "5.5.1",
+    "vue-router": "5.7.2",
     "vue-types": "7.1.0",
     "vxe-table": "4.24.10"
   },
