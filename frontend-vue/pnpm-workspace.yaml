@@ -2,12 +2,13 @@ allowBuilds:
   '@parcel/watcher': true
 
 
-# Exact versions published within the default 1-day minimumReleaseAge window when pinned on 2026-11-23;
+# Exact versions published within the default 1-day minimumReleaseAge window when pinned on 2026-12-21;
 # remove these entries on the next dependency refresh once they are older than one day.
 minimumReleaseAgeExclude:
   - '@vueuse/core@15.1.0'
   - '@vueuse/metadata@15.1.0'
   - '@vueuse/shared@15.1.0'
+  - vite@8.4.5
 
 overrides:
   # cross-spawn 7.0.6 has critical/high command-injection advisories on Windows;
@@ -29,8 +30,9 @@ overrides:
   '@typescript-eslint/tsconfig-utils': 8.75.0
   '@typescript-eslint/type-utils': 8.75.0
   '@typescript-eslint/utils': 8.75.0
-  '@vue/compiler-core': 3.5.46
-  '@vue/compiler-dom': 3.5.46
+  '@vue/compiler-core': 3.5.48
+  '@vue/compiler-dom': 3.5.48
+  '@vue/shared': 3.5.48
   vite-plugin-inspect: 11.4.1
   js-beautify>editorconfig: 4.0.1
   js-beautify>glob: 14.0.6

@@ -8,17 +8,17 @@ flow.
 
 Use the versions declared by the repository:
 
-- JDK: `backend/pom.xml` (`java.version`, currently 21)
-- Maven: 3.9.x
-- Node.js: `.node-version` / `.nvmrc` (`26.13.1`)
-- pnpm `12.23.0`: root `package.json` `packageManager`, mirrored by each workspace
+- JDK: `backend/pom.xml` (`java.version`, currently 25)
+- Maven: 3.10.x
+- Node.js: `.node-version` / `.nvmrc` (`26.15.1`)
+- pnpm `12.30.1`: root `package.json` `packageManager`, mirrored by each workspace
 
 Use pnpm by default and synchronize the workspace `pnpm-lock.yaml` when dependencies
 change. If pnpm is unavailable, the root rules allow npm as a fallback; restore pnpm
 and validate the authoritative lockfile before delivering dependency changes. Do not
-substitute Yarn. The repository pins pnpm `12.23.0` at the
+substitute Yarn. The repository pins pnpm `12.30.1` at the
 root. Node 26 does not bundle Corepack; install the pinned pnpm directly with
-`npm install --global --allow-scripts=pnpm pnpm@12.23.0` and verify `pnpm -v` before
+`npm install --global --allow-scripts=pnpm pnpm@12.30.1` and verify `pnpm -v` before
 installing. pnpm 12 no longer reads the `package.json` `pnpm` field: each workspace keeps
 `overrides`, `allowBuilds` and dependency `permissions` in its own `pnpm-workspace.yaml`.
 Dependency build scripts are blocked unless allowed there; `frontend-vue` allows

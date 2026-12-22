@@ -5,8 +5,8 @@ import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const version = '3.9.12';
-const sha512 = '0a1be79f02466533fc1a80abbef8796e4f737c46c6574ede5658b110899942a94db634477dfd3745501c80aef9aac0d4f841d38574373f7e2d24cce89d694f70';
+const version = '3.10.3';
+const sha512 = '7d3df2acfb4fd2a6e0e2bd19509e336484cc7c205e6c26bdba4cf5656a6513ee64d97e8de0350eb484b8e905c9b4b0058b9a14086293fed788599b593a3c16ff';
 const archiveUrl = `https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${version}/apache-maven-${version}-bin.tar.gz`;
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -58,7 +58,7 @@ export async function setupCiMaven({
     if (createHash('sha512').update(archive).digest('hex') !== expectedSha512) throw new Error('Maven archive SHA-512 mismatch');
     const archiveFile = path.join(staging, 'maven.tar.gz');
     fs.writeFileSync(archiveFile, archive, {mode: 0o600, flag: 'wx'});
-    const extracted = spawnSync('tar', ['-xzf', archiveFile, '-C', staging], {encoding: 'utf8', timeout: 10000});
+    const extracted = spawnSync('tar', ['-xzf', 'maven.tar.gz'], {cwd: staging, encoding: 'utf8', timeout: 10000});
     if (extracted.error || extracted.status !== 0) throw new Error('Maven archive extraction failed');
     const mavenHome = path.join(staging, `apache-maven-${version}`);
     const command = path.join(mavenHome, 'bin', process.platform === 'win32' ? 'mvn.cmd' : 'mvn');
@@ -81,7 +81,7 @@ export async function setupCiMaven({
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (process.argv.slice(2).length !== 0) {
-    console.error('Usage: node tools/setup_ci_maven.mjs (requires GITHUB_ENV and GITHUB_PATH; installs pinned Maven 3.9.12)');
+    console.error('Usage: node tools/setup_ci_maven.mjs (requires GITHUB_ENV and GITHUB_PATH; installs pinned Maven 3.10.3)');
     process.exitCode = 1;
   } else {
     try { await setupCiMaven(); } catch (error) { console.error(`[ci-maven] FAIL ${error.message}`); process.exitCode = 1; }

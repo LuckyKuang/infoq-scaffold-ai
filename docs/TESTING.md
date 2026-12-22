@@ -115,7 +115,7 @@ node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:80
 
 ### 6.1 前置
 
-从仓库根目录执行以下带工作区路径的命令。Node 必须为 `26.13.1`，pnpm 版本由根 `package.json` 的 `pnpm@12.23.0` 固定。纯单测、lint 与构建不需要启动 backend/dev server；浏览器 E2E 需要真实 MySQL/Redis、正确的测试账号与加密配置。
+从仓库根目录执行以下带工作区路径的命令。Node 必须为 `26.15.1`，pnpm 版本由根 `package.json` 的 `pnpm@12.30.1` 固定。纯单测、lint 与构建不需要启动 backend/dev server；浏览器 E2E 需要真实 MySQL/Redis、正确的测试账号与加密配置。
 
 首次运行界面测试，或 Playwright 升级后，先安装 Chromium：
 
@@ -175,7 +175,7 @@ node tools/production_config.mjs check-artifact --dir frontend-react/dist
 
 以下区分当前 runner 已实现的门禁与仍需环境验收的条件：
 
-- CRUD runner 只接受 `--profile local`，直接解析 `application-local.yml` 并依赖 PATH 中的 JDK 21 与 `~/.m2/repository` 的 MySQL Connector/J。它不识别运行后端的 env 覆盖；覆盖 URL 或复用服务时必须人工确认 API/UI/JDBC 同一实例。该命令没有 dry-run，不能为查目标而裸运行。
+- CRUD runner 只接受 `--profile local`，直接解析 `application-local.yml` 并依赖 PATH 中的 JDK 25 与 `~/.m2/repository` 的 MySQL Connector/J。它不识别运行后端的 env 覆盖；覆盖 URL 或复用服务时必须人工确认 API/UI/JDBC 同一实例。该命令没有 dry-run，不能为查目标而裸运行。
 - CRUD 的 `verification` 对新增/编辑断言恰好一条 API 与 DB 活动记录、关键字段和主键一致，对删除断言两侧均零记录；client 编辑实际修改 `activeTimeout`。邀请码取消断言状态 `2`，分页清理按 `total` 遍历，异常响应或不完整分页显式失败。断言通过仅覆盖本次选中模块与具体字段，不能替代完整业务验收。
 - DB 查询错误以 `db.error` 和 `rows=null` 保留；查询未执行、异常响应或任一模块失败时 `finalDbResidue=null`，显示未知。只有所有选中模块查询成功且无活动记录才计为零。审阅 `preflightDb`、`verification`、`cleanup.finalDb`、`cleanupErrors`，残留或无法核实都使 run 失败。
 - 正常、普通异常及 SIGINT/SIGTERM/SIGHUP 都进入统一收口：取消当前工作，先以独立 30 秒预算尝试当前 run API cleanup/DB 核对，再停止 owned 栈并保存最终报告；主要失败和 cleanup 失败同时保留。Maven 构建、JDBC 子进程及就绪探针可取消。硬终止、掉电、凭据失效或清理超时仍须根据 `test-data.json` 人工恢复；不要依靠下一次运行清理前次数据。

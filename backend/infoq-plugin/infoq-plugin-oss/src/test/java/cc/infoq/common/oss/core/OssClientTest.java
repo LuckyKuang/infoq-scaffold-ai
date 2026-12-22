@@ -8,15 +8,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
-import org.springframework.test.util.ReflectionTestUtils;
-import software.amazon.awssdk.core.async.AsyncRequestBody;
 import software.amazon.awssdk.core.async.ResponsePublisher;
 import software.amazon.awssdk.core.async.SdkPublisher;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3AsyncClient;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
-import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectResponse;
 import software.amazon.awssdk.transfer.s3.S3TransferManager;
 import software.amazon.awssdk.transfer.s3.model.*;
@@ -210,32 +207,6 @@ class OssClientTest {
     }
 
     @Test
-    @DisplayName("upload(stream) lambdas: should configure put/upload request builders with replayable body")
-    void uploadStreamLambdasShouldConfigureBuilders() {
-        OssClient client = new OssClient("minio", baseProperties());
-        try {
-            PutObjectRequest.Builder putBuilder = PutObjectRequest.builder();
-            ReflectionTestUtils.invokeMethod(client, "lambda$upload$2", "dir/stream.txt", "text/plain", putBuilder);
-            PutObjectRequest putRequest = putBuilder.build();
-            assertEquals("bucket", putRequest.bucket());
-            assertEquals("dir/stream.txt", putRequest.key());
-            assertEquals("text/plain", putRequest.contentType());
-
-            AsyncRequestBody body = AsyncRequestBody.fromBytes("abc".getBytes(StandardCharsets.UTF_8));
-            UploadRequest.Builder uploadBuilder = UploadRequest.builder();
-            ReflectionTestUtils.invokeMethod(client, "lambda$upload$3", body, "dir/stream.txt", "text/plain", uploadBuilder);
-            UploadRequest uploadRequest = uploadBuilder.build();
-            assertNotNull(uploadRequest.requestBody());
-            assertEquals(3L, uploadRequest.requestBody().contentLength().orElseThrow());
-            assertFalse(uploadRequest.requestBody().getClass().getName().contains("BlockingInputStream"));
-            assertNotNull(uploadRequest.putObjectRequest());
-            assertEquals("dir/stream.txt", uploadRequest.putObjectRequest().key());
-        } finally {
-            closeClient(client);
-        }
-    }
-
-    @Test
     @DisplayName("upload(stream): should create replayable request body for sdk retries")
     void uploadStreamShouldUseReplayableRequestBody() throws Exception {
         OssClient client = new OssClient("minio", baseProperties());
@@ -249,6 +220,7 @@ class OssClientTest {
             UploadRequest.Builder builder = UploadRequest.builder();
             consumer.accept(builder);
             UploadRequest uploadRequest = builder.build();
+            assertEquals("bucket", uploadRequest.putObjectRequest().bucket());
             assertEquals("dir/stream.txt", uploadRequest.putObjectRequest().key());
             assertEquals("text/plain", uploadRequest.putObjectRequest().contentType());
             assertEquals(3L, uploadRequest.requestBody().contentLength().orElseThrow());

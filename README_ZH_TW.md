@@ -6,9 +6,9 @@
 
 [![CI](https://github.com/LuckyKuang/infoq-scaffold-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/LuckyKuang/infoq-scaffold-ai/actions/workflows/ci.yml)
 ![Version](https://img.shields.io/badge/Version-3.0.0--rc2-f66a39)
-![JDK](https://img.shields.io/badge/JDK-21-1677FF)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-6DB33F)
-![Vue](https://img.shields.io/badge/Vue-3.5.46-42B883)
+![JDK](https://img.shields.io/badge/JDK-25-1677FF)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.1-6DB33F)
+![Vue](https://img.shields.io/badge/Vue-3.5.48-42B883)
 ![React](https://img.shields.io/badge/React-19.3.1-61DAFB)
 [![License](https://img.shields.io/badge/License-MIT-F7C948)](LICENSE)
 
@@ -48,11 +48,11 @@ React 兩套管理主控台。
 <!-- readme-section:features -->
 ## 核心功能
 
-- 以 JDK 21、MyBatis-Plus 與 Spring Security 為基線的 Spring Boot 4.2 後端
+- 以 JDK 25、MyBatis-Plus 與 Spring Security 為基線的 Spring Boot 4.2.1 後端
 - 共用同一套後端 API 契約的雙管理主控台
 - 分層的 [`AGENTS.md`](AGENTS.md)、`skills` 與 OpenSpec 交付流程
 - 凍結 SQL 基線與依日期命名的增量腳本
-- 以 Docker Compose 部署 MySQL、Redis、MinIO、後端與管理端閘道
+- 以 Docker Compose 部署 MySQL、Redis、PGSTY Silo（MinIO 相容）、後端與管理端閘道
 - 跨平台 `deploy-cli`，涵蓋 Apple container、WSL2 Docker 與 Linux Docker smoke 檢查
 - UTF-8、Maven、pnpm 與管理端 E2E 驗證入口
 

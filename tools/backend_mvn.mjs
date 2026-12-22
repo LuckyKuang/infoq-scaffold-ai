@@ -29,8 +29,8 @@ function usage() {
 
 Runs backend Maven with the repository environment policy:
   1. Prefer .idea project Maven/JDK settings.
-  2. Require JDK 21.
-  3. Require Maven 3.9.x.
+  2. Require JDK 25.
+  3. Require Maven 3.10.x.
   4. Fall back to local OS search when .idea settings are unusable.
 
 Options:
@@ -273,14 +273,14 @@ function addMacJavaHomeCandidate(candidates) {
     return;
   }
 
-  const result = spawnSync('/usr/libexec/java_home', ['-v', '21'], {
+  const result = spawnSync('/usr/libexec/java_home', ['-v', '25'], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
     windowsHide: true
   });
   const home = result.status === 0 ? result.stdout.trim() : '';
   if (home) {
-    candidates.push({home, source: 'macos java_home -v 21'});
+    candidates.push({home, source: 'macos java_home -v 25'});
   }
 }
 
@@ -312,8 +312,8 @@ function discoverJdkHomes(idea) {
 
   for (const dir of searchedDirs) {
     const base = normalizeToken(path.basename(dir));
-    if (base.includes('jdk21') || base.includes('java21') || base.includes('zulu21') || base.includes('temurin21')) {
-      candidates.push({home: dir, source: 'local JDK21 search'});
+    if (base.includes('jdk25') || base.includes('java25') || base.includes('zulu25') || base.includes('temurin25')) {
+      candidates.push({home: dir, source: 'local JDK25 search'});
     }
   }
 
@@ -333,7 +333,7 @@ function validateJdkCandidate(candidate) {
   }
 
   const {version, major} = parseJavaMajor(versionResult.output);
-  if (major !== 21) {
+  if (major !== 25) {
     return null;
   }
 
@@ -351,7 +351,7 @@ function resolveJdk(idea) {
       return validated;
     }
   }
-  throw new Error('No usable JDK 21 found from .idea settings, JAVA_HOME, PATH, or local search.');
+  throw new Error('No usable JDK 25 found from .idea settings, JAVA_HOME, PATH, or local search.');
 }
 
 function discoverMavenHomes(idea) {
@@ -409,7 +409,7 @@ function validateMavenCandidate(candidate, env) {
   }
 
   const version = parseMavenVersion(versionResult.output);
-  if (!/^3\.9\./u.test(version)) {
+  if (!/^3\.10\./u.test(version)) {
     return null;
   }
 
@@ -427,7 +427,7 @@ function resolveMaven(idea, env) {
       return validated;
     }
   }
-  throw new Error('No usable Maven 3.9.x found from .idea settings, MAVEN_HOME/M2_HOME, PATH, or local search.');
+  throw new Error('No usable Maven 3.10.x found from .idea settings, MAVEN_HOME/M2_HOME, PATH, or local search.');
 }
 
 function resolveLocalRepository(idea) {

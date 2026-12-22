@@ -65,7 +65,7 @@ node tools/verify/run_cluster_smoke.mjs
 
 ## 运行前置条件与实际影响
 
-- Node 基线 `26.13.1`；构建使用 `tools/backend_mvn.mjs` 选择 JDK 21 / Maven 3.9.x。启动阶段调用 PATH 中的 `java`，因此还需单独确认 `java -version` 为 21，不能假设 Maven runner 的 JDK 选择会更改父进程 PATH。
+- Node 基线 `26.15.1`；构建使用 `tools/backend_mvn.mjs` 选择 JDK 25 / Maven 3.10.x。启动阶段调用 PATH 中的 `java`，因此还需单独确认 `java -version` 为 25，不能假设 Maven runner 的 JDK 选择会更改父进程 PATH。
 - 单节点默认 `127.0.0.1:18080`，双节点默认 `127.0.0.1:19081` / `19082`，与产品默认 `8080` 不同。`--host` / 对应 `*_HOST` 只接受 `127.0.0.1` 或 `localhost`，同时用于 Java `server.address` 和探测；禁用验证码的实例不得绑定公网或通配地址。端口必须为无前导零的 `1..65535` 整数，集群两端口须不同；端口已占用会失败，不复用未确认 ownership 的服务。
 - 集群 node ID 为 1–64 位字母、数字、`.`、`_`、`-`，且首位必须为字母或数字；两个 ID 忽略大小写后也必须不同，避免跨平台日志文件冲突。上述监听 host/port、node ID 不合法或参数缺值时，在配置解析、旧状态清理、构建和启动前拒绝。
 - 默认 jar 为 `backend/infoq-admin/target/infoq-admin.jar`；缺失或传入 `--build` 时自动构建。默认 profile 在 `application-local.yml` 存在时为 `local`，否则为 `dev`。`--profile` / `SMOKE_SPRING_PROFILES_ACTIVE` / `CLUSTER_SMOKE_SPRING_PROFILES_ACTIVE` 可以显式覆盖 Java 激活 profile；文件必须已打包或通过外部配置加载。

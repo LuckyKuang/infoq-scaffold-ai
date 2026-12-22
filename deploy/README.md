@@ -72,24 +72,24 @@ Install, upgrade, rollback, stop, and data-retention boundaries are documented i
 | 组件 | 基线 |
 | --- | --- |
 | Docker / Compose | Docker CE / Moby / Colima + `docker compose` 或 `docker-compose`，并启用 `docker buildx` |
-| 后端构建镜像 | `maven:3.9.12-eclipse-temurin-21` |
-| 后端运行镜像 | `bellsoft/liberica-openjdk-rocky:21.0.12-cds` |
-| 手动部署 JDK | 21 |
-| 手动部署 Maven | 3.9.x |
-| Node.js | 26.13.1 |
-| pnpm | 12.23.0（根 `package.json` 的 `packageManager`） |
+| 后端构建镜像 | `maven:3.10.3-eclipse-temurin-25` |
+| 后端运行镜像 | `bellsoft/liberica-openjdk-rocky:25.0.5.1-cds` |
+| 手动部署 JDK | 25 |
+| 手动部署 Maven | 3.10.x |
+| Node.js | 26.15.1 |
+| pnpm | 12.30.1（根 `package.json` 的 `packageManager`） |
 | MySQL | 8.x |
 | Redis | 7.x |
-| Nginx | 1.30.x |
+| Nginx | 1.31.x |
 | MQTT（可选） | EMQX 社区版 5.8.9 |
-| Elasticsearch（可选） | 8.18.8 |
+| Elasticsearch（可选） | 9.5.8 |
 
 说明：
 
-- Docker Compose / 脚本化部署不要求宿主机安装 JDK 或 Maven；后端 Maven 打包在 Docker builder 镜像 `maven:3.9.12-eclipse-temurin-21` 内完成，最终运行镜像仍是 `bellsoft/liberica-openjdk-rocky:21.0.12-cds`。后端 Dockerfile 使用 BuildKit `RUN --mount`，因此 Docker CLI 必须支持 `docker buildx`：[`backend/infoq-admin/Dockerfile`](../backend/infoq-admin/Dockerfile)
-- 手动部署或本机直接执行 Maven 构建时，仍需要宿主机 JDK 21 与 Maven 3.9.x。
-- 前端本机开发、CI 和 Docker 构建镜像统一固定基于 Node 26.13.1：[`frontend-vue/Dockerfile`](../frontend-vue/Dockerfile) [`frontend-react/Dockerfile`](../frontend-react/Dockerfile)。npm 版本不作为仓库构建基线单独固定，包管理器遵循各工作区 `packageManager` 与 lockfile。
-- Docker Compose 默认依赖 MySQL 8.0、Redis 7.2、MinIO `RELEASE.2026-06-18T00-00-00Z`、Nginx 1.31：[`deploy/docker/docker-compose.yml`](../deploy/docker/docker-compose.yml)
+- Docker Compose / 脚本化部署不要求宿主机安装 JDK 或 Maven；后端 Maven 打包在 Docker builder 镜像 `maven:3.10.3-eclipse-temurin-25` 内完成，最终运行镜像仍是 `bellsoft/liberica-openjdk-rocky:25.0.5.1-cds`。后端 Dockerfile 使用 BuildKit `RUN --mount`，因此 Docker CLI 必须支持 `docker buildx`：[`backend/infoq-admin/Dockerfile`](../backend/infoq-admin/Dockerfile)
+- 手动部署或本机直接执行 Maven 构建时，仍需要宿主机 JDK 25 与 Maven 3.10.x。
+- 前端本机开发、CI 和 Docker 构建镜像统一固定基于 Node 26.15.1：[`frontend-vue/Dockerfile`](../frontend-vue/Dockerfile) [`frontend-react/Dockerfile`](../frontend-react/Dockerfile)。npm 版本不作为仓库构建基线单独固定，包管理器遵循各工作区 `packageManager` 与 lockfile。
+- Docker Compose 默认依赖 MySQL 8.0、Redis 7.2、PGSTY Silo `RELEASE.2026-12-16T00-00-00Z`、Nginx 1.31.11：[`deploy/docker/docker-compose.yml`](../deploy/docker/docker-compose.yml)。Silo 是 MinIO 兼容分支，服务名、容器名与 `MINIO_*` 配置键保持不变；后续镜像维护来源为 [PGSTY Silo](https://github.com/pgsty/silo)。
 
 ### 1.2 端口与网络准备
 

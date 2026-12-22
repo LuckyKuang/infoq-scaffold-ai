@@ -402,18 +402,21 @@ async function main() {
   }
 
   const mutating = new Set(['init', 'build', 'up', 'down', 'restart', 'destroy', 'pull']);
-  writeState({
-    command,
-    status: mutating.has(command) ? 'starting' : 'running',
-    pid: process.pid,
-    port,
-    runtime,
-    log: relativeLogPath(),
-    startedAt: new Date().toISOString(),
-    signal: null,
-    error: null,
-    dryRun: false,
-  });
+  const dockerDryRun = runtime === 'docker' && DOCKER_COMMANDS.has(command) && !flags.execute;
+  if (!dockerDryRun) {
+    writeState({
+      command,
+      status: mutating.has(command) ? 'starting' : 'running',
+      pid: process.pid,
+      port,
+      runtime,
+      log: relativeLogPath(),
+      startedAt: new Date().toISOString(),
+      signal: null,
+      error: null,
+      dryRun: false,
+    });
+  }
 
   let interrupted = false;
   const onSignal = (signal, code) => {
@@ -494,7 +497,7 @@ async function main() {
           : [`bash deploy/bin/infoq.sh ${command}`];
       if (command === 'logs' && values.service) plan[0] += ` ${values.service}`;
       if (!requireExplicitExecute(flags, command, plan)) {
-        writeState({status: 'stopped', dryRun: true});
+        writeState({command, dryRun: true});
         return;
       }
       if (command === 'up') {

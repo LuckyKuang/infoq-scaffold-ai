@@ -6,9 +6,9 @@
 
 [![CI](https://github.com/LuckyKuang/infoq-scaffold-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/LuckyKuang/infoq-scaffold-ai/actions/workflows/ci.yml)
 ![Version](https://img.shields.io/badge/Version-3.0.0--rc2-f66a39)
-![JDK](https://img.shields.io/badge/JDK-21-1677FF)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-6DB33F)
-![Vue](https://img.shields.io/badge/Vue-3.5.46-42B883)
+![JDK](https://img.shields.io/badge/JDK-25-1677FF)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.1-6DB33F)
+![Vue](https://img.shields.io/badge/Vue-3.5.48-42B883)
 ![React](https://img.shields.io/badge/React-19.3.1-61DAFB)
 [![License](https://img.shields.io/badge/License-MIT-F7C948)](LICENSE)
 
@@ -48,11 +48,11 @@
 <!-- readme-section:features -->
 ## 核心功能
 
-- Spring Boot 4.2 后端，基线为 JDK 21、MyBatis-Plus 和 Spring Security
+- Spring Boot 4.2.1 后端，基线为 JDK 25、MyBatis-Plus 和 Spring Security
 - Vue / React 双管理端共享同一套后端 API 契约
 - 分层 [`AGENTS.md`](AGENTS.md)、`skills` 与 OpenSpec 交付流程
 - 冻结 SQL 基线与按日期增量脚本
-- Docker Compose 部署 MySQL、Redis、MinIO、后端和管理端网关
+- Docker Compose 部署 MySQL、Redis、PGSTY Silo（MinIO 兼容）、后端和管理端网关
 - 跨平台 `deploy-cli`，覆盖 Apple container、WSL2 Docker 与 Linux Docker smoke
 - UTF-8、Maven、pnpm 与管理端 E2E 验证入口
 

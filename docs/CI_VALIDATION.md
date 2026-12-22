@@ -30,7 +30,7 @@ node tools/backend_mvn.mjs -- -B -ntp -DskipTests=false clean package -P prod
 
 Surefire groups 跟随 Maven profile：`dev` 执行完整业务单测，`prod` 执行真实生产过滤配置的日志回归。两轮必须分别通过，不能把 `prod` 组的配置测试当作完整业务测试；精确安全/Push logger 的 INFO 须在真实 Logback 中有效，其余业务仍保持 WARN。测试日志统一写入 `tmp/`。
 
-CI 与 Release 的 backend job 在 JDK 21 setup 后运行 `node tools/setup_ci_maven.mjs`，从 Apache Maven Central 下载固定 Maven `3.9.12` 并核验仓库内固定 SHA-512；解压产物只放在 `tmp/ci-maven/`，实际执行版本验证成功后才写入 Actions 的 `GITHUB_ENV`/`GITHUB_PATH`。任何网络、校验、解压、权限或版本错误均阻止后续构建，不使用 runner 浮动默认 Maven；`backend_mvn.mjs` 的 Maven 3.9.x 检查保持有效。安全扫描 `build-mode: none` 不运行 Maven，故无需安装。
+CI 与 Release 的 backend job 在 JDK 25 setup 后运行 `node tools/setup_ci_maven.mjs`，从 Apache Maven Central 下载固定 Maven `3.10.3` 并核验仓库内固定 SHA-512；解压产物只放在 `tmp/ci-maven/`，实际执行版本验证成功后才写入 Actions 的 `GITHUB_ENV`/`GITHUB_PATH`。任何网络、校验、解压、权限或版本错误均阻止后续构建，不使用 runner 浮动默认 Maven；`backend_mvn.mjs` 的 JDK 25 与 Maven 3.10.x 检查保持有效。安全扫描 `build-mode: none` 不运行 Maven，故无需安装。
 
 修改 Maven 安装入口或工作流构建环境时，先运行 `node tools/test_setup_ci_maven.mjs`：真实固定发行包安装与版本探测必须通过，HTTP/网络/坏 SHA-512/损坏归档/缺失或不可执行命令/错版本须失败且不写入环境文件。测试依赖 Maven Central 下载能力与本机可用 Java，证据写入 `tmp/ci-maven-tests/`；缺失依赖须明确报告，不能放宽版本或哈希校验。Repository Gates 执行该回归，实际 backend job 还使用仓库 runner dry-run 记录选中的 JDK/Maven。
 
@@ -42,7 +42,7 @@ CI 与 Release 的 backend job 在 JDK 21 setup 后运行 `node tools/setup_ci_m
 | `frontend-react` | `pnpm run test`、`pnpm run lint`、`pnpm run build:prod` |
 
 依赖安装统一 `pnpm install --frozen-lockfile`，Node 由 `.node-version` 固定为
-`26.13.1`，pnpm 由根 `package.json` 的 `packageManager` 固定为 `12.23.0`；
+`26.15.1`，pnpm 由根 `package.json` 的 `packageManager` 固定为 `12.30.1`；
 CI 通过 `pnpm/action-setup` 的 `package_json_file` 直接读取该字段。
 
 `admin-frontend` 先运行 `tools/production_fixture.mjs` 生成独立临时 RSA/随机凭据/自签证书，通过 `INFOQ_PRODUCTION_CONFIG_FILE` 接入严格构建；安装依赖后以 `test_production_crypto.mjs --client react|vue` 验证实际 JSEncrypt 与 Node 两组 RSA 的协议互通。完成构建后运行 `production_config.mjs check-artifact --allow-isolated` 检查产物实际包含的前端密钥、配对指纹和服务端秘密缺失。这些产物为 `deployable=false` 的隔离构建，不能发布为生产资产。正式 Release 独立使用受控 environment/secret，不能复用 CI fixture；RC 不构建公开前端产物，仅发布源码。
@@ -63,7 +63,7 @@ CI 通过 `pnpm/action-setup` 的 `package_json_file` 直接读取该字段。
 
 ## 4. 平台覆盖
 
-- `node-cli-platforms` 在 `ubuntu-latest`、`macos-latest`、`windows-latest` 运行 `test_production_ops.mjs` 与 `test_linux_acceptance.mjs`：验证跨平台参数/编排/文件边界与实际回环 HTTP；Docker/S3 使用明确 fixture。POSIX job 另跑 `node tools/test_production_config.mjs`；macOS 显式使用 `/bin/bash` 并验证 3.2 基线，真实执行隔离安装/RSA/受控配置加载和失败完成标记，不只做语法检查。证据记录实际 shell 版本；该最小闭环不启动 Docker daemon 或真实业务栈。
+- `node-cli-platforms` 在 `ubuntu-latest`、`macos-latest`、`windows-latest` 运行 `test_production_ops.mjs` 与 `test_linux_acceptance.mjs`：验证跨平台参数/编排/文件边界与实际回环 HTTP；Docker/S3 使用明确 fixture。POSIX job 另跑 `node tools/test_production_config.mjs`；该测试在 macOS 固定使用 `/bin/bash` 并验证 3.2 基线，真实执行隔离安装/RSA/受控配置加载和失败完成标记，不只做语法检查。证据记录实际 shell 版本；该最小闭环不启动 Docker daemon 或真实业务栈。
 - 同一矩阵以固定 Node/pnpm 安装 `skills/test-cli/scripts` 的 frozen 依赖和 Playwright Chromium，再运行 `node skills/test-cli/scripts/test_chrome_devtools_runtime.mjs`。该测试真实验证已安装 MCP 的 STDIO、四项显式审批工具的 schema、隔离页面诊断及客户端 stdin EOF 后的正常退出码、owned 进程退出和端口释放；失败即阻断，fixture 状态与日志作为失败 artifact 留存。本地命令相同，Chromium 前置安装见 [MCP工具升级SOP](MCP-SERVERS.md#2-与-repo-owned-cli-的边界)；本机通过不替代三个远程平台的实际结果。
 - Windows job 额外显式使用 `shell: powershell` 并断言 major=5，执行 Node help/preview。只有实际远程该 job 通过才有原生 PowerShell 5.1 证据；WSL 不替代原生 Windows。
 - Shell/容器生命周期只在支持的 POSIX 平台运行；矩阵不启动 Apple/WSL/Windows Docker，也不宣称覆盖其真实部署。

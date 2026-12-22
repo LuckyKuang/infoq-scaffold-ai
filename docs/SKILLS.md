@@ -221,7 +221,8 @@ SQL、数据库、Redis、数据修复、迁移、测试数据维护和 API/UI/D
 | backend 登录 / 鉴权 | `skills/test-cli/scripts/captcha_login.mjs` | `docs/TESTING.md` 第 5 节 |
 | OpenSpec 结构校验与 change 初始化 | `tools/openspec_check.mjs`、`tools/init_change_dir.mjs` | `docs/OPENSPEC-WORKFLOW.md` |
 | SQL / 数据修复 / 迁移 / 一致性核对 | 无脚本（只读 MCP + SQL 增量脚本） | `docs/DATA-OPS.md` |
-| 交付门禁 / Acceptance Contract / UI 四阶段 / 插件治理 | `tools/generate_plugin_plan.mjs` | `docs/DELIVERY-WORKFLOW.md`、`docs/UI-WORKFLOW.md`、`docs/SKILLS.md` §9 |
+| 交付门禁 / Acceptance Contract / UI 四阶段 | 无脚本（SOP） | `docs/DELIVERY-WORKFLOW.md`、`docs/UI-WORKFLOW.md` |
+| 插件规划 / 插件治理 | `tools/generate_plugin_plan.mjs`（仅规划）；治理 SOP 见 §9 | `docs/SKILLS.md` §9 |
 | 容器部署与 smoke | `skills/deploy-cli/scripts/deploy_cli.mjs`、`deploy/install.sh`、`deploy/bin/*` | `deploy/VERIFICATION.md`、`deploy/runtime-matrix.md` |
 | AGENTS 规约预算与 `shortcut:` 欠债台账 | `skills/compress-cli/scripts/agents_check.mjs`、`tools/check_shortcut_debt.mjs` | `skills/compress-cli/references/compress-rules.md`、`docs/AI-COLLABORATION.md` 第 2.2 节 |
 
@@ -349,7 +350,7 @@ node tools/run-env.mjs INFOQ_LOG_PATH=tmp/plugin-check/logs -- java -jar backend
   --websocket.enabled=false
 ```
 
-以上会启动真实 Java 进程并访问所选 profile 的依赖，只可对已授权隔离环境运行，结束后关闭自己启动的进程。PATH 中的 `java` 需为 21；此示例显式关闭解密，直接访问它的内部 smoke 检查器须选择 `LOGIN_MODE=plain`，失败不得自动切换协议。使用 `run_smoke.mjs` 自管实例时另按其帮助选择登录模式，不复用该手工进程。
+以上会启动真实 Java 进程并访问所选 profile 的依赖，只可对已授权隔离环境运行，结束后关闭自己启动的进程。PATH 中的 `java` 需为 25；此示例显式关闭解密，直接访问它的内部 smoke 检查器须选择 `LOGIN_MODE=plain`，失败不得自动切换协议。使用 `run_smoke.mjs` 自管实例时另按其帮助选择登录模式，不复用该手工进程。
 
 前端编译（先按 `DEV_GUIDE.md` 设置 `INFOQ_PRODUCTION_CONFIG_FILE`，使用匹配后端的两组独立受控 RSA）：
 

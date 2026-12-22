@@ -146,7 +146,7 @@ Options:
   --redis-host <host>               Redis host for the seeded captcha. Default: ${DEFAULTS.redisHost}
   --redis-port <port>               Redis port for the seeded captcha. Default: ${DEFAULTS.redisPort}
   --redis-username <name>           Redis ACL username.
-  --redis-password <pwd>            Redis password. Default: INFOQ_TEST_REDIS_PASSWORD or REDIS_PASSWORD
+  --redis-password <pwd>            Redis password. Default: INFOQ_TEST_REDIS_PASSWORD
   --redis-database <n>              Redis database. Default: ${DEFAULTS.redisDatabase}
   --redis-tls                       Connect to Redis with TLS.
   --redis-key-prefix <prefix>       Captcha key prefix. Default: ${DEFAULTS.redisKeyPrefix}

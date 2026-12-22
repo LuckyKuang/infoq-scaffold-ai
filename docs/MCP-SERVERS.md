@@ -35,10 +35,10 @@
 
 | 路径 | 角色 | 文档定位 |
 | --- | --- | --- |
-| `tools/resolve_backend_local_mcp_env.mjs` | 统一按 `application-local.yml -> application-dev.yml` 顺序解析 backend 本地配置，并抽取 MySQL / Redis 只读环境变量；当前同时被只读 MCP 启动脚本、`docs/DATA-OPS.md` 与 `tools/verify` 复用 | 内部 helper，不单独作为用户入口 |
+| `tools/resolve_backend_local_mcp_env.mjs` | 统一按 `application-local.yml -> application-dev.yml` 顺序解析 backend 本地配置，并抽取 MySQL / Redis 只读环境变量；当前同时被只读 MCP 启动脚本与 `tools/verify` 复用 | 内部 helper，不单独作为用户入口 |
 | `tools/launch_cached_mcp_package.mjs` | 优先复用本机 npm / npx cache 中已存在的 MCP 包；缓存未命中时再回退到 `npx -y <package>` 下载启动 | 内部 helper，不单独作为用户入口 |
 
-`playwright` MCP 启动时优先复用本机 npm / npx cache 中的 `@playwright/mcp`，缓存未命中时由共享 helper 回退到 `npx -y @playwright/mcp`。`chrome-devtools` MCP 固定使用 `skills/test-cli/scripts/chrome_devtools_cli.mjs`，版本由 `skills/test-cli/scripts/package.json` 的 `chrome-devtools-mcp@1.1.0` 决定。该版本修复 [roots路径符号链接边界](https://github.com/advisories/GHSA-8qf9-62x2-82pp) 与 [daemon.pid符号链接写入](https://github.com/advisories/GHSA-3pvj-jv98-qhjq)；不通过关闭审计或忽略公告保留旧版本。
+`playwright` MCP 启动时优先复用本机 npm / npx cache 中的 `@playwright/mcp`，缓存未命中时由共享 helper 回退到 `npx -y @playwright/mcp`。`chrome-devtools` MCP 固定使用 `skills/test-cli/scripts/chrome_devtools_cli.mjs`，版本由 `skills/test-cli/scripts/package.json` 的 `chrome-devtools-mcp@1.17.0` 决定。该版本修复 [roots路径符号链接边界](https://github.com/advisories/GHSA-8qf9-62x2-82pp) 与 [daemon.pid符号链接写入](https://github.com/advisories/GHSA-3pvj-jv98-qhjq)；不通过关闭审计或忽略公告保留旧版本。
 
 更新此工具依赖时，先保存 `pnpm --dir skills/test-cli/scripts audit --json` 的完整报告与退出码，再同步package/lock并执行 `pnpm --dir skills/test-cli/scripts install --frozen-lockfile`。运行 `pnpm --dir skills/test-cli/scripts exec playwright install --with-deps chromium` 后执行 `node skills/test-cli/scripts/test_chrome_devtools_runtime.mjs`，验证真实STDIO initialize、tools/list与本文件第3节四项显式审批工具的参数schema，并在隔离页面执行最小只读诊断，核验客户端stdin EOF后退出码0/signal null、owned MCP/Chromium进程退出和端口可重新绑定；此真实集成也由Node CLI三平台CI执行。POSIX平台另执行包含SIGTERM专项断言的 `node skills/test-cli/scripts/test_browser_runtime.mjs`，不把该专项当作Windows实测。所有状态、协议和审计证据写入 `tmp/`，关闭测试telemetry，不使用开发者已登录浏览器或真实凭据。不得仅以包安装成功代替协议/生命周期兼容验证，不能将MySQL/Redis的只读白名单误认为Chrome也配置了白名单；上游对snapshot/evaluate等工具的readOnlyHint并非true，本次只读限制由隔离测试的固定操作实现。
 
@@ -48,7 +48,7 @@
 - 显式环境变量优先级高于解析出的 backend 配置值
 - 共享文档示例统一使用本地依赖基线：MySQL `127.0.0.1:3306/infoq`、Redis `127.0.0.1:6379/0`
 
-这里是文件选择顺序，不是 Spring profile 合并：本地文件存在时只解析该文件，缺字段不会再从 `dev` 补齐。首个 YAML 文档不要求 `---`；Redis 支持 `spring.data:` 与嵌套 `spring: data: redis:` 两种写法。连接标量保留文本（包括口令前导零），支持 YAML 单引号及 JSON 兼容的双引号转义。连接字段中的 `${...}`、复杂值、缺失必填项或重复连接文档会明确失败，不模拟 Spring profile 合并；显式环境变量在文件解析成功后才覆盖结果。
+这里是文件选择顺序，不是 Spring profile 合并：本地文件存在时只解析该文件，缺字段不会再从 `dev` 补齐。首个 YAML 文档不要求 `---`；Redis 支持 `spring.data:` 与嵌套 `spring: data: redis:` 两种写法。连接标量保留文本（包括口令前导零），支持 YAML 单引号及 JSON 兼容的双引号转义。连接字段中的 `${...}`、复杂值、缺失必填项或重复连接文档会明确失败，不模拟 Spring profile 合并；显式环境变量在文件解析成功后才覆盖连接字段，但不能关闭 `MYSQL_READONLY` / `REDIS_READONLY`。
 
 MySQL `hikari.maxPoolSize` 缺省为 `10`；显式值必须是正安全整数，未展开的占位符、复杂值、零、负数或小数会在启动前失败。解析器不自动继承 JDBC TLS、Redis Sentinel/Cluster 配置；适用的 TLS/拓扑字段必须显式通过白名单环境变量提供并核验。它不是完整 YAML/Spring 配置解析器；需要复杂配置时先为 MCP 准备一份无歧义的本地标量配置。
 

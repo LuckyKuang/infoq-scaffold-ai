@@ -18,7 +18,7 @@ usage() {
 
 require_wsl_docker() {
   grep -qi microsoft /proc/version || { echo "This verifier must run inside WSL2" >&2; exit 78; }
-  docker info --format '{{.OperatingSystem}}|{{.ServerVersion}}' | grep -Eqi 'Debian.*\|' || { echo "Docker CE/Moby Debian daemon is required" >&2; exit 78; }
+  docker info --format '{{.OperatingSystem}}|{{.ServerVersion}}' | grep -Eqi '(Debian|Ubuntu).*\|' || { echo "Docker CE/Moby Debian or Ubuntu daemon is required" >&2; exit 78; }
   docker compose version >/dev/null
 }
 
@@ -55,7 +55,6 @@ compose() (
     unset "${key}"
   done < "${env_file}"
   docker compose --env-file "${env_file}" -p "infoq-elasticsearch-it-${run_id}" \
-    -f "${repository_root}/deploy/docker/docker-compose.yml" \
     -f "${repository_root}/deploy/docker/docker-compose.elasticsearch-it.yml" "$@"
 )
 
@@ -148,12 +147,14 @@ render_config() {
 }
 
 copy_surefire_reports() {
+  local phase="$1"
   local report_dir="${repository_root}/backend/infoq-plugin/infoq-plugin-elasticsearch/target/surefire-reports"
   [ -d "${report_dir}" ] || return 0
-  mkdir -p "${evidence_dir}/elasticsearch-surefire-reports"
+  local destination="${evidence_dir}/elasticsearch-surefire-reports/${phase}"
+  mkdir -p "${destination}"
   while IFS= read -r report; do
     redact "${report}"
-    cp "${report}" "${evidence_dir}/elasticsearch-surefire-reports/"
+    cp "${report}" "${destination}/"
   done < <(find "${report_dir}" -maxdepth 1 -type f \( -name 'TEST-*.xml' -o -name '*.txt' \) -print)
 }
 
@@ -212,22 +213,25 @@ case "${command}" in
       compose ps --all > "${evidence_dir}/elasticsearch-ps.txt" 2>&1
       exit 1
     fi
-    record_image "docker.elastic.co/elasticsearch/elasticsearch:8.18.8"
+    record_image "docker.elastic.co/elasticsearch/elasticsearch:9.5.8"
     if ! run_verifier "${evidence_dir}/elasticsearch-verifier.log" run --rm --no-deps es-verifier; then
+      copy_surefire_reports positive
       capture_service_logs elasticsearch
       capture_service_logs es-security-init
       compose ps --all > "${evidence_dir}/elasticsearch-ps.txt" 2>&1
       exit 1
     fi
+    copy_surefire_reports positive
     compose stop elasticsearch > "${evidence_dir}/elasticsearch-stop.log" 2>&1
     if ! run_verifier "${evidence_dir}/elasticsearch-unavailable-verifier.log" run --rm --no-deps -e INFOQ_IT_ES_EXPECT_UNAVAILABLE=true es-verifier; then
+      copy_surefire_reports unavailable
       compose ps --all > "${evidence_dir}/elasticsearch-ps.txt" 2>&1
       exit 1
     fi
     compose ps --all > "${evidence_dir}/elasticsearch-ps.txt" 2>&1
     capture_service_logs elasticsearch
     capture_service_logs es-security-init
-    copy_surefire_reports
+    copy_surefire_reports unavailable
     ;;
   stop)
     resolve_paths

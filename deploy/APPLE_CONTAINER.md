@@ -27,9 +27,9 @@ manage any resource that is not labeled
 - A Mac with Apple silicon
 - macOS 26 or newer
 - Apple `container` 1.1.0 or newer
-- Host JDK 21 and Maven 3.9.x for image builds, or an existing `infoq-admin.jar`
+- Host JDK 25 and Maven 3.10.x for image builds, or an existing `infoq-admin.jar`
 - `openssl` for generating initial secrets
-- Node.js 26.13.1 and Python 3 for the repository wrapper and shell helpers
+- Node.js 26.15.1 and Python 3 for the repository wrapper and shell helpers
 - Local Network access for `container-runtime-linux` when macOS prompts during
   the first published-container startup
 
@@ -157,7 +157,7 @@ Follow one service's logs:
 ./apple-container.sh logs redis -f
 ```
 
-Pull MySQL, Redis, and the Liberica JDK 21 runtime base image:
+Pull MySQL, Redis, and the Liberica JDK 25 runtime base image:
 
 ```bash
 ./apple-container.sh pull
@@ -187,11 +187,11 @@ The default Apple path does not run Maven inside `container build`. The official
 backend Dockerfile uses BuildKit cache mounts and remains the Docker Compose
 builder. Apple builds:
 
-1. Package `infoq-admin.jar` on the host with JDK 21
+1. Package `infoq-admin.jar` on the host with JDK 25
 2. Copy the jar into `tmp/deploy-cli/apple-build/app.jar`
 3. Build `localhost/infoq-admin:3.0.0-apple` from `deploy/Dockerfile.apple`
 
-Runtime base image: `bellsoft/liberica-openjdk-rocky:21.0.12-cds`.
+Runtime base image: `bellsoft/liberica-openjdk-rocky:25.0.5.1-cds`.
 MySQL: `mysql:8.0.46`. Redis: `redis:7.2.17`.
 
 ## Verify

@@ -22,6 +22,7 @@
 - `platform-governance/`
 - `field-translation/`
 - `production-deployment/`
+- `design-system/`
 
 ## 当前预置规范
 
@@ -35,3 +36,4 @@
 - `platform-governance/spec.md`：OpenSpec 分级、影响矩阵、校验器要求与语言规范
 - `field-translation/spec.md`：返回字段翻译、Jackson 上下文隔离、显式失败与日志脱敏
 - `production-deployment/spec.md`：Linux Docker、受控 RSA 构建、TLS、权限迁移与恢复回滚
+- `design-system/spec.md`：两套管理端设计令牌角色、对比度与键盘可达性下限

@@ -18,7 +18,7 @@
 - **E2E 自管栈**：`run_admin_e2e.mjs` / `run_admin_crud_e2e.mjs` 会启动 backend + admin、执行验证，并按状态文件收口 owned 端口。
 - **手动启动**：需要真实接口的交互联调时按下文命令自行启动，进程由开发者自行收口。纯单测 / lint / 构建不需要运行本地栈。
 
-Backend（从仓库根目录执行；先核对 local profile 的数据库、Redis、密钥和 JDK 21）：
+Backend（从仓库根目录执行；先核对 local profile 的数据库、Redis、密钥和 JDK 25）：
 
 ```bash
 node tools/validate_utf8.mjs

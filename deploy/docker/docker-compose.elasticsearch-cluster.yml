@@ -1,7 +1,7 @@
-# Production optional Elasticsearch cluster overlay. It starts three Elasticsearch 8.18.8 nodes only.
+# Production optional Elasticsearch cluster overlay. It starts three Elasticsearch 9.5.8 nodes only.
 # It never builds or runs local/CI test tools. Required host material is documented in deploy/DOCKER.md.
 x-elasticsearch-cluster-common: &elasticsearch-cluster-common
-  image: docker.elastic.co/elasticsearch/elasticsearch:8.18.8
+  image: docker.elastic.co/elasticsearch/elasticsearch:9.5.8
   restart: unless-stopped
   ulimits:
     memlock:

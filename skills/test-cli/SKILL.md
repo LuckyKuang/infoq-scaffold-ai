@@ -64,7 +64,7 @@ pnpm --dir skills/test-cli/scripts exec playwright install chromium
 ## 护栏
 
 - 禁止默认关闭验证码、禁止伪造 token 或跳过 `/auth/login`。
-- console error、pageerror、真实登录失败、空白截图、状态文件缺失或 owned 端口未收口时，不能标记通过。
+- console error 默认失败；仅在显式授权 `--allow-console-errors` 时可关闭该门禁。pageerror、真实登录失败、空白截图、状态文件缺失或 owned 端口未收口时，不能标记通过。
 - 不对共享环境执行写入型测试；写入型用例必须先列出目标、测试数据、cleanup、权限边界与回滚条件。
 - 禁止通过弱化断言、放宽 mock、伪造成功路径来硬凑覆盖率或通过率。
 - 当后端路由 API 可查询时，禁止猜测 admin 路由。

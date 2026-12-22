@@ -35,6 +35,7 @@ try {
     env: {
       ...env,
       ...process.env,
+      REDIS_READONLY: 'true',
     },
   });
 

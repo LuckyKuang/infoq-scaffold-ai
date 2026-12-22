@@ -1,4 +1,4 @@
-FROM maven:3.9.12-eclipse-temurin-21
+FROM maven:3.10.3-eclipse-temurin-25
 
 RUN apt-get update \
     && apt-get install --no-install-recommends -y ca-certificates curl openssl \

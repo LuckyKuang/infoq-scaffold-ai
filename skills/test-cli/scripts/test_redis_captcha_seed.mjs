@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import crypto from 'node:crypto';
+import {spawnSync} from 'node:child_process';
 import {encryptHeaderKey, encryptWithAesEcbPkcs7, randomAesKey} from '../../../tools/lib/backend_login.mjs';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {
   DEFAULT_CAPTCHA_KEY_PREFIX,
   encodeCommand,
@@ -104,6 +105,39 @@ function startFakeBackend() {
     });
   });
 }
+
+function readCaptchaDefaults(overrides = {}) {
+  const env = {...process.env};
+  for (const name of [
+    'INFOQ_TEST_REDIS_HOST', 'INFOQ_TEST_REDIS_PORT', 'INFOQ_TEST_REDIS_USERNAME',
+    'INFOQ_TEST_REDIS_PASSWORD', 'INFOQ_TEST_REDIS_DATABASE',
+    'REDIS_HOST', 'REDIS_PORT', 'REDIS_USERNAME', 'REDIS_PASSWORD', 'REDIS_DATABASE',
+  ]) delete env[name];
+  Object.assign(env, overrides);
+  const moduleUrl = pathToFileURL(path.join(scriptDir, 'captcha_login.mjs')).href;
+  const source = `import {DEFAULT_CAPTCHA_LOGIN_OPTIONS} from ${JSON.stringify(moduleUrl)};
+const options = DEFAULT_CAPTCHA_LOGIN_OPTIONS;
+console.log(JSON.stringify({host: options.redisHost, port: options.redisPort, username: options.redisUsername, password: options.redisPassword, database: options.redisDatabase}));`;
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], {env, encoding: 'utf8', timeout: 10000});
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+await test('captcha defaults ignore generic Redis environment variables', () => {
+  assert.deepEqual(readCaptchaDefaults({
+    REDIS_HOST: 'redis.shared.test', REDIS_PORT: '6380', REDIS_USERNAME: 'shared-user',
+    REDIS_PASSWORD: 'shared-password', REDIS_DATABASE: '9',
+  }), {host: '127.0.0.1', port: 6379, username: '', password: '', database: 0});
+});
+
+await test('captcha defaults prefer namespaced test Redis environment variables', () => {
+  assert.deepEqual(readCaptchaDefaults({
+    REDIS_HOST: 'redis.shared.test', REDIS_PORT: '6380', REDIS_USERNAME: 'shared-user',
+    REDIS_PASSWORD: 'shared-password', REDIS_DATABASE: '9',
+    INFOQ_TEST_REDIS_HOST: '127.0.0.2', INFOQ_TEST_REDIS_PORT: '6381', INFOQ_TEST_REDIS_USERNAME: 'test-user',
+    INFOQ_TEST_REDIS_PASSWORD: 'test-password', INFOQ_TEST_REDIS_DATABASE: '10',
+  }), {host: '127.0.0.2', port: 6381, username: 'test-user', password: 'test-password', database: 10});
+});
 
 await test('encodeCommand encodes RESP arrays and unicode payloads', () => {
   assert.equal(encodeCommand(['SET', 'k', '值']), '*3\r\n$3\r\nSET\r\n$1\r\nk\r\n$3\r\n值\r\n');

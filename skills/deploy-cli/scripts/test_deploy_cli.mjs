@@ -307,6 +307,56 @@ test('resolveRuntime follows the supported platform matrix', () => {
   assert.throws(() => resolveRuntime('freebsd'), /Unsupported platform/u);
 });
 
+test('Docker dry-run preserves lifecycle state and does not fabricate stopped', () => {
+  const fixture = fs.mkdtempSync(path.join(fixturesRoot, 'dry-run-'));
+  try {
+    const copy = (relativePath, transform = (source) => source) => {
+      const target = path.join(fixture, relativePath);
+      fs.mkdirSync(path.dirname(target), {recursive: true});
+      fs.writeFileSync(target, transform(fs.readFileSync(path.join(repoRoot, relativePath), 'utf8')), 'utf8');
+    };
+    fs.writeFileSync(path.join(fixture, 'AGENTS.md'), 'isolated fixture\n', 'utf8');
+    copy('skills/deploy-cli/scripts/deploy_cli.mjs', (source) => {
+      const patched = source.replace('export function resolveRuntime(platform = process.platform) {', "export function resolveRuntime(platform = 'linux') {");
+      assert.notEqual(patched, source);
+      return patched;
+    });
+    copy('tools/lib/skill_runtime.mjs');
+    copy('tools/production_config.mjs');
+    copy('deploy/bin/render-gateway.mjs');
+    const envFile = path.join(fixture, 'deploy.env');
+    fs.writeFileSync(envFile, 'INFOQ_FRONTEND_TARGET=all\n', {encoding: 'utf8', mode: 0o600});
+    const stateFile = path.join(fixture, 'tmp', 'deploy-cli', 'state.json');
+    fs.mkdirSync(path.dirname(stateFile), {recursive: true});
+    fs.writeFileSync(stateFile, `${JSON.stringify({status: 'running', pid: 4242, port: 9090, runtime: 'docker', dryRun: false})}\n`, 'utf8');
+    const cli = path.join(fixture, 'skills', 'deploy-cli', 'scripts', 'deploy_cli.mjs');
+    const run = () => spawnSync(process.execPath, [cli, 'up'], {
+      cwd: fixture,
+      encoding: 'utf8',
+      timeout: 10000,
+      env: {...process.env, INFOQ_ENV_FILE: envFile, INFOQ_PRODUCTION_CONFIG_FILE: ''},
+    });
+    const first = run();
+    assert.equal(first.status, 0, first.stderr);
+    assert.match(first.stdout, /Dry-run plan for up/u);
+    const preserved = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    assert.equal(preserved.status, 'running');
+    assert.equal(preserved.pid, 4242);
+    assert.equal(preserved.dryRun, true);
+
+    fs.unlinkSync(stateFile);
+    const second = run();
+    assert.equal(second.status, 0, second.stderr);
+    assert.match(second.stdout, /Dry-run plan for up/u);
+    const empty = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    assert.equal(empty.dryRun, true);
+    assert.equal(Object.hasOwn(empty, 'status'), false);
+    assert.equal(Object.hasOwn(empty, 'pid'), false);
+  } finally {
+    fs.rmSync(fixture, {recursive: true, force: true});
+  }
+});
+
 if (failures.length > 0) {
   console.error(`\n${failures.length} test(s) failed, ${passed} passed`);
   process.exit(1);

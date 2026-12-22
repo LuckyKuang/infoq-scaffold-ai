@@ -21,7 +21,7 @@
 - 当变更只影响单工作区行为且不改 API 契约时
 - 则允许采用 OpenSpec 精简流程
 - 并且至少维护 `proposal.md` 与 `tasks.md`
-- 并且交付前必须通过 `openspec-check`
+- 并且实现前和交付前都必须通过 `openspec-check`
 
 #### 场景：L1 低影响小修复
 
@@ -306,9 +306,9 @@ push/release CLI 的远程写命令 必须 默认预览且不产生远程写入�
 
 ### Requirement: CI 使用真实且一致的构建基线
 
-所有实际构建 backend 的 CI、Release 和安全扫描入口 MUST 在构建前建立可用的 JDK 21 与固定 Maven 3.9.12，下载 MUST 通过 SHA-512 完整性校验，输出版本并通过仓库 runner 执行；MUST NOT 依赖 runner 的浮动默认 Maven。仓库通用 runner SHALL 继续校验 Maven 3.9.x。仓库承诺的 macOS 部署工具路径 MUST 在 Bash 3.2 基线上保持嵌入脚本字面量和参数语义。
+所有实际构建 backend 的 CI、Release 和安全扫描入口 MUST 在构建前建立可用的 JDK 25 与固定 Maven 3.10.3，下载 MUST 通过 SHA-512 完整性校验，输出版本并通过仓库 runner 执行；MUST NOT 依赖 runner 的浮动默认 Maven。仓库通用 runner SHALL 继续校验 JDK 25 与 Maven 3.10.x。仓库承诺的 macOS 部署工具路径 MUST 在 Bash 3.2 基线上保持嵌入脚本字面量和参数语义。
 
-#### Scenario: 新 runner 不提供 Maven 3.9.x
+#### Scenario: 新 runner 不提供 Maven 3.10.x
 
 - **WHEN** 新建 GitHub runner 的默认 Maven 缺失或为不受支持的主版本。
 - **THEN** workflow MUST 显式安装或选择受支持 Maven 并核验版本后构建；缺失依赖和安装失败 MUST 非零退出。

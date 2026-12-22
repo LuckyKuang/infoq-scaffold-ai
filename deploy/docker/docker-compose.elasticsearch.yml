@@ -2,7 +2,7 @@
 # Required host material is documented in deploy/DOCKER.md.
 services:
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.18.8
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.8
     restart: unless-stopped
     environment:
       discovery.type: single-node

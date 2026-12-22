@@ -1,6 +1,6 @@
 # 后端生产边界回归
 
-当认证公开路径、OAuth 回跳、字段翻译、提交后通知、OSS 签名或生产 API RSA 配置变更时，按本 SOP 验证。命令从仓库根执行，使用 JDK 21 和 Maven 3.9.x；临时证据放 `tmp/production-readiness/backend/`。
+当认证公开路径、OAuth 回跳、字段翻译、提交后通知、OSS 签名或生产 API RSA 配置变更时，按本 SOP 验证。命令从仓库根执行，使用 JDK 25 和 Maven 3.10.x；临时证据放 `tmp/production-readiness/backend/`。
 
 ## 标准步骤
 

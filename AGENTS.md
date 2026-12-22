@@ -1,7 +1,7 @@
 # AGENTS.md
 |Scope:适用于仓库根目录及未被更近 `AGENTS.md` 或 `AGENTS.override.md` 覆盖的路径；任务先读仓库文件再依赖预训练知识。|跨仓规则留在根目录；`backend`、`frontend-vue`、`frontend-react` 的栈内细则在各自 `AGENTS.md`，冲突以更近文件为准。
 |Encoding Gate:仓库文本必须 UTF-8，写入必须 UTF-8 without BOM。|PowerShell 5.1 读文件须显式 `-Encoding UTF8`；禁止用 `>`、`>>`、`Out-File`、`Set-Content` 写仓库文本，写入用 apply_patch、Node utf8 或 .NET UTF8Encoding(false)。|提交前跑 `node tools/validate_utf8.mjs`。
-|Toolchain:前端默认 pnpm，版本真值为根 `package.json` 的 packageManager，pnpm 不可用时才退回 npm。|Node 固定 26.13.1（本机/CI/Docker builder），`.node-version` 与 `.nvmrc` 必须一致，禁止浮动 tag。|后端 Maven 用 `node tools/backend_mvn.mjs -- ...`，要求 JDK 21 与 Maven 3.9.x。
+|Toolchain:前端默认 pnpm，版本真值为根 `package.json` 的 packageManager，pnpm 不可用时才退回 npm。|Node 固定 26.15.1（本机/CI/Docker builder），`.node-version` 与 `.nvmrc` 必须一致，禁止浮动 tag。|后端 Maven 用 `node tools/backend_mvn.mjs -- ...`，要求 JDK 25 与 Maven 3.10.x。
 |Change Discipline:最小完整变更：是否必须存在 -> 仓库已有 -> 标准库或平台 -> 已装依赖 -> 一行可读实现 -> 最小实现；不为假设的未来加抽象或兼容层。|改动要完整：调用方、测试、fixture 与配置一起收口；简单逻辑默认内联，只有独立业务语义、事务/并发边界或独立算法才抽离。|禁止空重构、范围蔓延与无意义注释；注释只写 why；未要求兼容时删死代码；精简不得砍边界校验、错误处理、安全、可访问性与用户明确要求。|外部资源访问批量化，禁止 N+1。|只治理本次范围，不做批量重排或风格迁移；临时产物放 `tmp/`。|临时妥协写成 `shortcut: <上限>, <升级触发>`，缺触发条件按欠债，用 `node tools/check_shortcut_debt.mjs` 盘点。|细则见 `docs/AI-COLLABORATION.md`。
 |Failure Policy:产品代码优先显式失败，不接受静默 fallback、吞错或假成功；确需 fallback 时必须显式、可说明、易关闭，并经过用户批准。
 |Root Cause Fix Policy:优先定位并解决根因；禁止叠加无退出计划的 fallback/toggle/长期双轨；临时兼容必须写明边界、启停与移除条件；错误语义保留可定位信息，不得伪装为未知异常。
