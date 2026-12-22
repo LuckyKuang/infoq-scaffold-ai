@@ -13,8 +13,18 @@ function fail(message) {
   throw new Error(`[production-config] ${message}`);
 }
 
+export function isCanonicalAbsolutePath(file, platform = process.platform) {
+  const pathApi = platform === 'win32' ? path.win32 : path.posix;
+  if (typeof file !== 'string' || !pathApi.isAbsolute(file)) return false;
+  if (platform === 'win32') {
+    const normalize = (value) => pathApi.normalize(value).replace(/\\/gu, '/').replace(/\/$/u, '').toLowerCase();
+    return normalize(file) === file.replace(/\\/gu, '/').replace(/\/$/u, '').toLowerCase();
+  }
+  return pathApi.normalize(file).replace(/\/$/u, '') === file.replace(/\/$/u, '');
+}
+
 export function readProductionConfig(file) {
-  if (!path.isAbsolute(file) || path.resolve(file) !== file) fail('配置文件必须使用规范绝对路径');
+  if (!isCanonicalAbsolutePath(file)) fail('配置文件必须使用规范绝对路径');
   for (let current = file; current !== path.dirname(current); current = path.dirname(current)) {
     try { if (fs.lstatSync(current).isSymbolicLink()) fail('受控配置路径不允许符号链接'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   }

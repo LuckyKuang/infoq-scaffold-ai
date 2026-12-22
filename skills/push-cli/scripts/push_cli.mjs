@@ -229,7 +229,9 @@ function runMatrix(profile) {
     const logFile = path.join(evidenceDir, `check-${step.name}.log`);
     const printable = `${step.command} ${step.args.join(' ')}`;
     log(`[push] check(${profile}) -> ${printable}`);
-    const result = spawnSync(step.command, step.args, {cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']});
+    const result = process.platform === 'win32' && ['pnpm', 'npm'].includes(step.command)
+      ? spawnSync(printable, {cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], shell: true, windowsHide: true})
+      : spawnSync(step.command, step.args, {cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']});
     fs.writeFileSync(logFile, `$ ${printable}\n\n${result.stdout ?? ''}${result.stderr ?? ''}\n`, 'utf8');
     if (result.status !== 0) {
       failures.push({name: step.name, command: printable, logFile, exit: result.status});

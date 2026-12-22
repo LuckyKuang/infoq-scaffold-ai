@@ -57,7 +57,7 @@ const packageDirectory = path.join(fixtures, 'apache-maven-3.10.3');
 fs.cpSync(mavenHome, packageDirectory, {recursive: true});
 const executable = path.join(packageDirectory, 'bin', process.platform === 'win32' ? 'mvn.cmd' : 'mvn');
 const retryArchive = path.join(fixtures, 'retry-success.tar.gz');
-const retryPacked = spawnSync('tar', ['-czf', retryArchive, '-C', fixtures, 'apache-maven-3.9.12'], {encoding: 'utf8'});
+const retryPacked = spawnSync('tar', ['-czf', path.basename(retryArchive), 'apache-maven-3.10.3'], {cwd: fixtures, encoding: 'utf8'});
 assert.equal(retryPacked.status, 0, retryPacked.stderr);
 const retryBytes = fs.readFileSync(retryArchive);
 const retryDelays = [];
