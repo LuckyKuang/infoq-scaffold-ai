@@ -188,6 +188,11 @@ test('产物检查拒绝样例、服务端私钥、错指纹和fixture发布', (
   assert.equal(verifyFrontendArtifact(dir, env, {allowIsolated: true}).purpose, 'isolated-test-only');
   assert.throws(() => verifyFrontendArtifact(dir, env), /不可发布/u);
   fs.appendFileSync(js, env.INFOQ_API_REQUEST_PRIVATE_KEY, 'utf8'); assert.throws(() => verifyFrontendArtifact(dir, env, {allowIsolated: true}), /服务端请求解密私钥/u);
+  fs.writeFileSync(js, `${env.VITE_APP_RSA_PUBLIC_KEY};${env.VITE_APP_RSA_PRIVATE_KEY}`, 'utf8');
+  const pem = path.join(dir, 'leak.pem');
+  fs.writeFileSync(pem, `-----BEGIN PRIVATE KEY-----\n${env.INFOQ_API_REQUEST_PRIVATE_KEY}\n-----END PRIVATE KEY-----\n`, 'utf8');
+  assert.throws(() => verifyFrontendArtifact(dir, env, {allowIsolated: true}), /服务端请求解密私钥/u);
+  fs.unlinkSync(pem);
   fs.writeFileSync(js, `${env.VITE_APP_RSA_PUBLIC_KEY};${env.VITE_APP_RSA_PRIVATE_KEY};KoR8mX0rGKLqzcWmOzbfj64K8ZIgOdHnzkXSOVOZbFu`, 'utf8');
   assert.throws(() => verifyFrontendArtifact(dir, env, {allowIsolated: true}), /仓库示例/u);
 });

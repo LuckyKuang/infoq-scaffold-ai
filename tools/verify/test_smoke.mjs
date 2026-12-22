@@ -78,6 +78,26 @@ test('invalid login modes fail before config resolution or server startup', asyn
   }
 });
 
+test('smoke requires explicit credentials before submitting a login', async (t) => {
+  const requests = [];
+  const server = http.createServer((req, res) => {
+    requests.push(req.url);
+    res.setHeader('Content-Type', 'application/json');
+    if (req.url === '/') return res.end('backend fixture');
+    if (req.url === '/auth/code') return res.end(JSON.stringify({code: 200, data: {}}));
+    return res.end(JSON.stringify({code: 500}));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }));
+  const result = await runScript('smoke_checks.mjs', [], {
+    BASE_URL: `http://127.0.0.1:${server.address().port}`,
+    USERNAME: '', PASSWORD: '', LOGIN_CANDIDATES: '', LOGIN_MODE: 'plain'
+  });
+  assert.equal(result.code, 1, result.output);
+  assert.match(result.output, /test credentials must be provided explicitly/u);
+  assert.equal(requests.includes('/auth/login'), false);
+});
+
 test('diagnostics accept only fixed checks/reasons and numeric facts, never arbitrary secret text', () => {
   assert.equal(formatSmokeDiagnostic({type:'smoke-status',version:1,check:'login',passed:true,http:200,code:200}), '[PASS] POST /auth/login | http=200, code=200');
   for (const override of [{check:token},{reason:password},{code:token},{http:token},{message:token}]) {

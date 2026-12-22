@@ -13,6 +13,7 @@ const reasons = {
   'invalid-timeout': 'HTTP_TIMEOUT_MS must be an integer from 1 to 60000 without leading zeros.',
   'legacy-output': 'PRINT_TOKEN / PRINT_USER_ID output is no longer supported; use the parent IPC runner.',
   'invalid-arguments': 'smoke_checks accepts no command-line arguments.',
+  'missing-credentials': 'test credentials must be provided explicitly.',
   'ipc-required': 'authentication requires a connected parent IPC channel.',
   timeout: 'network=timeout', network: 'network=request-failed', body: 'network=response-read-failed',
   response: 'unexpected response', login: 'all attempts failed', export: 'invalid export response',

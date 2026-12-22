@@ -10,8 +10,8 @@
 2. 单工作区但影响用户可见行为且范围不小的改动，可走 OpenSpec Lite。
 3. 重大 UI/UX、布局审批、`LAYOUT APPROVED` 或 `DEMO APPROVED` 门禁，读取 `docs/UI-WORKFLOW.md`，并按四阶段执行。
 4. 插件新增、插件开关化、插件治理或插件分类判断，读取 `docs/SKILLS.md` 第 9 节插件矩阵，必要时运行插件计划脚本。
-5. 生产或共享环境数据变更、SQL 迁移、批量修复、权限/菜单/任务基础数据调整，必须联动 `docs/DATA-OPS.md`；不确定分级时按 OpenSpec Lite 或 L3。
-6. L1 小修复可不建 OpenSpec，但实现前必须写清 Acceptance Contract。
+5. 生产或共享环境数据变更、SQL 迁移、批量修复、权限/菜单/任务基础数据调整，必须联动 `docs/DATA-OPS.md`；不确定分级时按 L3。
+6. L1 小修复（不改契约且 `<=3 files`）可不建 OpenSpec，但实现前必须写清 Acceptance Contract。
 7. 本机部署、Apple container 启停、WSL2/Linux Docker 启停与容器 smoke，使用 `deploy-cli` 并读取 `deploy/DEPLOYMENT_LIFECYCLE.md`。
 8. Linux Docker 生产修复须分别记录仓库回归与目标环境结果；预检使用 `tools/production_config.mjs`，隔离备份恢复、回滚、告警与容量使用 `tools/verify/`。缺 daemon、受控凭据、告警接收证据或容量/RTO/RPO 目标时保持明确阻塞，继续完成可独立验证的代码与 SOP。
 
@@ -37,7 +37,7 @@ node tools/generate_plugin_plan.mjs --name infoq-plugin-xxx --class toggle --fro
 
 ## Acceptance Contract
 
-字段清单以根 `AGENTS.md` 的 `Acceptance Contract` 为准，定义位置是当前任务上下文或 `proposal.md`。任一项缺失或冲突时，先暴露问题再编码。
+字段清单以根 `AGENTS.md` 的 `Acceptance Contract` 为准，定义位置是当前任务上下文；`proposal.md` 只同步该约定，不能替代实现前的上下文确认。任一项缺失或冲突时，先暴露问题再编码。
 
 ## 验证顺序
 

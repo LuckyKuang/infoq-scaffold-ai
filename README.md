@@ -99,8 +99,9 @@ Use skills for admin route smoke or captcha login:
 ```bash
 # Captcha-based E2E seeds the answer into the backend Redis.
 # Set INFOQ_TEST_REDIS_HOST/PORT/DATABASE/PASSWORD (and optional TLS) first.
-node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1
-node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json
+# Set LOGIN_CANDIDATES to an authorized isolated test account list.
+node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1 --login-candidates "$LOGIN_CANDIDATES"
+node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json --login-candidates "$LOGIN_CANDIDATES"
 
 # Prepare the selected runtime env file first; see deploy/README.md.
 # Deployment status: macOS selects Apple; Linux/WSL2 selects Docker

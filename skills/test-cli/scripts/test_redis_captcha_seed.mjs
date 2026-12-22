@@ -214,7 +214,7 @@ await test('loginWithRealCaptcha uses the seeded answer', async () => {
     const login = await loginWithRealCaptcha({
       backendUrl: `http://127.0.0.1:${fakeBackend.port}`,
       username: 'admin',
-      password: 'admin123',
+      password: 'fixture-password',
       loginCandidates: '',
       maxCaptchaAttempts: 1,
       captchaAnswer: '2468',

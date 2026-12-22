@@ -392,7 +392,7 @@ async function main() {
   let env;
   let port;
   try {
-    env = readDeployEnv(runtime, process.env, command === 'init' || command === 'up');
+    env = readDeployEnv(runtime, process.env, command === 'init');
     port = runtime === 'apple'
       ? parsePort(env.APPLE_CONTAINER_HOST_PORT, DEFAULT_APPLE_PORT)
       : DEFAULT_DOCKER_BACKEND_PORT;

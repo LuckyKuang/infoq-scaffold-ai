@@ -208,14 +208,14 @@ sudo env INFOQ_SOURCE_DIR="$(pwd)" INFOQ_ENV_FILE=/etc/infoq-scaffold-ai/deploy.
 mkdir -p tmp/install
 curl -fSL https://raw.githubusercontent.com/LuckyKuang/infoq-scaffold-ai/v3.0.0/deploy/install.sh -o tmp/install/install.sh
 # 审阅脚本并确认目标后执行
-sudo env INFOQ_VERSION=v3.0.0 INFOQ_FRONTEND_TARGET=all INFOQ_DEPLOY_MODE=development INFOQ_PUBLIC_BASE_URL=http://SERVER_IP INFOQ_OSS_PUBLIC_ORIGIN=http://oss.localhost INFOQ_PRINT_SECRETS=0 bash tmp/install/install.sh
+sudo env INFOQ_VERSION=v3.0.0 INFOQ_FRONTEND_TARGET=all INFOQ_DEPLOY_MODE=development INFOQ_PUBLIC_BASE_URL=http://127.0.0.1 INFOQ_OSS_PUBLIC_ORIGIN=http://oss.localhost INFOQ_PRINT_SECRETS=0 bash tmp/install/install.sh
 ```
 
 From a local checkout:
 
 ```bash
 sudo env INFOQ_SOURCE_DIR="$(pwd)" INFOQ_FRONTEND_TARGET=all \
-  INFOQ_DEPLOY_MODE=development INFOQ_PUBLIC_BASE_URL=http://SERVER_IP INFOQ_OSS_PUBLIC_ORIGIN=http://oss.localhost INFOQ_DEPLOY_ROOT=/infoq bash deploy/install.sh
+  INFOQ_DEPLOY_MODE=development INFOQ_PUBLIC_BASE_URL=http://127.0.0.1 INFOQ_OSS_PUBLIC_ORIGIN=http://oss.localhost INFOQ_DEPLOY_ROOT=/infoq bash deploy/install.sh
 ```
 
 `INFOQ_FRONTEND_TARGET` is required (`all`, `vue`, or `react`). The installer

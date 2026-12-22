@@ -254,7 +254,6 @@ export function verifyFrontendArtifact(directory, env, {allowIsolated = false} =
         files += 1;
         bytes += fs.statSync(file).size;
         if (files > 10000 || bytes > 512 * 1024 * 1024) fail('前端产物超过静态检查上限');
-        if (!/\.(?:js|mjs|html|json|map)$/u.test(file)) continue;
         const content = fs.readFileSync(file, 'utf8');
         const normalized = content.replace(/\\[rn]|[\r\n]/gu, '');
         if (normalized.includes(requestPrivateFragment)) fail('前端产物包含服务端请求解密私钥，禁止发布');

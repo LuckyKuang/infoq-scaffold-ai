@@ -211,16 +211,20 @@ test('installer output protects secrets by default', () => {
     // Exercise only the reporting function; never run the installer lifecycle.
     const script = source.replace(/\nmain "\$@"\s*$/u, '\nprint_summary\n');
     assert.notEqual(script, source);
-    const result = spawnSync('bash', ['-c', script], {env, encoding: 'utf8'});
+    const scriptFile = path.join(credentialsDir, 'install-summary.sh');
+    fs.writeFileSync(scriptFile, script, 'utf8');
+    const result = spawnSync('bash', [scriptFile], {env, encoding: 'utf8'});
     assert.equal(result.status, 0, result.stderr);
     assert.ok(!result.stdout.includes('private-fixture-password'));
     assert.ok(result.stdout.includes(`Credentials saved to ${credentialsFile}`));
     assert.ok(result.stdout.includes('MinIO OSS:       http://oss.localhost/'));
-    const explicit = spawnSync('bash', ['-c', script], {env: {...env, INFOQ_PRINT_SECRETS: '1'}, encoding: 'utf8'});
+    const explicit = spawnSync('bash', [scriptFile], {env: {...env, INFOQ_PRINT_SECRETS: '1'}, encoding: 'utf8'});
     assert.equal(explicit.status, 0, explicit.stderr);
     assert.ok(!explicit.stdout.includes('private-fixture-password'));
     const guarded = source.replace(/\nmain "\$@"\s*$/u, '\nrequire_root() { :; }\nmain\n');
-    const rejected = spawnSync('bash', ['-c', guarded], {env: {...env, INFOQ_PRINT_SECRETS: '1'}, encoding: 'utf8'});
+    const guardedFile = path.join(credentialsDir, 'install-guarded.sh');
+    fs.writeFileSync(guardedFile, guarded, 'utf8');
+    const rejected = spawnSync('bash', [guardedFile], {env: {...env, INFOQ_PRINT_SECRETS: '1'}, encoding: 'utf8'});
     assert.notEqual(rejected.status, 0);
     assert.match(rejected.stderr, /禁止将部署凭据输出/u);
     assert.ok(!rejected.stdout.includes('private-fixture-password'));
@@ -259,8 +263,11 @@ cmd_build --from-existing-jar
     assert.equal(fs.readFileSync(path.join(context, 'app.jar'), 'utf8'), 'isolated fixture jar');
     assert.equal(fs.existsSync(path.join(deployDir, '.apple-build')), false);
     const args = fs.readFileSync(path.join(buildFixture, 'container-args.txt'), 'utf8').trimEnd().split('\n');
+    const normalizePath = (value) => process.platform === 'win32'
+      ? value.replace(/\\/gu, '/').replace(/^\/([a-z])\//iu, '$1:/').toLowerCase()
+      : value;
     assert.equal(args[0], 'build');
-    assert.equal(args.at(-1), context);
+    assert.equal(normalizePath(args.at(-1)), normalizePath(context));
   } finally {
     fs.rmSync(buildFixture, {recursive: true, force: true});
   }
@@ -352,6 +359,12 @@ test('Docker dry-run preserves lifecycle state and does not fabricate stopped', 
     assert.equal(empty.dryRun, true);
     assert.equal(Object.hasOwn(empty, 'status'), false);
     assert.equal(Object.hasOwn(empty, 'pid'), false);
+
+    fs.unlinkSync(envFile);
+    const missing = run();
+    assert.notEqual(missing.status, 0);
+    assert.match(missing.stderr, /Deployment env file does not exist/u);
+    assert.doesNotMatch(missing.stdout, /Dry-run plan for up/u);
   } finally {
     fs.rmSync(fixture, {recursive: true, force: true});
   }

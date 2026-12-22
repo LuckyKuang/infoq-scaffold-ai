@@ -55,7 +55,7 @@
 - 这两个 CLI 是 repo-owned 入口，适用于 Windows / macOS / Linux。
 - 为兼容不同平台和 `pnpm` 参数透传差异，也接受 `run <cli-name> -- ...` 形式，但默认推荐无 `--` 写法。
 - 不再维护平台包装脚本，直接调用仓库内 CLI。
-- `playwright-cli admin-route-probe` 直接调用 `test-cli/scripts/captcha_login.mjs`，写入 Redis 种子答案并获取真实 token。
+- `playwright-cli admin-route-probe` 直接调用 `skills/test-cli/scripts/captcha_login.mjs`，写入 Redis 种子答案并获取真实 token。
 - `playwright` MCP 只用于临时交互探索。
 - `chrome-devtools` MCP 只用于深度诊断。
 
@@ -123,7 +123,7 @@ node tools/openspec_check.mjs <change-id>
 说明：
 
 - 验证码 E2E 默认不关闭验证码，必须通过 `/auth/code`、Redis 种子答案和 `/auth/login` 获取真实 token。
-- `captcha_login.mjs` 是共享验证码登录入口，`run_admin_e2e.mjs` 和 `admin-route-probe` 都直接复用它。
+- `captcha_login.mjs` 是共享验证码登录入口，`run_admin_e2e.mjs` 和 `admin-route-probe` 都直接复用它；测试账号必须通过 `--login-candidates`、`--username`/`--password` 或 `LOGIN_CANDIDATES` 显式提供，脚本不内置候选账号。
 - 种子模式要求测试进程与后端使用同一个 Redis 实例/DB；通过 `INFOQ_TEST_REDIS_*` 或 `--redis-*` 提供连接，禁止指向生产 Redis。浏览器依赖仍复用 `test-cli`。
 - 证据默认写入 `tmp/test-cli/e2e/<run-id>/`。
 - 上述矩阵命令只向 `tmp/` 预览输出；不带 `--output-dir` 会更新受管矩阵，生成用例不表示 runner 已执行全部用例。`admin-route-probe --list-routes` 会登录并写 Redis/会话，不是只读探测。
@@ -166,7 +166,7 @@ SQL、数据库、Redis、数据修复、迁移、测试数据维护和 API/UI/D
 - 命令按运行时区分：`init`、`build`、`restart`、`destroy`、`pull` 仅 Apple；Docker 使用 `deploy/install.sh`、`deploy/bin/infoq.sh` 与 `deploy/uninstall.sh`。
 - macOS 需要完整栈时使用 Colima + Docker；Apple container 仅启动 MySQL、Redis 和后端，默认端口 `19090`，只操作 `infoq-apple*` 资源。Apple 细节见 `skills/deploy-cli/references/apple-containers.md`。
 - Windows 必须在 WSL2 Debian/Ubuntu 内执行；Linux 使用本地 Docker。Docker 细节见 `skills/deploy-cli/references/docker.md` 与 `deploy/VERIFICATION.md`。
-- Apple 环境文件是 `deploy/.env`；Docker 环境文件是 `INFOQ_ENV_FILE`（默认 `/etc/infoq-scaffold-ai/deploy.env`）。
+- Apple 环境文件默认 `deploy/.env`，可通过 `INFOQ_ENV_FILE` 覆盖；Docker 环境文件是 `INFOQ_ENV_FILE`（默认 `/etc/infoq-scaffold-ai/deploy.env`）。
 - 生产基线为 Linux Docker，安装前须提供受控配置；`tools/production_config.mjs` 默认严格核独立凭据、两组2048位以上 RSA、双域 TLS 和路径。`INFOQ_PRODUCTION_CONFIG_FILE` 用于构建与运行时同源注入，前端使用 `production_config` BuildKit secret；Apple 本地栈须显式 `INFOQ_DEPLOY_MODE=development`。
 - 生产 gateway 提供 HTTPS，基础设施与应用直连端口默认 loopback；S3 私有 URL 使用独立 OSS origin 并保留 Host/原签名路径。`all` 的 smoke 路径使用受控 `INFOQ_VUE_CONTEXT_PATH` / `INFOQ_REACT_CONTEXT_PATH`，默认 `/vue/` / `/react/`。
 - 默认或显式环境文件不存在时立即失败，不隐式退回示例配置。目录权限、归属标记、Redis 凭据和卸载前置核验见 [部署生命周期](../deploy/DEPLOYMENT_LIFECYCLE.md)；已有目录不会自动迁移权限或认领，须先核对备份、实际挂载和容器用户。

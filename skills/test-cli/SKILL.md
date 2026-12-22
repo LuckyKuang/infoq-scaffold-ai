@@ -32,11 +32,12 @@ description: 本仓库 Web 侧自动化测试与前端运行态验证的统一 s
 ```bash
 node skills/test-cli/scripts/playwright_cli.mjs flow --url "https://example.com" --wait-for-text "Example Domain"
 # 以下登录与路由命令只用于已授权的测试环境，会写入验证码种子和会话
+# 先设置 LOGIN_CANDIDATES="<已授权隔离测试账号:口令>"，不要提交真实值。
 node skills/test-cli/scripts/playwright_cli.mjs admin-route-probe --list-routes
 # 验证码登录使用 Redis 种子答案；先配置 INFOQ_TEST_REDIS_* 或 --redis-*
-node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json
-node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1
-node skills/test-cli/scripts/run_admin_crud_e2e.mjs --client vue --modules notice
+node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json --login-candidates "$LOGIN_CANDIDATES"
+node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1 --login-candidates "$LOGIN_CANDIDATES"
+node skills/test-cli/scripts/run_admin_crud_e2e.mjs --client vue --modules notice --login-candidates "$LOGIN_CANDIDATES"
 node skills/test-cli/scripts/generate-case-matrix.mjs
 node skills/test-cli/scripts/validate-case-matrix.mjs docs/testing/case-matrix.json
 ```

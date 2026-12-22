@@ -9,7 +9,7 @@ const config = {
   clientId: process.env.CLIENT_ID || 'e5cd7e4891bf95d1d19206ce24a7b32e',
   username: process.env.USERNAME || '',
   password: process.env.PASSWORD || '',
-  loginCandidates: process.env.LOGIN_CANDIDATES || 'dept:666666,owner:666666,admin:123456',
+  loginCandidates: process.env.LOGIN_CANDIDATES || '',
   rsaPublicKey:
     process.env.RSA_PUBLIC_KEY ||
     'MFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBAKoR8mX0rGKLqzcWmOzbfj64K8ZIgOdHnzkXSOVOZbFu/TJhZ7rFAN+eaGkl3C4buccQd/EjEsj9ir7ijT7h96MCAwEAAQ==',
@@ -108,6 +108,7 @@ function buildCandidateList() {
       }
     }
   }
+  if (candidates.length === 0) fail('login', 'missing-credentials');
   return candidates;
 }
 

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawn, spawnSync} from 'node:child_process';
 import net from 'node:net';
+import {fileURLToPath} from 'node:url';
 
 export function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -163,14 +164,38 @@ export function canExecuteCommand(command, args = []) {
   return canExecute(command, args);
 }
 
-export function resolvePackageManager() {
-  if (canExecute('pnpm')) {
-    return {command: 'pnpm', name: 'pnpm'};
+function packageManagerVersion(command) {
+  return process.platform === 'win32'
+    ? spawnSync(`${command} --version`, {encoding: 'utf8', windowsHide: true, shell: true})
+    : spawnSync(command, ['--version'], {encoding: 'utf8', windowsHide: true});
+}
+
+function packageManagerAvailable(command) {
+  if (process.platform === 'win32') {
+    const where = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'where.exe');
+    const result = spawnSync(where, [command], {encoding: 'utf8', windowsHide: true});
+    return !result.error && result.status === 0;
   }
-  if (canExecute('npm')) {
+  return !packageManagerVersion(command).error;
+}
+
+export function resolvePackageManager() {
+  const repoRoot = resolveRepoRoot(path.dirname(fileURLToPath(import.meta.url)));
+  const packageManager = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).packageManager;
+  const match = /^pnpm@([^\s]+)$/u.exec(packageManager || '');
+  if (!match) throw new Error('Root package.json must declare an exact pnpm@<version> packageManager.');
+  const expected = match[1];
+  if (packageManagerAvailable('pnpm')) {
+    const pnpm = packageManagerVersion('pnpm');
+    if (pnpm.status !== 0) throw new Error(`pnpm --version failed with exit ${pnpm.status}: ${(pnpm.stderr || pnpm.stdout || '').trim()}`);
+    const actual = pnpm.stdout.trim();
+    if (actual !== expected) throw new Error(`pnpm ${expected} is required by package.json; found ${actual || 'unknown'}.`);
+    return {command: 'pnpm', name: 'pnpm', version: actual};
+  }
+  if (packageManagerAvailable('npm')) {
     return {command: 'npm', name: 'npm'};
   }
-  throw new Error('pnpm/npm is required but no compatible package manager was found in PATH.');
+  throw new Error(`pnpm ${expected} or npm is required, but no compatible package manager was found in PATH.`);
 }
 
 export function resolvePythonLaunchSpec() {

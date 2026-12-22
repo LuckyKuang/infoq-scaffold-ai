@@ -362,7 +362,7 @@
                     </execution>
                 </executions>
             </plugin>
-            <!-- 单元测试使用 -->
+            <!-- 单元测试单 fork 与单测试超时；总时长由验证记录核验 -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>

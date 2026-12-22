@@ -38,15 +38,17 @@ admin 本地栈脚本通过 `--client react|vue` 选择管理端。
 - **E2E 自管栈**（登录态、动态路由与截图证据推荐）：`run_admin_e2e.mjs` 会启动 backend + admin、真实登录、按 `--route-limit` / `--include-route` / `--exclude-route` 巡检并输出截图与 console 证据，完成、失败或中断后按 `tmp/test-cli/e2e/stack/<client>/state.json` 收口 owned 端口。
 - **手动启动**（需要真实接口的交互联调）：按 `references/runtime/admin-commands.md` 的 Backend 与 Admin 命令自行启动，进程由开发者自行收口。纯单测、lint 和构建不需要启动 backend 或 dev server。
 
+先设置 `LOGIN_CANDIDATES` 为已授权的隔离测试账号列表。
+
 ```bash
-node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1
-node skills/test-cli/scripts/run_admin_e2e.mjs --client react --route-limit 1
+node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1 --login-candidates "$LOGIN_CANDIDATES"
+node skills/test-cli/scripts/run_admin_e2e.mjs --client react --route-limit 1 --login-candidates "$LOGIN_CANDIDATES"
 ```
 
 需要验证真实登录或获取后端路由清单时：
 
 ```bash
-node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json
+node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json --login-candidates "$LOGIN_CANDIDATES"
 node skills/test-cli/scripts/playwright_cli.mjs admin-route-probe --list-routes
 ```
 

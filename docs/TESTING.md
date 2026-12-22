@@ -91,12 +91,14 @@ cleanup 失败不得被静默忽略。报告必须包含模块名、测试数据
 
 管理端 E2E 使用 Redis 种子答案，不依赖图片识别工具。`captcha_login.mjs` 先请求 `/auth/code` 获取 `uuid`，再向**后端正在使用的 Redis**写入同一 `uuid` 的已知答案，最后正常提交 `/auth/login`。验证码图片和登录校验仍走真实后端逻辑。
 
+先设置 `LOGIN_CANDIDATES` 为已授权的隔离测试账号列表：
+
 ```bash
 INFOQ_TEST_REDIS_HOST=127.0.0.1 \
 INFOQ_TEST_REDIS_PORT=6379 \
 INFOQ_TEST_REDIS_DATABASE=0 \
 INFOQ_TEST_REDIS_PASSWORD="$REDIS_PASSWORD" \
-node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json
+node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json --login-candidates "$LOGIN_CANDIDATES"
 ```
 
 也支持 `--redis-host`、`--redis-port`、`--redis-database`、`--redis-username`、`--redis-password`、`--redis-tls`、`--redis-key-prefix`。答案默认 `2468`，可用 `--captcha-answer` 覆盖。
@@ -138,15 +140,15 @@ pnpm --dir frontend-react run test:coverage
 使用真实 backend、真实 MySQL/Redis、真实验证码登录和 Playwright Chromium：
 
 ```bash
-node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 3
-node skills/test-cli/scripts/run_admin_e2e.mjs --client react --route-limit 3
+node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 3 --login-candidates "$LOGIN_CANDIDATES"
+node skills/test-cli/scripts/run_admin_e2e.mjs --client react --route-limit 3 --login-candidates "$LOGIN_CANDIDATES"
 ```
 
 默认路由 smoke 会逐路由检查 `console.error` / `pageerror` 和截图证据。浏览器缺失、后端不可达、验证码种子写入失败必须显式失败，不能通过关闭 console 检查或伪造登录绕过。
 
 ### 6.4 lint 与生产构建
 
-构建前执行编码门禁。production build 默认严格：通过 `INFOQ_PRODUCTION_CONFIG_FILE` 指定绝对路径的受控文件（Unix owner-only），包含 `VITE_APP_ENCRYPT=true` 与四项 RSA；请求公钥对应 `INFOQ_API_REQUEST_PRIVATE_KEY`，响应私钥对应 `INFOQ_API_RESPONSE_PUBLIC_KEY`，两组独立且至少2048位。不要在缺失密钥时关闭加密。真实密钥不写进受管 env、命令行或日志；格式通过也不能证明目标环境已完成凭据替换。
+构建前执行编码门禁。production build 默认严格：通过 `INFOQ_PRODUCTION_CONFIG_FILE` 指定绝对路径的受控文件（Unix owner-only），包含 `VITE_APP_ENCRYPT=true` 与四项 RSA；请求公钥对应 `INFOQ_API_REQUEST_PRIVATE_KEY`，响应私钥对应 `INFOQ_API_RESPONSE_PUBLIC_KEY`，两组独立且至少2048位。不要在缺失密钥时关闭加密。真实密钥不写进仓库内 env 模板、命令行或日志；格式通过也不能证明目标环境已完成凭据替换。
 
 ```bash
 node tools/validate_utf8.mjs

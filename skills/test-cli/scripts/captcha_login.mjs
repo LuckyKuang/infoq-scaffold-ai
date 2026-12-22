@@ -22,7 +22,7 @@ export const DEFAULT_CAPTCHA_LOGIN_OPTIONS = {
   clientId: 'e5cd7e4891bf95d1d19206ce24a7b32e',
   username: '',
   password: '',
-  loginCandidates: 'admin:admin123,dept:666666,owner:666666,admin:123456',
+  loginCandidates: '',
   maxCaptchaAttempts: 3,
   captchaFetchRetries: 4,
   captchaFetchRetryDelayMs: 16000,
@@ -48,7 +48,7 @@ Options:
   --client-id <id>                Login client id. Default: ${DEFAULT_CAPTCHA_LOGIN_OPTIONS.clientId}
   --username <name>               Preferred username.
   --password <pwd>                Preferred password.
-  --login-candidates <csv>        Candidate accounts. Default: ${DEFAULT_CAPTCHA_LOGIN_OPTIONS.loginCandidates}
+  --login-candidates <csv>        Required test accounts unless username/password are provided. Env: LOGIN_CANDIDATES.
   --rsa-public-key <base64>       Request encryption public key.
   --max-captcha-attempts <n>      Captcha attempts per account. Default: ${DEFAULT_CAPTCHA_LOGIN_OPTIONS.maxCaptchaAttempts}
   --captcha-answer <code>         Answer seeded into Redis. Default: ${DEFAULT_CAPTCHA_LOGIN_OPTIONS.captchaAnswer}

@@ -66,7 +66,7 @@ const config = {
   username: process.env.CLUSTER_SMOKE_USERNAME || '',
   password: process.env.CLUSTER_SMOKE_PASSWORD || '',
   loginMode: process.env.CLUSTER_SMOKE_LOGIN_MODE || 'encrypted',
-  loginCandidates: process.env.CLUSTER_SMOKE_LOGIN_CANDIDATES || 'dept:666666,owner:666666,admin:123456',
+  loginCandidates: process.env.CLUSTER_SMOKE_LOGIN_CANDIDATES || '',
   rsaPublicKey:
     process.env.CLUSTER_SMOKE_RSA_PUBLIC_KEY ||
     'MFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBAKoR8mX0rGKLqzcWmOzbfj64K8ZIgOdHnzkXSOVOZbFu/TJhZ7rFAN+eaGkl3C4buccQd/EjEsj9ir7ijT7h96MCAwEAAQ==',
@@ -109,7 +109,7 @@ Options:
   --username <name>          Preferred login username.
   --password <pwd>           Preferred login password.
   --login-mode <mode>        encrypted (default), or plain only for api-decrypt.enabled=false.
-  --login-candidates <list>  Comma list like "dept:666666,owner:666666".
+  --login-candidates <list>  Required authorized test accounts; no built-in default.
   --redis-host <host>        Python verifier Redis host (default: resolved local/dev config).
   --redis-port <port>        Python verifier Redis port; does not configure Java.
   --redis-db <db>            Python verifier Redis database; must match both Java nodes.

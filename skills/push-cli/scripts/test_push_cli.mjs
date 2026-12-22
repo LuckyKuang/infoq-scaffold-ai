@@ -80,7 +80,7 @@ assertNoWrites(run('push-cli', ['merge', '--pr', '42', '--execute'], 1));
 for (const patch of [
   {state: 'CLOSED'}, {isDraft: true}, {baseRefName: 'other'}, {mergeable: 'UNKNOWN'}, {statusCheckRollup: []},
   {statusCheckRollup: [{name: 'CI', state: 'PENDING'}]},
-  {statusCheckRollup: [{name: 'CI', state: 'FAILURE'}]}, {headRefOid: ''}
+  {statusCheckRollup: [{name: 'CI', state: 'FAILURE'}]}, {headRefOid: ''}, {headRefName: ''}
 ]) {
   const original = {...state.pr};
   Object.assign(state.pr, patch);
@@ -130,9 +130,19 @@ const newLease = run('push-cli', ['push', '--force-with-lease', '--execute'], 1)
 assert.match(newLease.stderr, /要求远端分支.*已存在/u);
 assertNoWrites(newLease);
 git('checkout', 'work');
+state.failBranchDelete = true;
+const blockedCleanup = run('push-cli', ['merge', '--pr', '42', '--yes', '--execute'], 1);
+assert.match(blockedCleanup.stderr, /fixture branch delete denied/u);
+assert.match(git('ls-remote', '--heads', 'origin', 'refs/heads/work'), /refs\/heads\/work/u);
+assert.match(git('branch', '--list', 'work'), /^\*?\s*work$/mu);
+state.failBranchDelete = false;
 const merged = run('push-cli', ['merge', '--pr', '42', '--yes', '--execute']);
 assert.ok(merged.calls.some(call => call.command === 'gh' && call.args[1] === 'merge'));
 assert.ok(merged.calls.find(call => call.command === 'gh' && call.args[1] === 'merge').args.includes('--match-head-commit'));
+assert.ok(merged.calls.some(call => call.command === 'git' && call.args[0] === 'ls-remote'));
+assert.equal(git('ls-remote', '--heads', 'origin', 'refs/heads/work'), '');
+assert.equal(git('branch', '--list', 'work'), '');
+assert.match(merged.stdout, /head 分支 work 已从远端与本地删除并核验/u);
 git('checkout', '--detach', 'HEAD');
 for (const mode of [[], ['--dry-run'], ['--execute']]) {
   const rejected = run('push-cli', ['submit-pr', '--message', 'fixture', '--skip-check', '--no-watch', ...mode], 1);

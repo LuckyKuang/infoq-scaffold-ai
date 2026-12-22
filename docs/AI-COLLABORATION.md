@@ -158,7 +158,7 @@ repo 级 custom agents 的真值不写在 `AGENTS.md` 之外的任意散落文�
 命令、环境变量、skill 入口、MCP 配置或目录结构变化后，按根 `AGENTS.md` 的 `Docs Sync` 同步文档，然后执行：
 
 ```bash
-node tools/validate_utf8.mjs README.md docs
+node tools/validate_utf8.mjs
 node tools/check_readme_sync.mjs
 node tools/check_doc_links.mjs
 ```
@@ -209,7 +209,7 @@ node tools/openspec_check.mjs <change-id>
 | `code_implementer` | 依据 `proposal.md`、`design.md`、`tasks.md` 和 spec delta 落代码 |
 | `auto_fixer` | 运行验证并修复真实错误 |
 
-执行顺序固定为 `requirements_expert -> technical_designer -> code_implementer -> auto_fixer`，主线程负责最终验收。产物章节、跨工作区规则与归档要求见 `docs/OPENSPEC-WORKFLOW.md`。
+执行顺序固定为 `requirements_expert -> technical_designer -> code_implementer -> auto_fixer`，主线程负责最终验收。产物章节与跨工作区规则见 `docs/OPENSPEC-WORKFLOW.md`。
 
 ## 4. 模块文档分层治理规范
 

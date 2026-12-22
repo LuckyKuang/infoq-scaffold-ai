@@ -44,6 +44,9 @@ try {
   run('openspec_check.mjs', ['audit-fixture'], 1, /验收约定 缺少/u);
   run('init_change_dir.mjs', ['audit-fixture']);
   assert.equal(fs.readFileSync(proposalFile, 'utf8'), originalProposal.replace('- 回滚触发条件：\n', ''), 'initialization must preserve existing edits');
+  fs.writeFileSync(proposalFile, originalProposal.replace('## 背景', '### 背景'), 'utf8');
+  run('openspec_check.mjs', ['audit-fixture'], 1, /proposal\.md 章节 缺少：## 背景/u);
+  fs.writeFileSync(proposalFile, originalProposal, 'utf8');
   run('init_change_dir.mjs', ['../outside'], 1, /Invalid change-id/u);
   run('openspec_check.mjs', ['missing-change'], 1, /Active change not found/u);
   fs.cpSync(path.join(root, 'openspec', 'examples', 'demo-change'), path.join(fixture, 'openspec', 'changes', 'template'), {recursive: true});

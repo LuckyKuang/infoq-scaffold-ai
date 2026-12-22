@@ -25,7 +25,7 @@ ensure -> check -> submit-pr 预览 -> submit-pr --execute -> [默认分支? 新
 - 永远不使用 `--force`、`--all`、`--tags`；`--force-with-lease` 只允许在显式传入且分支已存在于远端时使用。
 - detached HEAD、脏工作区（有未提交改动时执行 `push`）、未完成的 merge/rebase/cherry-pick/revert 一律拒绝。
 
-可选参数：`submit-pr --branch <name>` 仅在默认分支上指定新工作分支名（在其他分支上与当前分支不一致即失败）；`submit-pr --skip-check` 跳过本地矩阵、`--no-watch` 不自动进入 `watch`；`watch --timeout-min <n>` 默认 30 分钟；`merge --method squash|merge|rebase` 默认 `squash`，合并带 `--delete-branch`。
+可选参数：`submit-pr --branch <name>` 在默认分支上指定新工作分支名；在其他分支上仅接受与当前分支同名的值（不一致即失败）。`submit-pr --skip-check` 跳过本地矩阵、`--no-watch` 不自动进入 `watch`；`watch --timeout-min <n>` 默认 30 分钟；`merge --method squash|merge|rebase` 默认 `squash`，合并带 `--delete-branch`。
 
 `push`、`submit-pr`、`merge` 默认只预览；`--dry-run` 可显式表示预览，与 `--execute` 同时出现时无论顺序均失败。预览不创建分支或提交，也不运行 `submit-pr` 的本地校验矩阵。`ensure` 读取认证与仓库信息，实际 Git 推送前才调用 `gh auth setup-git`；预览及合并不配置本地 Git 凭据，推送/PR 预览仍需已登录且具有写权限。
 不适用参数同样失败：`check --dry-run` 不存在，`--json` 仅 `status` 支持。Git/gh 目标由 `origin` 的唯一 fetch/push URL 绑定，两者不同或存在多 URL 时停止。支持无内嵌秘密的 HTTPS、`git@host:owner/repo.git` 和 `ssh://git@host/owner/repo.git`；本地路径、内嵌凭据、HTTPS 自定义端口或多层路径不作为 GitHub 发布目标。
@@ -75,7 +75,7 @@ ensure -> check -> submit-pr 预览 -> submit-pr --execute -> [默认分支? 新
 
 ### 合并后收尾
 
-PR 合并进默认分支并关闭后，必须删除该 PR 的 head 分支，本地与远程都要清空：
+PR 合并进默认分支并关闭后，CLI 自动删除并核验该 PR 的 head 分支，本地与远程都必须清空：
 
 1. 合并：`gh pr merge <number> --squash --delete-branch`（`merge` 子命令已内置 `--delete-branch`）。PR 状态为 `MERGED` 且 `merged=true`；REST 显示 `closed` 属正常。
 2. 远程核验：`git ls-remote --heads origin <branch>` 必须无输出；未删除时执行 `git push origin --delete <branch>` 后重新核验。

@@ -96,8 +96,9 @@ pnpm run dev
 ```bash
 # 驗證碼 E2E 會將種子答案寫入後端 Redis。
 # 先設定 INFOQ_TEST_REDIS_HOST/PORT/DATABASE/PASSWORD（以及可選的 TLS）。
-node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1
-node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json
+# 將 LOGIN_CANDIDATES 設定為已授權的隔離測試帳號清單。
+node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1 --login-candidates "$LOGIN_CANDIDATES"
+node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json --login-candidates "$LOGIN_CANDIDATES"
 
 # 先準備所選執行環境的設定檔，見 deploy/README.md。
 # 部署狀態：macOS 選擇 Apple，Linux/WSL2 選擇 Docker

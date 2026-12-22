@@ -100,8 +100,9 @@ pnpm run dev
 ```bash
 # CAPTCHA E2E はシード回答をバックエンドの Redis に書き込みます。
 # 先に INFOQ_TEST_REDIS_HOST/PORT/DATABASE/PASSWORD（必要に応じて TLS）を設定してください。
-node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1
-node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json
+# LOGIN_CANDIDATES に許可された隔離テストアカウント一覧を設定してください。
+node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1 --login-candidates "$LOGIN_CANDIDATES"
+node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json --login-candidates "$LOGIN_CANDIDATES"
 
 # 先に対象ランタイムの環境ファイルを準備します。deploy/README.md を参照。
 # デプロイ状態：macOS は Apple、Linux/WSL2 は Docker を選択

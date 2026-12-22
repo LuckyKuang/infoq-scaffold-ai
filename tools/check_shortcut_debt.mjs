@@ -97,7 +97,10 @@ function parseEntry(line) {
   if (!marker) {
     return null;
   }
-  const remainder = marker[2].trim();
+  let remainder = marker[2].trim();
+  if (content.trimStart().startsWith('/*') || BLOCK_LINE_RE.test(content)) {
+    remainder = remainder.replace(/\s*\*\/\s*$/u, '').trimEnd();
+  }
   const separator = TRIGGER_SEPARATOR.exec(remainder);
   const summary = separator ? remainder.slice(0, separator.index).trim() : remainder;
   const trigger = separator ? remainder.slice(separator.index + 1).trim() : '';

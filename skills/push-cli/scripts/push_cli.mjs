@@ -480,12 +480,29 @@ function commandWatch(prNumberInput) {
   }
 }
 
+function verifyHeadBranchDeleted(branch, defaultBranch) {
+  const remoteRef = `refs/heads/${branch}`;
+  if (git(['ls-remote', '--heads', 'origin', remoteRef]).stdout.trim()) {
+    git(['push', 'origin', '--delete', branch]);
+  }
+  if (git(['branch', '--list', branch]).stdout.trim()) {
+    if (currentBranch() === branch) git(['checkout', defaultBranch]);
+    git(['branch', '-D', branch]);
+  }
+  if (git(['ls-remote', '--heads', 'origin', remoteRef]).stdout.trim()) {
+    fail(`PR head 分支 ${branch} 仍存在于远端`);
+  }
+  if (git(['branch', '--list', branch]).stdout.trim()) {
+    fail(`PR head 分支 ${branch} 仍存在于本地`);
+  }
+}
+
 function commandMerge() {
   if (!options.pr) {
     fail('merge 需要 --pr <number>');
   }
   const info = repoInfo();
-  const view = ghJson(['pr', 'view', options.pr, '--json', 'number,state,isDraft,baseRefName,headRefOid,mergeable,statusCheckRollup,url']);
+  const view = ghJson(['pr', 'view', options.pr, '--json', 'number,state,isDraft,baseRefName,headRefName,headRefOid,mergeable,statusCheckRollup,url']);
   if (!view) {
     fail(`无法读取 PR #${options.pr}`);
   }
@@ -496,6 +513,9 @@ function commandMerge() {
     fail(`PR #${options.pr} 仍是 draft，不可合并`);
   }
   if (view.baseRefName !== info.defaultBranchRef.name) fail(`PR #${options.pr} 目标不是默认分支 ${info.defaultBranchRef.name}`);
+  if (!view.headRefName || view.headRefName === view.baseRefName) fail(`PR #${options.pr} 缺少有效 head 分支`);
+  const branchCheck = git(['check-ref-format', '--branch', view.headRefName], true);
+  if (branchCheck.status !== 0) fail(`PR #${options.pr} head 分支名无效：${view.headRefName}`);
   if (view.mergeable !== 'MERGEABLE') fail(`PR #${options.pr} 合并状态为 ${view.mergeable}；请先解决冲突或等待 GitHub 计算`);
   if (!/^[0-9a-f]{40,64}$/i.test(view.headRefOid || '')) fail(`PR #${options.pr} 缺少有效 head SHA`);
   const rollup = view.statusCheckRollup ?? [];
@@ -523,7 +543,8 @@ function commandMerge() {
     return;
   }
   exec('gh', mergeArgs, {capture: false});
-  log(`[push] PR #${options.pr} 已合并到 ${view.baseRefName}`);
+  verifyHeadBranchDeleted(view.headRefName, view.baseRefName);
+  log(`[push] PR #${options.pr} 已合并到 ${view.baseRefName}，head 分支 ${view.headRefName} 已从远端与本地删除并核验`);
   log('[push] 合并后的下一步：node skills/release-cli/scripts/release_cli.mjs plan');
 }
 

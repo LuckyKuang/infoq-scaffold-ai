@@ -126,11 +126,12 @@ Set `INFOQ_PRODUCTION_CONFIG_FILE` in the environment of the actual
 See [release configuration](docs/RELEASING.md#51-生产构建配置边界) and the
 [deployment guide](deploy/README.md) for full production inputs and TLS.
 
-Admin E2E scripts manage their own local stack (start, verify, then close owned ports):
+Admin E2E scripts manage their own local stack (start, verify, then close owned ports).
+Set `LOGIN_CANDIDATES` to an authorized isolated test account list first:
 
 ```bash
-node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1
-node skills/test-cli/scripts/run_admin_e2e.mjs --client react --route-limit 1
+node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1 --login-candidates "$LOGIN_CANDIDATES"
+node skills/test-cli/scripts/run_admin_e2e.mjs --client react --route-limit 1 --login-candidates "$LOGIN_CANDIDATES"
 ```
 
 ## Verification
