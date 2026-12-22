@@ -65,11 +65,11 @@ node tools/verify/run_cluster_smoke.mjs
 
 ## 运行前置条件与实际影响
 
-- Node 基线 `26.13.1`；构建使用 `tools/backend_mvn.mjs` 选择 JDK 21 / Maven 3.9.x。启动阶段调用 PATH 中的 `java`，因此还需单独确认 `java -version` 为 21，不能假设 Maven runner 的 JDK 选择会更改父进程 PATH。
+- Node 基线 `26.15.1`；构建使用 `tools/backend_mvn.mjs` 选择 JDK 25 / Maven 3.10.x。启动阶段调用 PATH 中的 `java`，因此还需单独确认 `java -version` 为 25，不能假设 Maven runner 的 JDK 选择会更改父进程 PATH。
 - 单节点默认 `127.0.0.1:18080`，双节点默认 `127.0.0.1:19081` / `19082`，与产品默认 `8080` 不同。`--host` / 对应 `*_HOST` 只接受 `127.0.0.1` 或 `localhost`，同时用于 Java `server.address` 和探测；禁用验证码的实例不得绑定公网或通配地址。端口必须为无前导零的 `1..65535` 整数，集群两端口须不同；端口已占用会失败，不复用未确认 ownership 的服务。
 - 集群 node ID 为 1–64 位字母、数字、`.`、`_`、`-`，且首位必须为字母或数字；两个 ID 忽略大小写后也必须不同，避免跨平台日志文件冲突。上述监听 host/port、node ID 不合法或参数缺值时，在配置解析、旧状态清理、构建和启动前拒绝。
 - 默认 jar 为 `backend/infoq-admin/target/infoq-admin.jar`；缺失或传入 `--build` 时自动构建。默认 profile 在 `application-local.yml` 存在时为 `local`，否则为 `dev`。`--profile` / `SMOKE_SPRING_PROFILES_ACTIVE` / `CLUSTER_SMOKE_SPRING_PROFILES_ACTIVE` 可以显式覆盖 Java 激活 profile；文件必须已打包或通过外部配置加载。
-- 只对隔离验证环境执行：应用启动可能运行 runner、初始化配置缓存和 Quartz；登录会修改 token/在线态、失败计数、登录审计和最近登录信息。导出会读取用户数据并可能产生操作审计。默认候选账号来自脚本内的演示列表，不能用来尝试生产账号；优先以受控环境变量提供专用测试账号，并显式设置候选列表，避免无关账号尝试。密码不要写到命令行或证据文件。
+- 只对隔离验证环境执行：应用启动可能运行 runner、初始化配置缓存和 Quartz；登录会修改 token/在线态、失败计数、登录审计和最近登录信息。导出会读取用户数据并可能产生操作审计。测试账号必须通过 `--username`/`--password`、`--login-candidates` 或对应 `*_LOGIN_CANDIDATES` 环境变量显式提供，脚本不内置候选账号；缺失时在登录前失败。密码不要写到命令行或证据文件。
 - 两个 runner 默认 `--login-mode encrypted`，也可分别通过 `SMOKE_LOGIN_MODE` / `CLUSTER_SMOKE_LOGIN_MODE` 设置。RSA 公钥通过 `SMOKE_RSA_PUBLIC_KEY` / `CLUSTER_SMOKE_RSA_PUBLIC_KEY` 注入并匹配后端解密私钥。只有目标已明确关闭 `api-decrypt.enabled` 时才选择 `plain`；失败不会自动改协议。`--login-mode plain` 不会替你关闭后端解密配置。
 - HTTP 检查的单请求期限覆盖响应头和完整响应体，默认 `10000` 毫秒；通过 `SMOKE_HTTP_TIMEOUT_MS` / `CLUSTER_SMOKE_HTTP_TIMEOUT_MS` 设置无前导零的 `1..60000` 整数，非法值在启动前拒绝。超时输出方法、路径、`network=timeout` 和期限后非零退出，runner 按失败路径回收自有实例。启动 readiness 轮询中的每个 HTTP 探测另固定限时 1 秒，保持原重试次数；单请求期限不等于整个 smoke 的总时长限制。
 - 集群还需要 Python 3、`redis` 和支持 `additional_headers` 的 `websockets`（14+）依赖。`websocket_cluster_smoke.py` 是 Node runner 的内部 helper，不是独立安全入口；它会连接 Redis、建立 WebSocket，并默认强杀传入的 node B pid。只使用 runner 记录为 owned 的进程，不能把已有服务 pid 传给 helper。
@@ -80,7 +80,7 @@ node tools/verify/run_cluster_smoke.mjs
 
 ## 私有输出与失败诊断
 
-`smoke_checks.mjs` 是只接受环境变量的内部 HTTP 检查器，没有 CLI `--help`。`BASE_URL` 默认 `http://127.0.0.1:18080`，`LOGIN_MODE` 默认 `encrypted`；`ROLE_ID=3`、`DICT_TYPE=sys_yes_no` 用于受保护接口。它还读取 `CLIENT_ID`、`USERNAME`、`PASSWORD`、`LOGIN_CANDIDATES`、`RSA_PUBLIC_KEY` 与 `HTTP_TIMEOUT_MS`（与上述请求期限相同的默认值和校验）。直接运行会访问目标，不要把 `--help` 当成安全预览。
+`smoke_checks.mjs` 是只接受环境变量的内部 HTTP 检查器，没有 CLI `--help`。`BASE_URL` 默认 `http://127.0.0.1:18080`，`LOGIN_MODE` 默认 `encrypted`；`ROLE_ID=3`、`DICT_TYPE=sys_yes_no` 用于受保护接口。它还读取 `CLIENT_ID`、`USERNAME`、`PASSWORD`、`LOGIN_CANDIDATES`、`RSA_PUBLIC_KEY` 与 `HTTP_TIMEOUT_MS`（与上述请求期限相同的默认值和校验）；`USERNAME`/`PASSWORD` 或 `LOGIN_CANDIDATES` 必须显式提供，没有内置账号。直接运行会访问目标，不要把 `--help` 当成安全预览。
 
 两个 runner 通过 `smoke_output.mjs` 的 Node `fork` IPC 启动 HTTP 检查器。集群只接收一条结构化认证消息，token 不经过 stdout、stderr 或日志文件，再通过进程环境交给 Python；单节点不请求认证消息。旧 `PRINT_TOKEN` / `PRINT_USER_ID` 变量（包括值 `0`）均显式拒绝，不再提供明文输出开关。内部 `SMOKE_AUTH_IPC=1` 要求已连接父进程，无 IPC 时在网络请求前失败。
 

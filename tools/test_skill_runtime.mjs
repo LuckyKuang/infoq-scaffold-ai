@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawn, spawnSync} from 'node:child_process';
 import {once} from 'node:events';
-import {fileURLToPath} from 'node:url';
-import {runCommand, runCommandChecked, terminateProcessTree, stopRecordedRunState, isProcessAlive} from './lib/skill_runtime.mjs';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+import {runCommand, runCommandChecked, terminateProcessTree, stopRecordedRunState, isProcessAlive, resolvePackageManager} from './lib/skill_runtime.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const parent = path.join(root, 'tmp', 'runtime-tests');
@@ -77,6 +77,36 @@ await check('state cleanup preserves an explicitly unowned process', async () =>
 });
 await check('invalid timeout is rejected before running', async () => {
   await assert.rejects(runCommand(process.execPath, [], {timeoutMs: -1}), /positive integer/u);
+});
+await check('package manager validates the pinned pnpm version', () => {
+  const expected = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).packageManager.slice('pnpm@'.length);
+  const resolved = resolvePackageManager();
+  if (resolved.name === 'pnpm') assert.equal(resolved.version, expected);
+});
+const writePackageCommand = (bin, name, version) => {
+  fs.mkdirSync(bin);
+  if (process.platform === 'win32') fs.writeFileSync(path.join(bin, `${name}.cmd`), `@echo off\r\necho ${version}\r\n`, 'utf8');
+  else fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho ${version}\n`, {mode: 0o700});
+};
+await check('wrong pnpm version fails instead of falling back to npm', () => {
+  const bin = path.join(evidence, 'wrong-pnpm');
+  writePackageCommand(bin, 'pnpm', '0.0.0');
+  const moduleUrl = pathToFileURL(path.join(root, 'tools', 'lib', 'skill_runtime.mjs')).href;
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', `import {resolvePackageManager} from ${JSON.stringify(moduleUrl)}; resolvePackageManager();`], {
+    env: {...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`}, encoding: 'utf8', timeout: 10000,
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /pnpm .* is required by package\.json; found 0\.0\.0/u);
+});
+await check('npm fallback is used only when pnpm is unavailable', () => {
+  const bin = path.join(evidence, 'npm-only');
+  writePackageCommand(bin, 'npm', '10.0.0');
+  const moduleUrl = pathToFileURL(path.join(root, 'tools', 'lib', 'skill_runtime.mjs')).href;
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', `import {resolvePackageManager} from ${JSON.stringify(moduleUrl)}; console.log(JSON.stringify(resolvePackageManager()));`], {
+    env: {...process.env, PATH: bin}, encoding: 'utf8', timeout: 10000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).name, 'npm');
 });
 await check('self cleanup is rejected without signalling the current process', async () => {
   await assert.rejects(terminateProcessTree(process.pid), /current process/u);

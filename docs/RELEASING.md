@@ -155,7 +155,7 @@ RC 只提供 GitHub 自动源码归档，无 jar/dist 附件，不要求受控�
 
 前端公钥与前端私钥属于两组不同的配对；复用一组会把服务端请求私钥放入浏览器，所以明确拒绝。构建器只将前端两项注入 Vite，后端私钥仅用于内存中的配对核验。Docker 从仓库根 context 构建，使用 `--secret id=production_config,src=<受控绝对路径>`；不使用普通 ARG/ENV 传秘密，最终 nginx 镜像只复制 `dist/`。Compose 通过同名 build secret 接线。BuildKit 不因 secret 内容变化自动清除缓存，部署 helper 会为每次构建自动计算非秘密 `INFOQ_FRONTEND_CONFIG_DIGEST` build ARG 并复核构建后输入；直接 Docker/Compose 排障也必须按 [deploy/DOCKER.md](../deploy/DOCKER.md#11-直接使用-docker-compose-cli) 的命令即时计算，不手工保存或复用旧摘要。
 
-仅正式 Release workflow 的 `package-admin` 使用 GitHub environment **`production-build`**，必须预先配置保护规则、受信任的 tag/审批条件与该 environment 的 **`FRONTEND_PRODUCTION_CONFIG` secret**（内容为上述受控 dotenv，而非文件路径）。只有 `VITE_APP_ENCRYPT` 与四项 RSA 就能进行前端预检；可附 `INFOQ_CONFIG_SOURCE=controlled-file`，不能标记为 `isolated-test`。维护者需单独确认来源、轮换及与目标后端匹配；工具不能从文件格式证明密钥管理器配置正确。不要把目标环境服务端私钥交给不可信 PR runner。
+仅正式 Release workflow 的 `package-admin` 使用 GitHub environment **`production-build`**，必须预先配置保护规则、受信任的 tag/审批条件与该 environment 的 **`FRONTEND_PRODUCTION_CONFIG` secret**（内容为上述受控 dotenv，而非文件路径）。前端预检至少需要 `VITE_APP_ENCRYPT=true`、四项 RSA，以及浏览器会话输入 `INFOQ_PUBLIC_BASE_URL`、`INFOQ_BROWSER_SESSION_COOKIE_PATH=/prod-api/auth/browser-session`、`INFOQ_BROWSER_SESSION_SECURE=true`；`INFOQ_BROWSER_SESSION_TTL_SECONDS` 可省略（默认 2592000），若设置 `VITE_APP_BASE_API` 必须为 `/prod-api`。可附 `INFOQ_CONFIG_SOURCE=controlled-file`，不能标记为 `isolated-test`。维护者需单独确认来源、轮换及与目标后端匹配；工具不能从文件格式证明密钥管理器配置正确。不要把目标环境服务端私钥交给不可信 PR runner。
 
 受控本地重新构建示例（文件已由密钥管理器准备，不在命令中填秘密）：
 

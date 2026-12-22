@@ -4,6 +4,8 @@
 
 `infoq-plugin-elasticsearch` 使用 Elastic 官方 Java API Client 管理可关闭的 Elasticsearch 连接与基础操作边界。它通过中性、不可变的 JSON-compatible `ElasticsearchIndexDefinition` 表达索引 settings/mappings，并提供明确的初始 Alias 绑定与原子切换；它不拥有任何业务索引 schema、查询语义或 MySQL 同步任务。
 
+当前客户端与服务端基线为 Elasticsearch 9.5.8，传输层使用 Rest5Client/HttpClient 5，JSON 映射使用 Jackson 3。
+
 ## 2. 配置与失败语义
 
 ```yaml

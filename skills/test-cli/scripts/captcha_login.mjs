@@ -22,7 +22,7 @@ export const DEFAULT_CAPTCHA_LOGIN_OPTIONS = {
   clientId: 'e5cd7e4891bf95d1d19206ce24a7b32e',
   username: '',
   password: '',
-  loginCandidates: 'admin:admin123,dept:666666,owner:666666,admin:123456',
+  loginCandidates: '',
   maxCaptchaAttempts: 3,
   captchaFetchRetries: 4,
   captchaFetchRetryDelayMs: 16000,
@@ -30,11 +30,11 @@ export const DEFAULT_CAPTCHA_LOGIN_OPTIONS = {
   logPrefix: 'admin-e2e',
   captchaAnswer: '2468',
   captchaTtlMs: DEFAULT_CAPTCHA_TTL_MS,
-  redisHost: process.env.INFOQ_TEST_REDIS_HOST || process.env.REDIS_HOST || '127.0.0.1',
-  redisPort: Number(process.env.INFOQ_TEST_REDIS_PORT || process.env.REDIS_PORT || 6379),
-  redisUsername: process.env.INFOQ_TEST_REDIS_USERNAME || process.env.REDIS_USERNAME || '',
-  redisPassword: process.env.INFOQ_TEST_REDIS_PASSWORD || process.env.REDIS_PASSWORD || '',
-  redisDatabase: Number(process.env.INFOQ_TEST_REDIS_DATABASE || process.env.REDIS_DATABASE || 0),
+  redisHost: process.env.INFOQ_TEST_REDIS_HOST || '127.0.0.1',
+  redisPort: Number(process.env.INFOQ_TEST_REDIS_PORT || 6379),
+  redisUsername: process.env.INFOQ_TEST_REDIS_USERNAME || '',
+  redisPassword: process.env.INFOQ_TEST_REDIS_PASSWORD || '',
+  redisDatabase: Number(process.env.INFOQ_TEST_REDIS_DATABASE || 0),
   redisTls: String(process.env.INFOQ_TEST_REDIS_TLS || '').toLowerCase() === 'true',
   redisKeyPrefix: process.env.INFOQ_TEST_REDIS_KEY_PREFIX || DEFAULT_CAPTCHA_KEY_PREFIX
 };
@@ -48,7 +48,7 @@ Options:
   --client-id <id>                Login client id. Default: ${DEFAULT_CAPTCHA_LOGIN_OPTIONS.clientId}
   --username <name>               Preferred username.
   --password <pwd>                Preferred password.
-  --login-candidates <csv>        Candidate accounts. Default: ${DEFAULT_CAPTCHA_LOGIN_OPTIONS.loginCandidates}
+  --login-candidates <csv>        Required test accounts unless username/password are provided. Env: LOGIN_CANDIDATES.
   --rsa-public-key <base64>       Request encryption public key.
   --max-captcha-attempts <n>      Captcha attempts per account. Default: ${DEFAULT_CAPTCHA_LOGIN_OPTIONS.maxCaptchaAttempts}
   --captcha-answer <code>         Answer seeded into Redis. Default: ${DEFAULT_CAPTCHA_LOGIN_OPTIONS.captchaAnswer}
@@ -56,7 +56,7 @@ Options:
   --redis-host <host>             Redis host for the seeded captcha. Default: ${DEFAULT_CAPTCHA_LOGIN_OPTIONS.redisHost}
   --redis-port <port>             Redis port for the seeded captcha. Default: ${DEFAULT_CAPTCHA_LOGIN_OPTIONS.redisPort}
   --redis-username <name>         Redis ACL username.
-  --redis-password <pwd>          Redis password. Default: INFOQ_TEST_REDIS_PASSWORD or REDIS_PASSWORD
+  --redis-password <pwd>          Redis password. Default: INFOQ_TEST_REDIS_PASSWORD
   --redis-database <n>            Redis database. Default: ${DEFAULT_CAPTCHA_LOGIN_OPTIONS.redisDatabase}
   --redis-tls                     Connect to Redis with TLS.
   --redis-key-prefix <prefix>     Captcha key prefix. Default: ${DEFAULT_CAPTCHA_LOGIN_OPTIONS.redisKeyPrefix}

@@ -36,7 +36,7 @@ const config = {
   username: process.env.SMOKE_USERNAME || '',
   password: process.env.SMOKE_PASSWORD || '',
   loginMode: process.env.SMOKE_LOGIN_MODE || 'encrypted',
-  loginCandidates: process.env.SMOKE_LOGIN_CANDIDATES || 'dept:666666,owner:666666,admin:123456',
+  loginCandidates: process.env.SMOKE_LOGIN_CANDIDATES || '',
   rsaPublicKey:
     process.env.SMOKE_RSA_PUBLIC_KEY ||
     'MFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBAKoR8mX0rGKLqzcWmOzbfj64K8ZIgOdHnzkXSOVOZbFu/TJhZ7rFAN+eaGkl3C4buccQd/EjEsj9ir7ijT7h96MCAwEAAQ=='
@@ -66,7 +66,7 @@ Options:
   --username <name>          Preferred login username.
   --password <pwd>           Preferred login password.
   --login-mode <mode>        encrypted (default), or plain only for api-decrypt.enabled=false.
-  --login-candidates <list>  Comma list like "dept:666666,owner:666666".
+  --login-candidates <list>  Required authorized test accounts; no built-in default.
   --jar <path>               Jar path relative to repo root.
   -h, --help                 Show help.
 

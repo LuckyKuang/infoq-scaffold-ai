@@ -56,5 +56,17 @@ for (const [name, packageName] of [['playwright', '@playwright/mcp'], ['mysql', 
     if (label === 'signal' && process.platform === 'win32') assert.notEqual(run.status, 0, `${name}: signal must fail`);
     else assert.equal(run.status, expected, `${name} ${label}: ${run.stderr}`);
   }
+  if (name === 'mysql' || name === 'redis') {
+    const readonlyName = `${name.toUpperCase()}_READONLY`;
+    fs.writeFileSync(path.join(packageDir, 'cli.js'), `process.stdout.write(process.env.${readonlyName} || 'missing');`, 'utf8');
+    const readonlyRun = spawnSync(process.execPath, [path.join(fixture, wrapper)], {
+      cwd: fixture,
+      encoding: 'utf8',
+      timeout: 10000,
+      env: {...process.env, [readonlyName]: 'false'},
+    });
+    assert.equal(readonlyRun.status, 0, readonlyRun.stderr);
+    assert.equal(readonlyRun.stdout, 'true', `${name} readonly flag must not be overridable`);
+  }
 }
-console.log(`[mcp-cache-test] PASS: 3 package-entry and 6 wrapper-exit scenarios without download; evidence: ${path.relative(root, fixture)}`);
+console.log(`[mcp-cache-test] PASS: 3 package-entry and 8 wrapper scenarios without download; evidence: ${path.relative(root, fixture)}`);

@@ -83,7 +83,7 @@ services:
       - mqtt-it
 
   mqtt-verifier:
-    image: maven:3.9.12-eclipse-temurin-21
+    image: maven:3.10.3-eclipse-temurin-25
     working_dir: /workspace
     command:
       - bash

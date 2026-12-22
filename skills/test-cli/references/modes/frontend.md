@@ -38,15 +38,17 @@ admin 本地栈脚本通过 `--client react|vue` 选择管理端。
 - **E2E 自管栈**（登录态、动态路由与截图证据推荐）：`run_admin_e2e.mjs` 会启动 backend + admin、真实登录、按 `--route-limit` / `--include-route` / `--exclude-route` 巡检并输出截图与 console 证据，完成、失败或中断后按 `tmp/test-cli/e2e/stack/<client>/state.json` 收口 owned 端口。
 - **手动启动**（需要真实接口的交互联调）：按 `references/runtime/admin-commands.md` 的 Backend 与 Admin 命令自行启动，进程由开发者自行收口。纯单测、lint 和构建不需要启动 backend 或 dev server。
 
+先设置 `LOGIN_CANDIDATES` 为已授权的隔离测试账号列表。
+
 ```bash
-node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1
-node skills/test-cli/scripts/run_admin_e2e.mjs --client react --route-limit 1
+node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1 --login-candidates "$LOGIN_CANDIDATES"
+node skills/test-cli/scripts/run_admin_e2e.mjs --client react --route-limit 1 --login-candidates "$LOGIN_CANDIDATES"
 ```
 
 需要验证真实登录或获取后端路由清单时：
 
 ```bash
-node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json
+node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json --login-candidates "$LOGIN_CANDIDATES"
 node skills/test-cli/scripts/playwright_cli.mjs admin-route-probe --list-routes
 ```
 
@@ -76,7 +78,7 @@ pnpm --dir frontend-vue run lint:eslint
 pnpm --dir frontend-vue run build:prod
 ```
 
-构建前执行 `node tools/validate_utf8.mjs`。dev 环境在 `VITE_APP_ENCRYPT=true` 时提供与目标后端协议对应的前端 RSA 配置。production build 强制受控来源和加密：将 `INFOQ_PRODUCTION_CONFIG_FILE` 指向绝对路径的私有 dotenv，包含两组至少 2048 位 RSA 的四向配置（前端请求公钥对应后端请求私钥，前端响应私钥对应后端响应公钥）；或显式使用受管环境来源。`node tools/production_config.mjs check --scope frontend --env-file <绝对配置路径>` 只读校验，不打印值。禁止缺配置就关闭加密或把仓库示例 key 用于 production build。Node 使用 `26.13.1`，pnpm 使用根 `packageManager` 固定版本。
+构建前执行 `node tools/validate_utf8.mjs`。dev 环境在 `VITE_APP_ENCRYPT=true` 时提供与目标后端协议对应的前端 RSA 配置。production build 强制受控来源和加密：将 `INFOQ_PRODUCTION_CONFIG_FILE` 指向绝对路径的私有 dotenv，包含两组至少 2048 位 RSA 的四向配置（前端请求公钥对应后端请求私钥，前端响应私钥对应后端响应公钥）；或显式使用受管环境来源。`node tools/production_config.mjs check --scope frontend --env-file <绝对配置路径>` 只读校验，不打印值。禁止缺配置就关闭加密或把仓库示例 key 用于 production build。Node 使用 `26.15.1`，pnpm 使用根 `packageManager` 固定版本。
 
 通过 `VITE_APP_CONTEXT_PATH=/react/` 或 `/vue/` 构建所需部署前缀；Router 使用 Vite `BASE_URL` 与资源前缀一致。具体受控来源与构建入口见 [`DEV_GUIDE.md`](../../../../DEV_GUIDE.md)。合成配置必须标明 `INFOQ_CONFIG_SOURCE=isolated-test`，产物 `production-build.json` 的 `deployable=false`；`check-artifact --allow-isolated` 只供隔离测试，不能据此发布。
 

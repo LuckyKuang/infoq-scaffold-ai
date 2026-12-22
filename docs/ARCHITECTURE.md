@@ -27,13 +27,13 @@ infoq-scaffold-ai
 
 | 层次 | 版本与组件 |
 | --- | --- |
-| 后端 | Spring Boot 4.2.0、JDK 21、MyBatis-Plus 3.5.18.1、Spring Security、Redisson、Jackson 3 |
+| 后端 | Spring Boot 4.2.1、JDK 25、MyBatis-Plus 3.5.19、Spring Security、Redisson、Jackson 3 |
 | Web 容器 | Spring Boot 官方默认 Tomcat |
-| Vue 管理端 | Vue 3.5.46、Vite 8.3.8、Element Plus 2.14.8、Pinia 4、Vitest 5.1.1 |
-| React 管理端 | React 19.3.1、Vite 8.3.8、Ant Design 6.7.2、Zustand、Vitest 5.1.1 |
-| 基础设施 | MySQL 8、Redis 7、MinIO、Nginx |
+| Vue 管理端 | Vue 3.5.48、Vite 8.4.5、Element Plus 2.14.10、Pinia 4.1.1、Vue Router 5.7.6、Vitest 5.1.2 |
+| React 管理端 | React 19.3.1、Vite 8.4.5、Ant Design 6.7.4、Zustand、Vitest 5.1.2 |
+| 基础设施 | MySQL 8、Redis 7、PGSTY Silo（MinIO 兼容）、Nginx |
 
-前端本机开发、CI 和 Docker builder 统一使用 Node.js `26.13.1`。如需同时启动两套管理端，请先为其中一个 dev server 调整端口。
+前端本机开发、CI 和 Docker builder 统一使用 Node.js `26.15.1`。如需同时启动两套管理端，请先为其中一个 dev server 调整端口。
 
 ## 3. 后端由哪些模块组成
 

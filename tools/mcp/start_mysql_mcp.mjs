@@ -35,6 +35,7 @@ try {
     env: {
       ...env,
       ...process.env,
+      MYSQL_READONLY: 'true',
     },
   });
 

@@ -74,8 +74,9 @@ function printAdminProbeHelp() {
   pnpm --dir skills/test-cli/scripts run playwright-cli admin-route-probe [options]
 
 Behavior:
-  Uses Redis-seeded captcha login via test-cli/scripts/captcha_login.mjs
+  Uses Redis-seeded captcha login via skills/test-cli/scripts/captcha_login.mjs
   to acquire a real backend token before probing protected routes.
+  Set LOGIN_CANDIDATES or provide both --username and --password.
 
 Options:
   --frontend-origin <origin>

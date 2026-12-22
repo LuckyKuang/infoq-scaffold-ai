@@ -91,12 +91,14 @@ cleanup 失败不得被静默忽略。报告必须包含模块名、测试数据
 
 管理端 E2E 使用 Redis 种子答案，不依赖图片识别工具。`captcha_login.mjs` 先请求 `/auth/code` 获取 `uuid`，再向**后端正在使用的 Redis**写入同一 `uuid` 的已知答案，最后正常提交 `/auth/login`。验证码图片和登录校验仍走真实后端逻辑。
 
+先设置 `LOGIN_CANDIDATES` 为已授权的隔离测试账号列表：
+
 ```bash
 INFOQ_TEST_REDIS_HOST=127.0.0.1 \
 INFOQ_TEST_REDIS_PORT=6379 \
 INFOQ_TEST_REDIS_DATABASE=0 \
 INFOQ_TEST_REDIS_PASSWORD="$REDIS_PASSWORD" \
-node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json
+node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json --login-candidates "$LOGIN_CANDIDATES"
 ```
 
 也支持 `--redis-host`、`--redis-port`、`--redis-database`、`--redis-username`、`--redis-password`、`--redis-tls`、`--redis-key-prefix`。答案默认 `2468`，可用 `--captcha-answer` 覆盖。
@@ -115,7 +117,7 @@ node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:80
 
 ### 6.1 前置
 
-从仓库根目录执行以下带工作区路径的命令。Node 必须为 `26.13.1`，pnpm 版本由根 `package.json` 的 `pnpm@12.23.0` 固定。纯单测、lint 与构建不需要启动 backend/dev server；浏览器 E2E 需要真实 MySQL/Redis、正确的测试账号与加密配置。
+从仓库根目录执行以下带工作区路径的命令。Node 必须为 `26.15.1`，pnpm 版本由根 `package.json` 的 `pnpm@12.30.1` 固定。纯单测、lint 与构建不需要启动 backend/dev server；浏览器 E2E 需要真实 MySQL/Redis、正确的测试账号与加密配置。
 
 首次运行界面测试，或 Playwright 升级后，先安装 Chromium：
 
@@ -138,15 +140,15 @@ pnpm --dir frontend-react run test:coverage
 使用真实 backend、真实 MySQL/Redis、真实验证码登录和 Playwright Chromium：
 
 ```bash
-node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 3
-node skills/test-cli/scripts/run_admin_e2e.mjs --client react --route-limit 3
+node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 3 --login-candidates "$LOGIN_CANDIDATES"
+node skills/test-cli/scripts/run_admin_e2e.mjs --client react --route-limit 3 --login-candidates "$LOGIN_CANDIDATES"
 ```
 
 默认路由 smoke 会逐路由检查 `console.error` / `pageerror` 和截图证据。浏览器缺失、后端不可达、验证码种子写入失败必须显式失败，不能通过关闭 console 检查或伪造登录绕过。
 
 ### 6.4 lint 与生产构建
 
-构建前执行编码门禁。production build 默认严格：通过 `INFOQ_PRODUCTION_CONFIG_FILE` 指定绝对路径的受控文件（Unix owner-only），包含 `VITE_APP_ENCRYPT=true` 与四项 RSA；请求公钥对应 `INFOQ_API_REQUEST_PRIVATE_KEY`，响应私钥对应 `INFOQ_API_RESPONSE_PUBLIC_KEY`，两组独立且至少2048位。不要在缺失密钥时关闭加密。真实密钥不写进受管 env、命令行或日志；格式通过也不能证明目标环境已完成凭据替换。
+构建前执行编码门禁。production build 默认严格：通过 `INFOQ_PRODUCTION_CONFIG_FILE` 指定绝对路径的受控文件（Unix owner-only），包含 `VITE_APP_ENCRYPT=true` 与四项 RSA；请求公钥对应 `INFOQ_API_REQUEST_PRIVATE_KEY`，响应私钥对应 `INFOQ_API_RESPONSE_PUBLIC_KEY`，两组独立且至少2048位。不要在缺失密钥时关闭加密。真实密钥不写进仓库内 env 模板、命令行或日志；格式通过也不能证明目标环境已完成凭据替换。
 
 ```bash
 node tools/validate_utf8.mjs
@@ -175,7 +177,7 @@ node tools/production_config.mjs check-artifact --dir frontend-react/dist
 
 以下区分当前 runner 已实现的门禁与仍需环境验收的条件：
 
-- CRUD runner 只接受 `--profile local`，直接解析 `application-local.yml` 并依赖 PATH 中的 JDK 21 与 `~/.m2/repository` 的 MySQL Connector/J。它不识别运行后端的 env 覆盖；覆盖 URL 或复用服务时必须人工确认 API/UI/JDBC 同一实例。该命令没有 dry-run，不能为查目标而裸运行。
+- CRUD runner 只接受 `--profile local`，直接解析 `application-local.yml` 并依赖 PATH 中的 JDK 25 与 `~/.m2/repository` 的 MySQL Connector/J。它不识别运行后端的 env 覆盖；覆盖 URL 或复用服务时必须人工确认 API/UI/JDBC 同一实例。该命令没有 dry-run，不能为查目标而裸运行。
 - CRUD 的 `verification` 对新增/编辑断言恰好一条 API 与 DB 活动记录、关键字段和主键一致，对删除断言两侧均零记录；client 编辑实际修改 `activeTimeout`。邀请码取消断言状态 `2`，分页清理按 `total` 遍历，异常响应或不完整分页显式失败。断言通过仅覆盖本次选中模块与具体字段，不能替代完整业务验收。
 - DB 查询错误以 `db.error` 和 `rows=null` 保留；查询未执行、异常响应或任一模块失败时 `finalDbResidue=null`，显示未知。只有所有选中模块查询成功且无活动记录才计为零。审阅 `preflightDb`、`verification`、`cleanup.finalDb`、`cleanupErrors`，残留或无法核实都使 run 失败。
 - 正常、普通异常及 SIGINT/SIGTERM/SIGHUP 都进入统一收口：取消当前工作，先以独立 30 秒预算尝试当前 run API cleanup/DB 核对，再停止 owned 栈并保存最终报告；主要失败和 cleanup 失败同时保留。Maven 构建、JDBC 子进程及就绪探针可取消。硬终止、掉电、凭据失效或清理超时仍须根据 `test-data.json` 人工恢复；不要依靠下一次运行清理前次数据。

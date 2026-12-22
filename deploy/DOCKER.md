@@ -177,7 +177,7 @@ mkdir -p /tmp/infoq-deploy "${INFOQ_DEPLOY_ROOT}/server/temp"
 仓库不发布预构建应用镜像；`deploy/install.sh` 会在目标主机上用 Docker builder 构建后端 jar 与前端镜像。生产安装使用同一个受控 `INFOQ_ENV_FILE`/`INFOQ_PRODUCTION_CONFIG_FILE`，预检通过才会调用后端、前端和 TLS 网关。以下 development 隔离示例才自动生成随机凭据及两组 RSA；生产输入步骤见 [PRODUCTION.md](PRODUCTION.md)：
 
 ```bash
-sudo env INFOQ_SOURCE_DIR="$(pwd)" INFOQ_FRONTEND_TARGET=all INFOQ_DEPLOY_MODE=development INFOQ_PUBLIC_BASE_URL=http://SERVER_IP INFOQ_OSS_PUBLIC_ORIGIN=http://oss.localhost INFOQ_DEPLOY_ROOT=/infoq INFOQ_PRINT_SECRETS=0 bash deploy/install.sh
+sudo env INFOQ_SOURCE_DIR="$(pwd)" INFOQ_FRONTEND_TARGET=all INFOQ_DEPLOY_MODE=development INFOQ_PUBLIC_BASE_URL=http://127.0.0.1 INFOQ_OSS_PUBLIC_ORIGIN=http://oss.localhost INFOQ_DEPLOY_ROOT=/infoq INFOQ_PRINT_SECRETS=0 bash deploy/install.sh
 ```
 
 该入口的宿主机前置命令是 `curl`、`tar`、`openssl`、`docker`、`docker buildx` 和 Docker Compose；Java 与 Maven 由 Docker 镜像提供。
@@ -188,7 +188,7 @@ sudo env INFOQ_SOURCE_DIR="$(pwd)" INFOQ_FRONTEND_TARGET=all INFOQ_DEPLOY_MODE=d
 mkdir -p tmp/install
 curl -fSL https://raw.githubusercontent.com/LuckyKuang/infoq-scaffold-ai/v3.0.0/deploy/install.sh -o tmp/install/install.sh
 # 审阅脚本后执行；INFOQ_VERSION 必须与下载的 tag 一致
-sudo env INFOQ_VERSION=v3.0.0 INFOQ_FRONTEND_TARGET=all INFOQ_DEPLOY_MODE=development INFOQ_PUBLIC_BASE_URL=http://SERVER_IP INFOQ_OSS_PUBLIC_ORIGIN=http://oss.localhost INFOQ_DEPLOY_ROOT=/infoq INFOQ_PRINT_SECRETS=0 bash tmp/install/install.sh
+sudo env INFOQ_VERSION=v3.0.0 INFOQ_FRONTEND_TARGET=all INFOQ_DEPLOY_MODE=development INFOQ_PUBLIC_BASE_URL=http://127.0.0.1 INFOQ_OSS_PUBLIC_ORIGIN=http://oss.localhost INFOQ_DEPLOY_ROOT=/infoq INFOQ_PRINT_SECRETS=0 bash tmp/install/install.sh
 ```
 
 `INFOQ_FRONTEND_TARGET` 是必填的前端安装目标，取值为 `react`、`vue` 或 `all`。选择单个前端时只构建并启动目标前端，网关根路径 `/` 直接进入该管理端。
@@ -217,7 +217,7 @@ bash deploy/bin/deploy-frontend.sh deploy "${INFOQ_FRONTEND_TARGET}"
 
 除非正在排查脚本问题，否则不要用手写 `docker compose up --build` 替代脚本主流程。脚本会处理目录准备、配置模板、SQL 初始化校验、后端构建、前端顺序构建、Nginx 配置同步、前端容器启动后强制重建网关，以及容器启动。
 
-Docker Compose 教程路径不要求宿主机安装 JDK 或 Maven。后端 Maven prod 打包在 Docker builder 镜像 `maven:3.9.12-eclipse-temurin-21` 中完成，最终运行镜像保持 `bellsoft/liberica-openjdk-rocky:21.0.12-cds`。
+Docker Compose 教程路径不要求宿主机安装 JDK 或 Maven。后端 Maven prod 打包在 Docker builder 镜像 `maven:3.10.3-eclipse-temurin-25` 中完成，最终运行镜像保持 `bellsoft/liberica-openjdk-rocky:25.0.5.1-cds`。
 
 ## 5. 各运行时部署示例
 
@@ -265,7 +265,7 @@ Colima 的 CPU、内存和磁盘参数按机器资源调整。首次构建前端
 cd /path/to/infoq-scaffold-ai
 export INFOQ_DEPLOY_ROOT=/infoq
 mkdir -p /tmp/infoq-deploy "${INFOQ_DEPLOY_ROOT}/server/temp"
-sudo env INFOQ_SOURCE_DIR="$(pwd)" INFOQ_FRONTEND_TARGET=all INFOQ_DEPLOY_MODE=development INFOQ_PUBLIC_BASE_URL=http://SERVER_IP INFOQ_OSS_PUBLIC_ORIGIN=http://oss.localhost INFOQ_DEPLOY_ROOT="${INFOQ_DEPLOY_ROOT}" bash deploy/install.sh
+sudo env INFOQ_SOURCE_DIR="$(pwd)" INFOQ_FRONTEND_TARGET=all INFOQ_DEPLOY_MODE=development INFOQ_PUBLIC_BASE_URL=http://127.0.0.1 INFOQ_OSS_PUBLIC_ORIGIN=http://oss.localhost INFOQ_DEPLOY_ROOT="${INFOQ_DEPLOY_ROOT}" bash deploy/install.sh
 ```
 
 如果是远程服务器，部署前还要确认安全组、防火墙、反向代理和域名证书策略。默认教程只证明本机 `localhost` 和容器内服务链路，不代替生产发布评审。
@@ -474,7 +474,7 @@ MQTT 与 Elasticsearch 不是基础部署的必选项。`deploy/docker/docker-co
 | 三节点集群生产 | `docker-compose.mqtt-cluster.yml` | `docker-compose.elasticsearch-cluster.yml` | 否，仅实际节点 |
 | 本地 / CI 集成测试 | `docker-compose.mqtt-it.yml` | `docker-compose.elasticsearch-it.yml` | 是，且仅限测试 |
 
-所有 production overlay 只使用实际的 `emqx/emqx:5.8.9` 或 `docker.elastic.co/elasticsearch/elasticsearch:8.18.8` 服务；它们不包含 `mqtt-tools`、`elasticsearch-tools`、自签证书生成、测试账户、测试 ACL、测试 Topic/索引、`MIDDLEWARE_*` 变量或 Maven verifier。
+所有 production overlay 只使用实际的 `emqx/emqx:5.8.9` 或 `docker.elastic.co/elasticsearch/elasticsearch:9.5.8` 服务；它们不包含 `mqtt-tools`、`elasticsearch-tools`、自签证书生成、测试账户、测试 ACL、测试 Topic/索引、`MIDDLEWARE_*` 变量或 Maven verifier。
 
 ### 10.1 生产环境变量与外置材料
 
@@ -586,22 +586,24 @@ docker build --file frontend-react/Dockerfile \
 有时网络不稳定，短名镜像拉取失败，需要临时直拉完整 registry tag：
 
 ```bash
-docker pull registry-1.docker.io/library/nginx:1.31.9
-docker tag registry-1.docker.io/library/nginx:1.31.9 nginx:1.31.9
+docker pull registry-1.docker.io/library/nginx:1.31.11
+docker tag registry-1.docker.io/library/nginx:1.31.11 nginx:1.31.11
 ```
 
 如果两个 tag 的 `IMAGE ID` 一致，且没有容器引用完整 registry tag，可以只保留仓库 Dockerfile / Compose 使用的短名：
 
 ```bash
-docker image inspect nginx:1.31.9 --format '{{.Id}}'
-docker image inspect registry-1.docker.io/library/nginx:1.31.9 --format '{{.Id}}'
-docker ps -a --format '{{.Image}}' | grep -Fx registry-1.docker.io/library/nginx:1.31.9
-docker rmi registry-1.docker.io/library/nginx:1.31.9
+docker image inspect nginx:1.31.11 --format '{{.Id}}'
+docker image inspect registry-1.docker.io/library/nginx:1.31.11 --format '{{.Id}}'
+docker ps -a --format '{{.Image}}' | grep -Fx registry-1.docker.io/library/nginx:1.31.11
+docker rmi registry-1.docker.io/library/nginx:1.31.11
 ```
 
-同样适用于 `bellsoft/liberica-openjdk-rocky:21.0.12-cds`、`node:26.13.1`、`nginx:1.31.9`。原则：Dockerfile 和 Compose 引用短名时保留短名；完整 `registry-1.docker.io/...` 只作为辅助拉取 tag；删除辅助 tag 前必须确认 `IMAGE ID` 一致且没有容器正在引用它。
+同样适用于 `bellsoft/liberica-openjdk-rocky:25.0.5.1-cds`、`node:26.15.1`、`nginx:1.31.11`。原则：Dockerfile 和 Compose 引用短名时保留短名；完整 `registry-1.docker.io/...` 只作为辅助拉取 tag；删除辅助 tag 前必须确认 `IMAGE ID` 一致且没有容器正在引用它。
 
 Docker credential helper 排查见第 2.2 节：macOS Colima 环境如果曾安装或卸载 Docker Desktop，`~/.docker/config.json` 可能残留 `credsStore` 或 `credHelpers` 指向 `desktop`，导致拉取 public image 失败。部署脚本会在 `deploy` / `build` 路径进入镜像拉取或构建前检查 Docker credential helper 是否存在；`status`、`stop`、`logs` 等不拉取镜像的命令不会因该检查被拦截。
+
+基础栈对象存储镜像固定为 `pgsty/silo:RELEASE.2026-12-16T00-00-00Z`，后续升级以 [PGSTY Silo](https://github.com/pgsty/silo) 为维护来源。Silo 沿用 MinIO 兼容的 S3/Admin API、环境变量与磁盘格式，因此 Compose 服务名、容器名、数据目录和 `MINIO_*` 配置键保持不变；升级前仍须核验镜像 digest、启动、私有 bucket、签名 URL 与重启持久性。
 
 ## 13. 排障经验
 
@@ -614,11 +616,11 @@ Docker credential helper 排查见第 2.2 节：macOS Colima 环境如果曾安�
 | `curl 127.0.0.1` 得到代理 502 | localhost 请求被 HTTP proxy 拦截 | 使用 `curl --noproxy '*'` |
 | `error getting credentials` 且缺少 `docker-credential-desktop` | Docker config 残留 Docker Desktop credential helper | Colima 验证时临时设置独立 `DOCKER_CONFIG` 和 `DOCKER_HOST`；长期清理失效的 `credsStore`/`credHelpers` 或安装匹配 helper |
 | 镜像列表出现短名和 `registry-1.docker.io/...` 双 tag | 直拉完整 tag 后又 tag 回短名 | 确认 `IMAGE ID` 一致且无容器引用长名后删除辅助 tag |
-| 前端构建出现 pnpm 安装或 packageManager 版本失败 | Node 26 镜像不再内置 Corepack，pnpm 由 Dockerfile 通过 npm 固定安装 | 先确认 Dockerfile 使用固定 `node:26.13.1` 并安装与根 `packageManager` 一致的 `pnpm@12.23.0`，且已复制工作区 `pnpm-workspace.yaml`；再按 lockfile 定位；不要降回旧 Node 标记通过 |
+| 前端构建出现 pnpm 安装或 packageManager 版本失败 | Node 26 镜像不再内置 Corepack，pnpm 由 Dockerfile 通过 npm 固定安装 | 先确认 Dockerfile 使用固定 `node:26.15.1` 并安装与根 `packageManager` 一致的 `pnpm@12.30.1`，且已复制工作区 `pnpm-workspace.yaml`；再按 lockfile 定位；不要降回旧 Node 标记通过 |
 | React 在 `/react/` 下请求 `/logo.svg` 404 | 静态资源使用了根路径 | 使用 `VITE_APP_CONTEXT_PATH` 生成 `/react/logo.svg` |
 | WSL 容器反复重启 | WSL distro 退出导致 Docker daemon 生命周期不稳定 | 部署验证期保持一个 WSL 会话或 keepalive |
 
-当前 Compose 部署不依赖宿主机 JDK/Maven；后端 Dockerfile 使用 Temurin 21 builder 与 Liberica 21 runtime 镜像。只有手动部署或本机直接 Maven 构建时，才需要在宿主机准备 JDK 21 与 Maven 3.9.x。
+当前 Compose 部署不依赖宿主机 JDK/Maven；后端 Dockerfile 使用 Temurin 25 builder 与 Liberica 25 runtime 镜像。只有手动部署或本机直接 Maven 构建时，才需要在宿主机准备 JDK 25 与 Maven 3.10.x。
 
 ## 14. 生产化前的最小检查
 
@@ -636,8 +638,8 @@ Docker credential helper 排查见第 2.2 节：macOS Colima 环境如果曾安�
 
 ## 15. 本地 / CI 中间件工具入口
 
-`deploy/docker/mqtt/run-mqtt-it.sh` 和 `deploy/docker/elasticsearch/run-elasticsearch-it.sh` 是 WSL2 Debian Docker CE 专项集成测试 runner，支持 `prepare [run-id]`、`config|verify|status|stop <run-id>`；`generate-certificates.sh`、`prepare-run.sh` 和 `init-*.sh` 是其工具镜像内部入口，不是生产初始化脚本。测试证书仅有效两天；禁止将测试账户、ACL、truststore 或 CA 导入生产。
+`deploy/docker/mqtt/run-mqtt-it.sh` 和 `deploy/docker/elasticsearch/run-elasticsearch-it.sh` 是 WSL2 Debian/Ubuntu Docker CE 专项集成测试 runner，支持 `prepare [run-id]`、`config|verify|status|stop <run-id>`；`generate-certificates.sh`、`prepare-run.sh` 和 `init-*.sh` 是其工具镜像内部入口，不是生产初始化脚本。测试证书仅有效两天；禁止将测试账户、ACL、truststore 或 CA 导入生产。
 
-runner 默认 Maven 缓存 `/mnt/c/DevTools/repo`，可用 `MIDDLEWARE_MAVEN_REPO` 覆盖；只读缓存必须已经具备测试所需依赖。执行所有阶段前确认 WSL2 Debian Docker、独立 project、固定测试端口 MQTT `18883` / ES `19200` 和本轮证据目录。必须设置专用且可挂载的 `INFOQ_DEPLOY_ROOT`：ES IT 数据在 `elasticsearch-it/<run-id>/data/`，MQTT 数据/配置在 `mqtt-it/<run-id>/{data,config}/`，不使用生产数据路径。run-id 仅接受 1–48 位小写字母、数字和 `-`，首位为字母或数字；拒绝路径穿越/符号链接、旧版或不匹配的运行环境文件。继承的生产同名环境变量会在 Compose 子进程中清除，以受控本轮 env 为准。渲染失败仍脱敏并保留非零退出码，证据默认 `0600`、run 目录 `0700`。已有测试数据或秘密目录不可覆盖，必须换新 run-id；旧版共用 ES 数据由运维保留并单独处理，不迁移或自动删除。仓库位于 DrvFS 时另选 WSL Linux 文件系统临时根并记录外部工具要求。
+runner 默认 Maven 缓存 `/mnt/c/DevTools/repo`，可用 `MIDDLEWARE_MAVEN_REPO` 覆盖；只读缓存必须已经具备测试所需依赖。ES verifier 以离线模式读取缓存，并使用 Maven Resolver 的 JVM 内 `semaphore-local` 命名锁，避免改写共享缓存；依赖缺失时显式失败。执行所有阶段前确认 WSL2 Debian/Ubuntu Docker、独立 project、固定测试端口 MQTT `18883` / ES `19200` 和本轮证据目录。必须设置专用且可挂载的 `INFOQ_DEPLOY_ROOT`：ES IT 数据在 `elasticsearch-it/<run-id>/data/`，MQTT 数据/配置在 `mqtt-it/<run-id>/{data,config}/`，不使用生产数据路径。run-id 仅接受 1–48 位小写字母、数字和 `-`，首位为字母或数字；拒绝路径穿越/符号链接、旧版或不匹配的运行环境文件。继承的生产同名环境变量会在 Compose 子进程中清除，以受控本轮 env 为准。渲染失败仍脱敏并保留非零退出码，证据默认 `0600`、run 目录 `0700`。已有测试数据或秘密目录不可覆盖，必须换新 run-id；旧版共用 ES 数据由运维保留并单独处理，不迁移或自动删除。仓库位于 DrvFS 时另选 WSL Linux 文件系统临时根并记录外部工具要求。
 
-`verify` 会启动节点、创建测试账号/规则并执行 Maven 测试；ES 还会停止测试节点验证不可用场景。失败或中断不会自动执行 `stop`，必须按相同 root/run-id 显式停止本轮自有资源。`stop` 使用 Compose `down --remove-orphans`，保留 bind 数据和秘密文件；清理数据另需确认。证据在 `tmp/mqtt-wsl2/<run-id>/` 或 `tmp/elasticsearch-wsl2/<run-id>/`。这些步骤未运行时应明确标为运行态未验证。
+`verify` 会启动节点、创建测试账号/规则并执行 Maven 测试；ES 还会停止测试节点验证不可用场景，Surefire 证据按 `positive/` 与 `unavailable/` 分阶段保存。失败或中断不会自动执行 `stop`，必须按相同 root/run-id 显式停止本轮自有资源。`stop` 使用 Compose `down --remove-orphans`，保留 bind 数据和秘密文件；清理数据另需确认。证据在 `tmp/mqtt-wsl2/<run-id>/` 或 `tmp/elasticsearch-wsl2/<run-id>/`。这些步骤未运行时应明确标为运行态未验证。

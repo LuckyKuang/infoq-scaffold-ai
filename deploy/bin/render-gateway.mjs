@@ -25,7 +25,8 @@ function readMaterial(file, name, privateKey = false) {
   if (!file) throw new Error(`缺少 ${name}`);
   assertSafePath(file);
   const stat = fs.lstatSync(file);
-  if (!stat.isFile() || stat.nlink !== 1 || (stat.mode & 0o022) || (privateKey && (stat.mode & 0o077))) throw new Error(`${name} 必须是受控普通文件，私钥权限要求 0600`);
+  const posix = process.platform !== 'win32';
+  if (!stat.isFile() || stat.nlink !== 1 || (posix && ((stat.mode & 0o022) || (privateKey && (stat.mode & 0o077))))) throw new Error(`${name} 必须是受控普通文件，私钥权限要求 0600`);
   if (stat.size > 1024 * 1024) throw new Error(`${name} 文件过大`);
   return fs.readFileSync(file, 'utf8');
 }

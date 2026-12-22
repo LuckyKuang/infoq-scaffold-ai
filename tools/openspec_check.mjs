@@ -58,6 +58,13 @@ function pushMissing(errors, text, type, values) {
   });
 }
 
+function pushMissingHeadings(errors, text, type, values) {
+  const headings = new Set(text.split(/\r?\n/u).map((line) => line.trim()));
+  values.forEach((value) => {
+    if (!headings.has(value)) errors.push(`${type} 缺少：${value}`);
+  });
+}
+
 function collectMarkdownFiles(dirPath) {
   if (!fs.existsSync(dirPath)) {
     return [];
@@ -149,13 +156,13 @@ let tasksText = '';
 
 if (fs.existsSync(proposalPath)) {
   proposalText = readUtf8(proposalPath);
-  pushMissing(errors, proposalText, 'proposal.md 章节', requiredProposalSections);
+  pushMissingHeadings(errors, proposalText, 'proposal.md 章节', requiredProposalSections);
   pushMissing(errors, proposalText, 'proposal.md 验收约定', requiredContractRows);
 }
 
 if (fs.existsSync(tasksPath)) {
   tasksText = readUtf8(tasksPath);
-  pushMissing(errors, tasksText, 'tasks.md 章节', requiredTaskSections);
+  pushMissingHeadings(errors, tasksText, 'tasks.md 章节', requiredTaskSections);
   const impactMatrix = /^## 影响矩阵\s*\r?\n([\s\S]*?)(?=^## |$(?![\s\S]))/mu.exec(tasksText)?.[1] ?? '';
   for (const row of requiredImpactRows) {
     const escaped = row.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');

@@ -26,7 +26,6 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolveRepoRoot(scriptDir);
 const browserScriptsDir = path.join(repoRoot, 'skills', 'test-cli', 'scripts');
 const browserRequire = createRequire(path.join(browserScriptsDir, 'package.json'));
-const DEFAULT_CRUD_LOGIN_CANDIDATES = 'admin:admin123';
 
 const CLIENTS = {
   vue: {
@@ -57,7 +56,7 @@ const DEFAULTS = {
   frontendHost: '127.0.0.1',
   profile: 'local',
   clientId: DEFAULT_CAPTCHA_LOGIN_OPTIONS.clientId,
-  loginCandidates: DEFAULT_CRUD_LOGIN_CANDIDATES,
+  loginCandidates: '',
   maxCaptchaAttempts: DEFAULT_CAPTCHA_LOGIN_OPTIONS.maxCaptchaAttempts,
   timeoutMs: 60000,
   rsaPublicKey: DEFAULT_CAPTCHA_LOGIN_OPTIONS.rsaPublicKey,
@@ -118,8 +117,8 @@ function printHelp() {
   node skills/test-cli/scripts/run_admin_crud_e2e.mjs --client <vue|react> [options]
 
 Examples:
-  node skills/test-cli/scripts/run_admin_crud_e2e.mjs --client react
-  node skills/test-cli/scripts/run_admin_crud_e2e.mjs --client vue --modules post,notice
+  node skills/test-cli/scripts/run_admin_crud_e2e.mjs --client react --login-candidates "$LOGIN_CANDIDATES"
+  node skills/test-cli/scripts/run_admin_crud_e2e.mjs --client vue --modules post,notice --login-candidates "$LOGIN_CANDIDATES"
 
 Options:
   --client <vue|react>    Required admin client.
@@ -137,7 +136,7 @@ Options:
   --frontend-port <port>            Frontend port when starting stack.
   --frontend-host <host>            Frontend host when starting stack. Default: ${DEFAULTS.frontendHost}
   --profile <name>                  Spring profile and application-<name>.yml. Default: ${DEFAULTS.profile}
-  --login-candidates <csv>          Candidate accounts. Default: ${DEFAULTS.loginCandidates}
+  --login-candidates <csv>          Required test accounts. Env: LOGIN_CANDIDATES.
   --client-id <id>                  Login client id. Default: ${DEFAULTS.clientId}
   --rsa-public-key <base64>         Request encryption public key.
   --max-captcha-attempts <n>        Captcha attempts per account. Default: ${DEFAULTS.maxCaptchaAttempts}
@@ -146,7 +145,7 @@ Options:
   --redis-host <host>               Redis host for the seeded captcha. Default: ${DEFAULTS.redisHost}
   --redis-port <port>               Redis port for the seeded captcha. Default: ${DEFAULTS.redisPort}
   --redis-username <name>           Redis ACL username.
-  --redis-password <pwd>            Redis password. Default: INFOQ_TEST_REDIS_PASSWORD or REDIS_PASSWORD
+  --redis-password <pwd>            Redis password. Default: INFOQ_TEST_REDIS_PASSWORD
   --redis-database <n>              Redis database. Default: ${DEFAULTS.redisDatabase}
   --redis-tls                       Connect to Redis with TLS.
   --redis-key-prefix <prefix>       Captcha key prefix. Default: ${DEFAULTS.redisKeyPrefix}
@@ -348,6 +347,9 @@ function parseArgs(argv) {
   }
   if (!Number.isInteger(options.timeoutMs) || options.timeoutMs <= 0) {
     throw new Error('--timeout-ms must be a positive integer.');
+  }
+  if (!options.loginCandidates) {
+    throw new Error('Provide --login-candidates or LOGIN_CANDIDATES with an authorized isolated test account.');
   }
   return options;
 }

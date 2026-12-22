@@ -123,15 +123,15 @@ class RedisConfigTest {
     }
 
     @Test
-    @DisplayName("redissonCustomizer: should support virtual threads on JDK21+")
-    void redissonCustomizerShouldSupportVirtualThreadsOnJdk21() {
+    @DisplayName("redissonCustomizer: should support virtual threads on JDK25")
+    void redissonCustomizerShouldSupportVirtualThreadsOnJdk25() {
         RedisConfig redisConfig = new RedisConfig();
         ReflectionTestUtils.setField(redisConfig, "redissonProperties", buildClusterProperties());
 
         Config config = new Config();
         try (MockedStatic<SpringUtils> springUtils = mockStatic(SpringUtils.class)) {
             springUtils.when(SpringUtils::isVirtual).thenReturn(true);
-            // JDK 21+ 原生支持虚拟线程，不应该抛出异常
+            // JDK 25 原生支持虚拟线程，不应该抛出异常
             assertDoesNotThrow(() -> redisConfig.redissonCustomizer().customize(config));
         }
     }

@@ -799,7 +799,7 @@ cmd_pull() {
     ensure_system
     ensure_image_available "${MYSQL_IMAGE}"
     ensure_image_available "${REDIS_IMAGE}"
-    ensure_image_available "bellsoft/liberica-openjdk-rocky:21.0.12-cds"
+    ensure_image_available "bellsoft/liberica-openjdk-rocky:25.0.5.1-cds"
 }
 
 cmd_up() {

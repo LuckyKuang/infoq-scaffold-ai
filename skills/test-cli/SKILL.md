@@ -32,11 +32,12 @@ description: 本仓库 Web 侧自动化测试与前端运行态验证的统一 s
 ```bash
 node skills/test-cli/scripts/playwright_cli.mjs flow --url "https://example.com" --wait-for-text "Example Domain"
 # 以下登录与路由命令只用于已授权的测试环境，会写入验证码种子和会话
+# 先设置 LOGIN_CANDIDATES="<已授权隔离测试账号:口令>"，不要提交真实值。
 node skills/test-cli/scripts/playwright_cli.mjs admin-route-probe --list-routes
 # 验证码登录使用 Redis 种子答案；先配置 INFOQ_TEST_REDIS_* 或 --redis-*
-node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json
-node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1
-node skills/test-cli/scripts/run_admin_crud_e2e.mjs --client vue --modules notice
+node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json --login-candidates "$LOGIN_CANDIDATES"
+node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1 --login-candidates "$LOGIN_CANDIDATES"
+node skills/test-cli/scripts/run_admin_crud_e2e.mjs --client vue --modules notice --login-candidates "$LOGIN_CANDIDATES"
 node skills/test-cli/scripts/generate-case-matrix.mjs
 node skills/test-cli/scripts/validate-case-matrix.mjs docs/testing/case-matrix.json
 ```
@@ -64,7 +65,7 @@ pnpm --dir skills/test-cli/scripts exec playwright install chromium
 ## 护栏
 
 - 禁止默认关闭验证码、禁止伪造 token 或跳过 `/auth/login`。
-- console error、pageerror、真实登录失败、空白截图、状态文件缺失或 owned 端口未收口时，不能标记通过。
+- console error 默认失败；仅在显式授权 `--allow-console-errors` 时可关闭该门禁。pageerror、真实登录失败、空白截图、状态文件缺失或 owned 端口未收口时，不能标记通过。
 - 不对共享环境执行写入型测试；写入型用例必须先列出目标、测试数据、cleanup、权限边界与回滚条件。
 - 禁止通过弱化断言、放宽 mock、伪造成功路径来硬凑覆盖率或通过率。
 - 当后端路由 API 可查询时，禁止猜测 admin 路由。

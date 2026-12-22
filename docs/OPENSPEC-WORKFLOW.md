@@ -89,3 +89,5 @@
 - rollback trigger or rollback conditions
 
 结构校验在实现前与交付前执行；运行验证顺序固定为主流程验证 → 定向测试 → lint/build 或等价检查 → 差异审查。必需检查受阻时保留 active 状态并记录具体阻塞，不以勾选清单替代执行证据。
+
+`openspec_check` 对缺失 spec delta 仅输出警告，因为 L2 可以不修改稳定契约；L3 变更必须由主线程在实现前人工确认相关 delta 已存在，不能以结构检查通过替代该门禁。

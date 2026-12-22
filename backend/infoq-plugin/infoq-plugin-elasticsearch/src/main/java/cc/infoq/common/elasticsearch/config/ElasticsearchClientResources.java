@@ -2,14 +2,14 @@ package cc.infoq.common.elasticsearch.config;
 
 import cc.infoq.common.elasticsearch.ElasticsearchUnavailableException;
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
-import co.elastic.clients.transport.rest_client.RestClientTransport;
+import co.elastic.clients.transport.rest5_client.Rest5ClientTransport;
 
 final class ElasticsearchClientResources implements AutoCloseable {
 
     private final AutoCloseable closeable;
     private final ElasticsearchClient client;
 
-    ElasticsearchClientResources(RestClientTransport transport) {
+    ElasticsearchClientResources(Rest5ClientTransport transport) {
         this(transport, new ElasticsearchClient(transport));
     }
 

@@ -51,6 +51,7 @@ writeFixture({
   'src/d.ts': '/* ponytail: legacy marker, migrate after v4 */\n',
   'src/e.ts': '/**\n * shortcut: inline cache, upgrade when redis cluster lands\n */\n',
   'src/f.ts': "const fake = '/* shortcut: string literal, not a marker */';\n",
+  'src/g.ts': '/* shortcut: missing trigger */\n',
   'docs/note.md': '<!-- shortcut: documentation example, ignored -->\n'
 });
 
@@ -62,7 +63,7 @@ try {
   parsed = null;
 }
 
-check('json output reports four code markers', jsonRun, (status) => status === 0 && parsed?.total === 4 && parsed?.withoutTrigger === 1);
+check('json output reports five code markers', jsonRun, (status) => status === 0 && parsed?.total === 5 && parsed?.withoutTrigger === 2);
 check('string literals and markdown are excluded', jsonRun, () => {
   const files = (parsed?.entries ?? []).map((entry) => entry.file);
   return ['src/c.ts', 'src/f.ts', 'docs/note.md'].every((file) => !files.includes(file));
@@ -73,7 +74,11 @@ check('block comment continuation is collected', jsonRun, () => {
 });
 check('legacy ponytail marker is collected', jsonRun, () => {
   const entry = (parsed?.entries ?? []).find((item) => item.file === 'src/d.ts');
-  return Boolean(entry) && entry.trigger === 'migrate after v4 */';
+  return Boolean(entry) && entry.trigger === 'migrate after v4';
+});
+check('block comment terminator is not a trigger', jsonRun, () => {
+  const entry = (parsed?.entries ?? []).find((item) => item.file === 'src/g.ts');
+  return Boolean(entry) && entry.trigger === null;
 });
 check('default mode is report-only', runChecker([]), (status) => status === 0);
 check('strict mode fails on missing trigger', runChecker(['--strict']), (status) => status === 1);

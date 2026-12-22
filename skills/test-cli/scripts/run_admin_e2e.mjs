@@ -20,14 +20,6 @@ import {runTestLifecycle} from './test_run_lifecycle.mjs';
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolveRepoRoot(scriptDir);
 const playwrightCorePath = path.join(repoRoot, 'skills', 'test-cli', 'scripts', 'playwright_core.mjs');
-const defaultProfile = (() => {
-  try {
-    return resolveBackendConfigSelection(repoRoot).profile;
-  } catch {
-    return 'dev';
-  }
-})();
-const DEFAULT_ROUTE_SMOKE_LOGIN_CANDIDATES = 'admin:admin123,dept:666666,admin:123456';
 
 const CLIENTS = {
   vue: {
@@ -54,9 +46,9 @@ const DEFAULTS = {
   backendUrl: DEFAULT_CAPTCHA_LOGIN_OPTIONS.backendUrl,
   backendPort: '8080',
   frontendHost: '127.0.0.1',
-  profile: defaultProfile,
+  profile: '',
   clientId: DEFAULT_CAPTCHA_LOGIN_OPTIONS.clientId,
-  loginCandidates: DEFAULT_ROUTE_SMOKE_LOGIN_CANDIDATES,
+  loginCandidates: '',
   maxCaptchaAttempts: DEFAULT_CAPTCHA_LOGIN_OPTIONS.maxCaptchaAttempts,
   timeoutMs: 45000,
   rsaPublicKey: DEFAULT_CAPTCHA_LOGIN_OPTIONS.rsaPublicKey,
@@ -76,9 +68,9 @@ function printHelp() {
   node skills/test-cli/scripts/run_admin_e2e.mjs --client <vue|react> [options]
 
 Examples:
-  node skills/test-cli/scripts/run_admin_e2e.mjs --client vue
-  node skills/test-cli/scripts/run_admin_e2e.mjs --client react --route-limit 1
-  node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --no-start-stack --backend-url http://127.0.0.1:8080 --frontend-origin http://127.0.0.1:5173
+  node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --login-candidates "$LOGIN_CANDIDATES"
+  node skills/test-cli/scripts/run_admin_e2e.mjs --client react --route-limit 1 --login-candidates "$LOGIN_CANDIDATES"
+  node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --no-start-stack --backend-url http://127.0.0.1:8080 --frontend-origin http://127.0.0.1:5173 --login-candidates "$LOGIN_CANDIDATES"
 
 Options:
   --client <vue|react>    Required admin client.
@@ -94,10 +86,10 @@ Options:
   --backend-port <port>             Backend port when starting stack. Default: ${DEFAULTS.backendPort}
   --frontend-port <port>            Frontend port when starting stack.
   --frontend-host <host>            Frontend host when starting stack. Default: ${DEFAULTS.frontendHost}
-  --profile <name>                  Spring profile when starting backend. Default: ${DEFAULTS.profile}
+  --profile <name>                  Spring profile when starting backend. Default: resolved backend config.
   --username <name>                 Preferred username.
   --password <pwd>                  Preferred password.
-  --login-candidates <csv>          Candidate accounts. Default: ${DEFAULTS.loginCandidates}
+  --login-candidates <csv>          Required test accounts unless username/password are provided. Env: LOGIN_CANDIDATES.
   --client-id <id>                  Login client id. Default: ${DEFAULTS.clientId}
   --rsa-public-key <base64>         Request encryption public key.
   --max-captcha-attempts <n>        Captcha attempts per account. Default: ${DEFAULTS.maxCaptchaAttempts}
@@ -106,7 +98,7 @@ Options:
   --redis-host <host>               Redis host for the seeded captcha. Default: ${DEFAULTS.redisHost}
   --redis-port <port>               Redis port for the seeded captcha. Default: ${DEFAULTS.redisPort}
   --redis-username <name>           Redis ACL username.
-  --redis-password <pwd>            Redis password. Default: INFOQ_TEST_REDIS_PASSWORD or REDIS_PASSWORD
+  --redis-password <pwd>            Redis password. Default: INFOQ_TEST_REDIS_PASSWORD
   --redis-database <n>              Redis database. Default: ${DEFAULTS.redisDatabase}
   --redis-tls                       Connect to Redis with TLS.
   --redis-key-prefix <prefix>       Captcha key prefix. Default: ${DEFAULTS.redisKeyPrefix}
@@ -328,6 +320,10 @@ function parseArgs(argv) {
   if (!Number.isInteger(options.timeoutMs) || options.timeoutMs <= 0) {
     throw new Error('--timeout-ms must be a positive integer.');
   }
+  if (!options.profile) options.profile = resolveBackendConfigSelection(repoRoot).profile;
+  if (!options.loginCandidates && !(options.username && options.password)) {
+    throw new Error('Provide --login-candidates or LOGIN_CANDIDATES, or both --username and --password.');
+  }
 
   return options;
 }
@@ -338,7 +334,7 @@ function buildStackConfig(options, runDir) {
   return {
     ...clientConfig,
     repoRoot,
-    defaultProfile,
+    defaultProfile: options.profile,
     scriptPath: 'skills/test-cli/scripts/run_admin_e2e.mjs',
     stateSlug: `test-cli/e2e/stack/${options.client}`,
     stateFile: path.join(stateDir, 'state.json'),
@@ -592,7 +588,7 @@ async function main() {
     options.frontendOrigin = buildFrontendOrigin(options);
   }
 
-  console.log(`[admin-e2e] stack profile default: ${defaultProfile}`);
+  console.log(`[admin-e2e] stack profile default: ${options.profile}`);
 
   const stackConfig = buildStackConfig(options, runDir);
   const stopStaleStackBeforeRun = async () => {

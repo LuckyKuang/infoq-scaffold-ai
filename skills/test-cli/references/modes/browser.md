@@ -44,9 +44,9 @@ pnpm --dir skills/test-cli/scripts run playwright-cli flow --url "https://exampl
 
 ### 3. 管理端受保护路由验证
 
-该命令是快速路由探测。它直接调用 `test-cli/scripts/captcha_login.mjs`（Redis 连接通过 `INFOQ_TEST_REDIS_*` 环境变量提供），走 `/auth/code` + Redis 种子答案 + `/auth/login` 获取真实 token。完整验证码路由矩阵和 CRUD E2E 仍使用 `test-cli`。
+该命令是快速路由探测。它直接调用 `skills/test-cli/scripts/captcha_login.mjs`（Redis 连接通过 `INFOQ_TEST_REDIS_*` 环境变量提供），走 `/auth/code` + Redis 种子答案 + `/auth/login` 获取真实 token。完整验证码路由矩阵和 CRUD E2E 仍使用 `test-cli`。
 
-在已授权测试环境获取登录态并列出后端真实返回路由（不启动浏览器，但会写 Redis 并创建会话）：
+在已授权测试环境获取登录态并列出后端真实返回路由（不启动浏览器，但会写 Redis 并创建会话）。先设置 `LOGIN_CANDIDATES` 为已授权的隔离测试账号列表：
 
 ```bash
 pnpm --dir skills/test-cli/scripts run playwright-cli admin-route-probe --backend-url "http://127.0.0.1:8080" --list-routes
@@ -97,7 +97,7 @@ pnpm --dir skills/test-cli/scripts run chrome-devtools-cli --help
 
 - `node` 与 `pnpm` 可用。
 - 若任务依赖本地 admin 栈，先确认 backend / frontend 已启动。
-- backend 构建优先使用 `node tools/backend_mvn.mjs -- ...`；若必须直接用 `mvn`，先确认 JDK 21 与 Maven 3.9.x，不要在 JDK 8 shell 中继续执行。
+- backend 构建优先使用 `node tools/backend_mvn.mjs -- ...`；若必须直接用 `mvn`，先确认 JDK 25 与 Maven 3.10.x，不要在 JDK 8 shell 中继续执行。
 - 当前路径不依赖 `bash` 或 PowerShell；若 `node` / `pnpm` 不可用，应先修复本机环境后再继续使用跨平台 CLI。
 
 ## 参数约定

@@ -6,9 +6,9 @@
 
 [![CI](https://github.com/LuckyKuang/infoq-scaffold-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/LuckyKuang/infoq-scaffold-ai/actions/workflows/ci.yml)
 ![Version](https://img.shields.io/badge/Version-3.0.0--rc2-f66a39)
-![JDK](https://img.shields.io/badge/JDK-21-1677FF)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-6DB33F)
-![Vue](https://img.shields.io/badge/Vue-3.5.46-42B883)
+![JDK](https://img.shields.io/badge/JDK-25-1677FF)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.1-6DB33F)
+![Vue](https://img.shields.io/badge/Vue-3.5.48-42B883)
 ![React](https://img.shields.io/badge/React-19.3.1-61DAFB)
 [![License](https://img.shields.io/badge/License-MIT-F7C948)](LICENSE)
 
@@ -51,11 +51,11 @@ Spring Boot バックエンドと Vue / React の管理コンソールを提供�
 <!-- readme-section:features -->
 ## 主な機能
 
-- JDK 21、MyBatis-Plus、Spring Security を基盤とする Spring Boot 4.2 バックエンド
+- JDK 25、MyBatis-Plus、Spring Security を基盤とする Spring Boot 4.2.1 バックエンド
 - 同一のバックエンド API 契約を共有する 2 つの管理コンソール
 - [`AGENTS.md`](AGENTS.md)、`skills`、OpenSpec による階層化されたデリバリーフロー
 - 凍結 SQL ベースラインと日付別の増分スクリプト
-- MySQL、Redis、MinIO、バックエンド、管理コンソールゲートウェイを Docker Compose でデプロイ
+- MySQL、Redis、PGSTY Silo（MinIO 互換）、バックエンド、管理コンソールゲートウェイを Docker Compose でデプロイ
 - Apple container、WSL2 Docker、Linux Docker の smoke チェックに対応するクロスプラットフォーム `deploy-cli`
 - UTF-8、Maven、pnpm、管理コンソール E2E の検証入口
 
@@ -100,8 +100,9 @@ pnpm run dev
 ```bash
 # CAPTCHA E2E はシード回答をバックエンドの Redis に書き込みます。
 # 先に INFOQ_TEST_REDIS_HOST/PORT/DATABASE/PASSWORD（必要に応じて TLS）を設定してください。
-node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1
-node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json
+# LOGIN_CANDIDATES に許可された隔離テストアカウント一覧を設定してください。
+node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1 --login-candidates "$LOGIN_CANDIDATES"
+node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json --login-candidates "$LOGIN_CANDIDATES"
 
 # 先に対象ランタイムの環境ファイルを準備します。deploy/README.md を参照。
 # デプロイ状態：macOS は Apple、Linux/WSL2 は Docker を選択

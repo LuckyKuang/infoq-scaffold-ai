@@ -12,9 +12,10 @@ separate session; return to the root before running another root-relative comman
 Use the versions declared by the repository. Do not copy tool versions into
 extra policy documents.
 
-- JDK 21 and Maven 3.9.x: `backend/pom.xml`
-- Node.js `26.13.1`: `.node-version` and `.nvmrc`
-- pnpm `12.23.0`: root `package.json` `packageManager`, mirrored by each workspace
+- JDK 25: `backend/pom.xml`
+- Maven 3.10.x: root `AGENTS.md`; `.tool-versions` pins 3.10.3
+- Node.js `26.15.1`: `.node-version` and `.nvmrc`
+- pnpm `12.30.1`: root `package.json` `packageManager`, mirrored by each workspace
 - pnpm settings (`overrides`/`allowBuilds`/`permissions`): each workspace `pnpm-workspace.yaml`; never write them back into `package.json` `pnpm`
 
 ## Local Services
@@ -125,11 +126,12 @@ Set `INFOQ_PRODUCTION_CONFIG_FILE` in the environment of the actual
 See [release configuration](docs/RELEASING.md#51-生产构建配置边界) and the
 [deployment guide](deploy/README.md) for full production inputs and TLS.
 
-Admin E2E scripts manage their own local stack (start, verify, then close owned ports):
+Admin E2E scripts manage their own local stack (start, verify, then close owned ports).
+Set `LOGIN_CANDIDATES` to an authorized isolated test account list first:
 
 ```bash
-node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1
-node skills/test-cli/scripts/run_admin_e2e.mjs --client react --route-limit 1
+node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1 --login-candidates "$LOGIN_CANDIDATES"
+node skills/test-cli/scripts/run_admin_e2e.mjs --client react --route-limit 1 --login-candidates "$LOGIN_CANDIDATES"
 ```
 
 ## Verification
@@ -183,7 +185,7 @@ before delivering dependency changes. Do not substitute Yarn.
 ### Maven runner cannot find JDK or Maven
 
 `node tools/backend_mvn.mjs` prefers `.idea` Maven settings, then local
-candidates. It requires JDK 21 and Maven 3.9.x.
+candidates. It requires JDK 25 and Maven 3.10.x.
 
 ### UTF-8 encoding
 

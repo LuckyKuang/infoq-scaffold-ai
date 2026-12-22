@@ -65,11 +65,11 @@ pnpm exec vitest --config vitest.config.ts --run \
 
 ## 运行态后续验证
 
-回到仓库根目录执行；以下命令会写 Redis 验证码种子与会话，只用于已授权测试环境。
+回到仓库根目录执行；以下命令会写 Redis 验证码种子与会话，只用于已授权测试环境。先设置 `LOGIN_CANDIDATES` 为已授权的隔离测试账号列表。
 
 ```bash
-node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1
-node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json
+node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1 --login-candidates "$LOGIN_CANDIDATES"
+node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json --login-candidates "$LOGIN_CANDIDATES"
 node skills/test-cli/scripts/playwright_cli.mjs admin-route-probe --list-routes
 ```
 

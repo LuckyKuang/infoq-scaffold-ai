@@ -53,11 +53,11 @@ jobs:
           node skills/release-cli/scripts/test_release_policy.mjs
           node skills/release-cli/scripts/test_release_assets.mjs
 
-      - name: Setup JDK 21 for installer verification
+      - name: Setup JDK 25 for installer verification
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
 
       - name: Validate pinned Maven installer
         run: node tools/test_setup_ci_maven.mjs
@@ -76,11 +76,11 @@ jobs:
         with:
           node-version-file: .node-version
 
-      - name: Setup JDK 21
+      - name: Setup JDK 25
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
           cache: maven
 
       - name: Setup pinned Maven

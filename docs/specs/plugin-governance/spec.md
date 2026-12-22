@@ -56,3 +56,18 @@
 - 当维护者调整 OSS 能力时
 - 则 `infoq-plugin-oss` 不得被误删或降级为可选插件
 - 并且涉及 Redis / 鉴权 token / 限流 / 缓存能力时，必须保持 Redisson OSS 兼容
+
+### 要求：Elasticsearch 版本对齐
+
+Elasticsearch 可选插件必须保持 Java Client、服务端镜像、集成测试 runner 与文档版本一致。当前基线为 9.5.8，客户端必须使用 Rest5Client/HttpClient 5，不得保留旧 RestClient/HttpClient 4 传输路径。
+
+#### 场景：升级 Elasticsearch 版本
+
+- 当维护者升级 Elasticsearch 客户端或服务端版本时
+- 则必须同步更新 Maven 版本、单节点/集群/IT Compose 镜像、runner 记录与相关文档
+- 并且必须在隔离 WSL2 Docker 环境验证 TLS、认证、mapping、bulk、别名切换与不可用语义
+
+#### 场景：版本不对齐
+
+- 当 Java Client 与服务端主次版本不一致，或客户端仍依赖旧 RestClient/HttpClient 4 时
+- 则构建或验证必须失败，不得通过静默回退到 8.x 或跳过测试继续交付

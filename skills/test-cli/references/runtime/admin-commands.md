@@ -18,7 +18,7 @@
 - **E2E 自管栈**：`run_admin_e2e.mjs` / `run_admin_crud_e2e.mjs` 会启动 backend + admin、执行验证，并按状态文件收口 owned 端口。
 - **手动启动**：需要真实接口的交互联调时按下文命令自行启动，进程由开发者自行收口。纯单测 / lint / 构建不需要运行本地栈。
 
-Backend（从仓库根目录执行；先核对 local profile 的数据库、Redis、密钥和 JDK 21）：
+Backend（从仓库根目录执行；先核对 local profile 的数据库、Redis、密钥和 JDK 25）：
 
 ```bash
 node tools/validate_utf8.mjs
@@ -34,10 +34,12 @@ Admin（Vue `frontend-vue` / React `frontend-react`）：手动启动时不要�
 
 ## 受保护路由与登录态
 
+先设置 `LOGIN_CANDIDATES` 为已授权的隔离测试账号列表；`admin-route-probe` 从该环境变量读取候选账号。
+
 ```bash
 node skills/test-cli/scripts/playwright_cli.mjs admin-route-probe --list-routes
-node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json
-node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1
+node skills/test-cli/scripts/captcha_login.mjs --backend-url http://127.0.0.1:8080 --json --login-candidates "$LOGIN_CANDIDATES"
+node skills/test-cli/scripts/run_admin_e2e.mjs --client vue --route-limit 1 --login-candidates "$LOGIN_CANDIDATES"
 ```
 
 - `admin-route-probe --list-routes` 在真实登录后列出后端路由，不启动浏览器；会写 Redis 验证码种子和会话，不能用于生产只读核查。
@@ -73,7 +75,7 @@ pnpm --dir skills/test-cli/scripts run playwright-cli admin-route-probe --client
 pnpm --dir skills/test-cli/scripts run playwright-cli admin-route-probe --client react --frontend-origin "http://127.0.0.1:5174" --route "/index"
 ```
 
-4. `admin-route-probe` 直接调用 `test-cli/scripts/captcha_login.mjs`，通过 Redis 种子答案获取 token。需要逐个动态菜单路由取证时使用 `run_admin_e2e.mjs`；它尚不执行完整静态矩阵，不能代替固定路由、登录表单和角色权限用例。
+4. `admin-route-probe` 直接调用 `skills/test-cli/scripts/captcha_login.mjs`，通过 Redis 种子答案获取 token。需要逐个动态菜单路由取证时使用 `run_admin_e2e.mjs`；它尚不执行完整静态矩阵，不能代替固定路由、登录表单和角色权限用例。
 5. 只有在需要临时交互探索或定位器发现时，才改用 Playwright MCP。
 
 ## Docker 部署验证模式

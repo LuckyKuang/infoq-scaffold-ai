@@ -50,9 +50,10 @@ export function createRemoteFixture(repoRoot, name) {
     remoteFetchUrls: 'https://github.com/LuckyKuang/infoq-scaffold-ai.git',
     remotePushUrls: 'git@github.com:LuckyKuang/infoq-scaffold-ai.git',
     repo: {nameWithOwner: 'LuckyKuang/infoq-scaffold-ai', defaultBranchRef: {name: 'main'}, viewerPermission: 'WRITE'},
-    pr: {number: 42, state: 'OPEN', isDraft: false, baseRefName: 'main', headRefOid: head, mergeable: 'MERGEABLE', statusCheckRollup: [{name: 'CI', status: 'COMPLETED', conclusion: 'SUCCESS'}], url: 'https://example.invalid/pr/42'},
+    pr: {number: 42, state: 'OPEN', isDraft: false, baseRefName: 'main', headRefName: 'work', headRefOid: head, mergeable: 'MERGEABLE', statusCheckRollup: [{name: 'CI', status: 'COMPLETED', conclusion: 'SUCCESS'}], url: 'https://example.invalid/pr/42'},
     checks: [{name: 'CI', state: 'SUCCESS', bucket: 'pass'}],
     checksStatus: 0,
+    failBranchDelete: false,
     runLogStatus: 0,
     runLogStdout: '',
     runLogStderr: '',
@@ -75,6 +76,7 @@ cp.spawnSync = (command, args, options) => {
   const state = JSON.parse(fs.readFileSync(${JSON.stringify(stateFile)}, 'utf8'));
   if (command === 'git') {
     if (args[0] === 'remote' && args[1] === 'get-url') return {status: 0, stdout: args.includes('--push') ? state.remotePushUrls : state.remoteFetchUrls, stderr: ''};
+    if (state.failBranchDelete && args[0] === 'push' && args.includes('--delete')) return {status: 1, stdout: '', stderr: 'fixture branch delete denied'};
     return original(command, args, options);
   }
   let value = ''; let status = 0; let stderr = '';

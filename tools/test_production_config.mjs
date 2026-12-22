@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {generateKeyPairSync} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {createProductionFixture} from './production_fixture.mjs';
-import {readProductionConfig, runtimeConfigEntries, validateProductionConfig, validateBrowserSessionConfig, validateRsaConfiguration, frontendBuildConfig, validateContextPath, verifyFrontendArtifact} from './production_config.mjs';
+import {readProductionConfig, runtimeConfigEntries, validateProductionConfig, validateBrowserSessionConfig, validateRsaConfiguration, frontendBuildConfig, validateContextPath, verifyFrontendArtifact, isCanonicalAbsolutePath} from './production_config.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const run = path.join(root, 'tmp/production-readiness/build', `tests-${Date.now()}-${process.pid}`);
@@ -23,6 +23,15 @@ const tests = [];
 function test(name, action) { action(); tests.push({name, status: 'passed'}); }
 function rejects(overrides, pattern, scope = 'deploy') { assert.throws(() => validateProductionConfig({...env, ...overrides}, {scope}), pattern); }
 function command(args, overrides = {}) { return spawnSync(process.execPath, [path.join(root, 'tools/production_config.mjs'), ...args], {encoding: 'utf8', env: {...process.env, INFOQ_PRODUCTION_CONFIG_FILE: '', ...overrides}, timeout: 10000}); }
+
+test('canonical absolute paths accept Windows separators and reject traversal', () => {
+  assert.equal(isCanonicalAbsolutePath('C:/DevTools/infoq/production.env', 'win32'), true);
+  assert.equal(isCanonicalAbsolutePath('C:\\DevTools\\infoq\\production.env', 'win32'), true);
+  assert.equal(isCanonicalAbsolutePath('C:/DevTools/infoq/../production.env', 'win32'), false);
+  assert.equal(isCanonicalAbsolutePath('C:\\DevTools\\infoq\\production.env', 'linux'), false);
+  assert.equal(isCanonicalAbsolutePath('/tmp/infoq/production.env', 'linux'), true);
+  assert.equal(isCanonicalAbsolutePath('/tmp/infoq/../production.env', 'linux'), false);
+});
 
 test('隔离证书不受组可写 umask 影响，私钥保持 owner-only', () => {
   if (process.platform !== 'win32') {
@@ -188,6 +197,11 @@ test('产物检查拒绝样例、服务端私钥、错指纹和fixture发布', (
   assert.equal(verifyFrontendArtifact(dir, env, {allowIsolated: true}).purpose, 'isolated-test-only');
   assert.throws(() => verifyFrontendArtifact(dir, env), /不可发布/u);
   fs.appendFileSync(js, env.INFOQ_API_REQUEST_PRIVATE_KEY, 'utf8'); assert.throws(() => verifyFrontendArtifact(dir, env, {allowIsolated: true}), /服务端请求解密私钥/u);
+  fs.writeFileSync(js, `${env.VITE_APP_RSA_PUBLIC_KEY};${env.VITE_APP_RSA_PRIVATE_KEY}`, 'utf8');
+  const pem = path.join(dir, 'leak.pem');
+  fs.writeFileSync(pem, `-----BEGIN PRIVATE KEY-----\n${env.INFOQ_API_REQUEST_PRIVATE_KEY}\n-----END PRIVATE KEY-----\n`, 'utf8');
+  assert.throws(() => verifyFrontendArtifact(dir, env, {allowIsolated: true}), /服务端请求解密私钥/u);
+  fs.unlinkSync(pem);
   fs.writeFileSync(js, `${env.VITE_APP_RSA_PUBLIC_KEY};${env.VITE_APP_RSA_PRIVATE_KEY};KoR8mX0rGKLqzcWmOzbfj64K8ZIgOdHnzkXSOVOZbFu`, 'utf8');
   assert.throws(() => verifyFrontendArtifact(dir, env, {allowIsolated: true}), /仓库示例/u);
 });

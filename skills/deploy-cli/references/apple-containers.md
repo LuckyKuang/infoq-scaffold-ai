@@ -20,7 +20,7 @@
 ## 前置条件
 
 - Apple silicon Mac，macOS 26+，Apple `container` 1.1+。
-- Node 26.13.1、Python 3、`openssl`；`INFOQ_ENV_FILE` 可指定独立环境文件，默认 `deploy/.env`。
+- Node 26.15.1、Python 3、`openssl`；`INFOQ_ENV_FILE` 可指定独立环境文件，默认 `deploy/.env`。
 - 首次使用先启动系统服务：
 
 ```bash
@@ -28,7 +28,7 @@ container system start
 container --version
 ```
 
-- 构建镜像需要宿主机 JDK 21 与 Maven 3.9.x；或复用已有
+- 构建镜像需要宿主机 JDK 25 与 Maven 3.10.x；或复用已有
   `backend/infoq-admin/target/infoq-admin.jar`。
 
 ## 标准流程

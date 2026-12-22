@@ -2,11 +2,12 @@ allowBuilds:
   '@parcel/watcher': true
   esbuild: true
 
-# Exact versions published within the default 1-day minimumReleaseAge window when pinned on 2026-11-23;
+# Exact versions published within the default 1-day minimumReleaseAge window when pinned on 2026-12-21;
 # remove these entries on the next dependency refresh once they are older than one day.
 minimumReleaseAgeExclude:
-  - antd@6.7.2
+  - antd@6.7.4
   - i18next@27.2.5
+  - vite@8.4.5
 
 overrides:
   # cross-spawn 7.0.6 has critical/high command-injection advisories on Windows;

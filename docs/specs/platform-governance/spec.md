@@ -21,7 +21,7 @@
 - 当变更只影响单工作区行为且不改 API 契约时
 - 则允许采用 OpenSpec 精简流程
 - 并且至少维护 `proposal.md` 与 `tasks.md`
-- 并且交付前必须通过 `openspec-check`
+- 并且实现前和交付前都必须通过 `openspec-check`
 
 #### 场景：L1 低影响小修复
 
@@ -278,6 +278,50 @@ push/release CLI 的远程写命令 必须 默认预览且不产生远程写入�
 - 则 立即撤销本次错误修改并重新定位原因
 - 并且 不覆盖用户或协作者的修改，不通过削弱测试或校验器制造成功结果
 
+### 要求：技能入口执行既有安全与失败关闭门禁
+
+仓库技能脚本 MUST 执行根规约的失败策略与安全边界，文档 MUST 描述真实参数和行为。配置缺失或解析失败时 MUST 显式非零退出，MUST NOT 静默回退；测试凭据 MUST 由调用方显式提供，MUST NOT 在源码中保留默认口令。
+
+#### 场景：E2E 配置无法解析
+
+- **WHEN** E2E 入口解析后端配置失败。
+- **THEN** 命令 MUST 保留原始错误并非零退出。
+- **AND** MUST NOT 自动回退到 `dev`。
+
+#### 场景：测试入口未提供凭据
+
+- **WHEN** 调用方未通过参数或环境变量提供测试用户名和口令。
+- **THEN** 命令 MUST 在使用前明确失败。
+- **AND** MUST NOT 使用源码中的默认账号口令。
+
+#### 场景：Docker up 缺少环境文件
+
+- **WHEN** Docker `up` 的默认或显式环境文件不存在，包括 dry-run。
+- **THEN** 命令 MUST 在执行前失败。
+- **AND** MUST NOT 打印成功预览。
+
+### 要求：治理工具执行固定版本与完整扫描边界
+
+治理工具 MUST 按仓库真值源校验版本与扫描范围，不得因文件扩展名或注释结束符跳过安全检查。
+
+#### 场景：pnpm 版本不匹配
+
+- **WHEN** PATH 中的 pnpm 版本与根 `package.json` 的 `packageManager` 不一致。
+- **THEN** 工具 MUST 显式失败。
+- **AND** 仅在 pnpm 不可用时才允许回退 npm。
+
+#### 场景：shortcut 块注释缺少触发条件
+
+- **WHEN** `shortcut` 或 `ponytail` 块注释只有上限而没有升级触发条件。
+- **THEN** 注释结束符 `*/` MUST NOT 被当作触发条件。
+- **AND** strict 模式 MUST 将该条目标记为欠债并非零退出。
+
+#### 场景：前端产物包含非文本扩展名秘密文件
+
+- **WHEN** 前端产物任意文件中包含服务端请求私钥片段或仓库示例 RSA 片段。
+- **THEN** 产物检查 MUST 拒绝发布。
+- **AND** 扫描 MUST NOT 仅覆盖 `.js`、`.mjs`、`.html`、`.json`、`.map`。
+
 ### 要求：生产保障结果以本轮环境证据为准
 
 交付必须分开列出仓库修复、单元/隔离回归、目标平台运行与实际生产验收；必须 不用 fixture、静态配置、未执行的 CI 矩阵或旧轮次通过记录替代本轮实际运行。
@@ -306,9 +350,9 @@ push/release CLI 的远程写命令 必须 默认预览且不产生远程写入�
 
 ### Requirement: CI 使用真实且一致的构建基线
 
-所有实际构建 backend 的 CI、Release 和安全扫描入口 MUST 在构建前建立可用的 JDK 21 与固定 Maven 3.9.12，下载 MUST 通过 SHA-512 完整性校验，输出版本并通过仓库 runner 执行；MUST NOT 依赖 runner 的浮动默认 Maven。仓库通用 runner SHALL 继续校验 Maven 3.9.x。仓库承诺的 macOS 部署工具路径 MUST 在 Bash 3.2 基线上保持嵌入脚本字面量和参数语义。
+所有实际构建 backend 的 CI、Release 和安全扫描入口 MUST 在构建前建立可用的 JDK 25 与固定 Maven 3.10.3，下载 MUST 通过 SHA-512 完整性校验，输出版本并通过仓库 runner 执行；MUST NOT 依赖 runner 的浮动默认 Maven。仓库通用 runner SHALL 继续校验 JDK 25 与 Maven 3.10.x。仓库承诺的 macOS 部署工具路径 MUST 在 Bash 3.2 基线上保持嵌入脚本字面量和参数语义。
 
-#### Scenario: 新 runner 不提供 Maven 3.9.x
+#### Scenario: 新 runner 不提供 Maven 3.10.x
 
 - **WHEN** 新建 GitHub runner 的默认 Maven 缺失或为不受支持的主版本。
 - **THEN** workflow MUST 显式安装或选择受支持 Maven 并核验版本后构建；缺失依赖和安装失败 MUST 非零退出。

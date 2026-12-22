@@ -30,7 +30,7 @@ services:
       - ${MIDDLEWARE_ES_DATA_DIR:?Set MIDDLEWARE_ES_DATA_DIR in the run env file}:/usr/share/elasticsearch/data:rw
 
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.18.8
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.8
     restart: "no"
     environment:
       discovery.type: single-node
@@ -89,13 +89,13 @@ services:
       - elasticsearch-it
 
   es-verifier:
-    image: maven:3.9.12-eclipse-temurin-21
+    image: maven:3.10.3-eclipse-temurin-25
     working_dir: /workspace
     command:
       - bash
       - -lc
       - >-
-        mvn -Dmaven.repo.local=/maven-repo -Dprofiles.active=docker-it
+        mvn -o -Daether.syncContext.named.factory=semaphore-local -Dmaven.repo.local=/maven-repo -Dprofiles.active=docker-it
         -pl infoq-plugin/infoq-plugin-elasticsearch -am -DskipTests=false -Dtest=ElasticsearchDockerIntegrationTest
         -Dsurefire.failIfNoSpecifiedTests=false test
     environment:
