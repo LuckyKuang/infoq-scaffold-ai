@@ -28,7 +28,7 @@
     "dayjs": "^1.11.23",
     "echarts": "^6.1.0",
     "file-saver": "^2.0.5",
-    "i18next": "^27.2.5",
+    "i18next": "^27.2.15",
     "jsencrypt": "^3.5.4",
     "nprogress": "^0.2.0",
     "react": "^19.3.1",
