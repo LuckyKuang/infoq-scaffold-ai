@@ -107,7 +107,7 @@ test('公开/私有字段只接受单行 DER；所有PEM和转义PEM拒绝', () 
   const privatePem = '-----BEGIN PRIVATE KEY-----\n' + der.match(/.{1,64}/gu).join('\n') + '\n-----END PRIVATE KEY-----';
   rejects({VITE_APP_RSA_PUBLIC_KEY: privatePem}, /VITE_APP_RSA_PUBLIC_KEY/u, 'frontend');
   const processEnv = {...env, INFOQ_CONFIG_SOURCE: 'managed-environment', INFOQ_PRODUCTION_CONFIG_FILE: '', VITE_APP_RSA_PUBLIC_KEY: privatePem};
-  assert.throws(() => frontendBuildConfig({command: 'build', mode: 'production', env: {}, processEnv}), /VITE_APP_RSA_PUBLIC_KEY/u);
+  assert.throws(() => validateProductionConfig(processEnv, {scope: 'frontend'}), /VITE_APP_RSA_PUBLIC_KEY/u);
 });
 test('生产HTTPS、独立域名、TLS域名/key/路径均预先核验', () => {
   rejects({INFOQ_PUBLIC_BASE_URL: 'http://app.infoq.test'}, /HTTPS/u);
