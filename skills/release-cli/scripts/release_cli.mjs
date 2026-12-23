@@ -402,7 +402,7 @@ function commandVerify() {
       if (latestRelease.tag_name === name) fail(`RC Release ${name} 被设为 Latest`);
     }
   } else {
-    const expected = ['infoq-admin.jar', 'react-dist.tar.gz', 'vue-dist.tar.gz'];
+    const expected = ['SHA256SUMS', 'infoq-admin.jar', `infoq-deploy-${options.version}.tar.gz`].sort();
     const names = release.assets.map(asset => asset.name).sort();
     if (JSON.stringify(names) !== JSON.stringify(expected) || release.assets.some(asset => !Number.isSafeInteger(asset.size) || asset.size <= 0)) fail(`正式 Release ${name} 必须包含精确三个非空资产：${expected.join(', ')}`);
   }

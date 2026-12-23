@@ -13,11 +13,17 @@ INFOQ_RESET_OSS="${INFOQ_RESET_OSS:-0}"
 INFOQ_INSTALL_DOCKER="${INFOQ_INSTALL_DOCKER:-0}"
 INFOQ_ALLOW_NON_ROOT="${INFOQ_ALLOW_NON_ROOT:-0}"
 INFOQ_ENV_FILE="${INFOQ_ENV_FILE:-${INFOQ_CONFIG_DIR}/deploy.env}"
+INFOQ_ADMIN_ENV_FILE="${INFOQ_ADMIN_ENV_FILE:-${INFOQ_CONFIG_DIR}/admin.env}"
 INFOQ_CREDENTIALS_FILE="${INFOQ_CREDENTIALS_FILE:-${INFOQ_CONFIG_DIR}/credentials.txt}"
 INFOQ_FRONTEND_TARGET="${INFOQ_FRONTEND_TARGET:-}"
 INFOQ_DEPLOY_MODE="${INFOQ_DEPLOY_MODE:-production}"
 REQUESTED_FRONTEND_TARGET=""
 SOURCE_DIR=""
+SOURCE_REF=""
+ADMIN_FILE_BACKUP=""
+ADMIN_FILE_CREATED=0
+ADMIN_SYNC_MARKER=""
+INFOQ_RESET_ADMIN_OPTION=0
 
 log() {
   printf '[install] %s\n' "$*"
@@ -27,6 +33,18 @@ fail() {
   printf '[install] %s\n' "$*" >&2
   exit 1
 }
+
+parse_args() {
+  local arg
+  for arg in "$@"; do
+    case "${arg}" in
+      --reset-admin) INFOQ_RESET_ADMIN_OPTION=1 ;;
+      *) fail "未知参数: ${arg}；仅支持 --reset-admin" ;;
+    esac
+  done
+}
+
+parse_args "$@"
 
 require_root() {
   if [[ "$(id -u)" == "0" ]]; then
@@ -185,10 +203,10 @@ print_frontend_urls() {
       printf '  React Admin:     %s%s\n' "${INFOQ_PUBLIC_BASE_URL}" "${INFOQ_REACT_CONTEXT_PATH:-/react/}"
       ;;
     react)
-      printf '  React Admin:     %s/\n' "${INFOQ_PUBLIC_BASE_URL}"
+      printf '  React Admin:     %s%s\n' "${INFOQ_PUBLIC_BASE_URL}" "${INFOQ_REACT_CONTEXT_PATH:-/react/}"
       ;;
     vue)
-      printf '  Vue Admin:       %s/\n' "${INFOQ_PUBLIC_BASE_URL}"
+      printf '  Vue Admin:       %s%s\n' "${INFOQ_PUBLIC_BASE_URL}" "${INFOQ_VUE_CONTEXT_PATH:-/vue/}"
       ;;
     *)
       fail "无效前端安装目标: ${INFOQ_FRONTEND_TARGET}"
@@ -207,8 +225,6 @@ write_credentials() {
       printf '  MinIO Console:   %s/console-oss/\n' "${INFOQ_PUBLIC_BASE_URL}"
       printf '  MinIO OSS:       %s/\n\n' "${INFOQ_OSS_PUBLIC_ORIGIN}"
       printf 'Generated credentials:\n'
-      printf '  Admin username:      %s\n' "${INFOQ_ADMIN_USERNAME}"
-      printf '  Admin password:      %s\n\n' "${INFOQ_ADMIN_PASSWORD}"
       printf '  MySQL root user:     root\n'
       printf '  MySQL root password: %s\n' "${MYSQL_ROOT_PASSWORD}"
       printf '  MySQL app user:      %s\n' "${INFOQ_DB_USERNAME}"
@@ -216,6 +232,7 @@ write_credentials() {
       printf '  Redis password:      %s\n\n' "${REDIS_PASSWORD}"
       printf '  MinIO root user:     %s\n' "${MINIO_ROOT_USER}"
       printf '  MinIO root password: %s\n' "${MINIO_ROOT_PASSWORD}"
+      printf '\nAdministrator credentials file: %s\n' "${INFOQ_ADMIN_ENV_FILE}"
     } > "${INFOQ_CREDENTIALS_FILE}"
   )
   secure_private_file "${INFOQ_CREDENTIALS_FILE}"
@@ -243,8 +260,6 @@ write_env_file() {
       write_env_line INFOQ_OSS_BUCKET "${INFOQ_OSS_BUCKET}"
       write_env_line SECURITY_TOKEN_SECRET "${SECURITY_TOKEN_SECRET}"
       write_env_line DEPLOY_ID "${DEPLOY_ID}"
-      write_env_line INFOQ_ADMIN_USERNAME "${INFOQ_ADMIN_USERNAME}"
-      write_env_line INFOQ_ADMIN_PASSWORD "${INFOQ_ADMIN_PASSWORD}"
       write_env_line INFOQ_DEPLOY_MODE "${INFOQ_DEPLOY_MODE}"
       write_env_line INFOQ_CONFIG_SOURCE "${INFOQ_CONFIG_SOURCE:-isolated-test}"
       write_env_line INFOQ_PRODUCTION_CONFIG_FILE "${INFOQ_PRODUCTION_CONFIG_FILE:-${INFOQ_ENV_FILE}}"
@@ -280,8 +295,6 @@ generate_env_file() {
   MINIO_ROOT_PASSWORD="$(random_alnum 32)"
   SECURITY_TOKEN_SECRET="$(openssl rand -hex 32)"
   DEPLOY_ID="${revision}-$(date +%Y%m%d%H%M%S)-$(random_lower_alnum 8)"
-  INFOQ_ADMIN_USERNAME="admin_$(random_lower_alnum 12)"
-  INFOQ_ADMIN_PASSWORD="$(generate_admin_password)"
   INFOQ_CONFIG_SOURCE=isolated-test
   INFOQ_BROWSER_SESSION_ORIGINS="${INFOQ_PUBLIC_BASE_URL}"
   INFOQ_BROWSER_SESSION_COOKIE_PATH=/prod-api/auth/browser-session
@@ -291,6 +304,40 @@ generate_env_file() {
 
   write_env_file
   write_credentials
+}
+
+generate_admin_credentials() {
+  INFOQ_ADMIN_USERNAME="admin_$(random_lower_alnum 12)"
+  INFOQ_ADMIN_PASSWORD="$(generate_admin_password)"
+}
+
+write_admin_env_file() {
+  local file="${1:-${INFOQ_ADMIN_ENV_FILE}}"
+  (
+    umask 077
+    {
+      write_env_line INFOQ_ADMIN_USERNAME "${INFOQ_ADMIN_USERNAME}"
+      write_env_line INFOQ_ADMIN_PASSWORD "${INFOQ_ADMIN_PASSWORD}"
+    } > "${file}"
+  )
+  secure_private_file "${file}"
+}
+
+load_admin_env_file() {
+  local name value complete=false
+  if [[ ! -f "${INFOQ_ADMIN_ENV_FILE}" || -L "${INFOQ_ADMIN_ENV_FILE}" ]]; then
+    fail "管理员凭据文件不存在或为符号链接: ${INFOQ_ADMIN_ENV_FILE}"
+  fi
+  secure_private_file "${INFOQ_ADMIN_ENV_FILE}"
+  while IFS= read -r -d '' name && IFS= read -r -d '' value; do
+    if [[ "${name}" == "INFOQ_ENV_LOAD_COMPLETE" ]]; then
+      complete=true
+    elif [[ "${name}" == "INFOQ_ADMIN_USERNAME" || "${name}" == "INFOQ_ADMIN_PASSWORD" ]]; then
+      export "${name}=${value}"
+    fi
+  done < <(node "${SOURCE_DIR}/deploy/bin/load-runtime-env.mjs" "${INFOQ_ADMIN_ENV_FILE}")
+  [[ "${complete}" == true ]] || fail "管理员凭据文件加载失败"
+  require_env_values INFOQ_ADMIN_USERNAME INFOQ_ADMIN_PASSWORD
 }
 
 emit_runtime_config() {
@@ -313,6 +360,31 @@ load_env_file() {
   [[ "${complete}" == true ]] || fail "受控环境文件加载失败"
   [[ "${INFOQ_ENV_FILE}" == "${source_env_file}" ]] || fail "受控配置不得改变 INFOQ_ENV_FILE 指向"
   validate_install_paths
+}
+
+read_env_version() {
+  node --input-type=module - "${INFOQ_ENV_FILE}" <<'NODE'
+import fs from 'node:fs';
+const content = fs.readFileSync(process.argv[2], 'utf8');
+const match = /^\s*(?:export\s+)?INFOQ_VERSION\s*=\s*(.*?)\s*$/mu.exec(content);
+if (!match) throw new Error('环境文件缺少 INFOQ_VERSION');
+let value = match[1];
+if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
+if (!/^(?:v)?\d+\.\d+\.\d+(?:-rc[1-9]\d*)?$/u.test(value)) throw new Error('INFOQ_VERSION 必须是 x.y.z、x.y.z-rcN 或带 v 的 tag');
+process.stdout.write(value);
+NODE
+}
+
+normalize_source_ref() {
+  if [[ "${1}" == "main" || "${1}" == "master" ]]; then
+    printf '%s' "${1}"
+  elif [[ "${1}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[1-9][0-9]*)?$ ]]; then
+    printf '%s' "${1}"
+  elif [[ "${1}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc[1-9][0-9]*)?$ ]]; then
+    printf 'v%s' "${1}"
+  else
+    fail "INFOQ_VERSION 必须是 main、master、x.y.z、x.y.z-rcN 或带 v 的 tag: ${1}"
+  fi
 }
 
 emit_rsa_config() {
@@ -388,10 +460,10 @@ download_source() {
     return
   fi
 
-  if [[ "${INFOQ_VERSION}" == "main" || "${INFOQ_VERSION}" == "master" ]]; then
-    archive_url="${INFOQ_REPO_URL}/archive/refs/heads/${INFOQ_VERSION}.tar.gz"
+  if [[ "${SOURCE_REF}" == "main" || "${SOURCE_REF}" == "master" ]]; then
+    archive_url="${INFOQ_REPO_URL}/archive/refs/heads/${SOURCE_REF}.tar.gz"
   else
-    archive_url="${INFOQ_REPO_URL}/archive/refs/tags/${INFOQ_VERSION}.tar.gz"
+    archive_url="${INFOQ_REPO_URL}/archive/refs/tags/${SOURCE_REF}.tar.gz"
   fi
 
   log "下载源码: ${archive_url}"
@@ -415,21 +487,82 @@ download_source() {
   SOURCE_DIR="${INFOQ_INSTALL_DIR}/source"
 }
 
-reset_admin_credentials() {
-  INFOQ_ADMIN_USERNAME="admin_$(random_lower_alnum 12)"
-  INFOQ_ADMIN_PASSWORD="$(generate_admin_password)"
-  INFOQ_NEW_ADMIN_USERNAME="${INFOQ_ADMIN_USERNAME}" INFOQ_NEW_ADMIN_PASSWORD="${INFOQ_ADMIN_PASSWORD}" node --input-type=module - "${INFOQ_ENV_FILE}" <<'NODE'
-import fs from 'node:fs';
-const file = process.argv[2];
-let content = fs.readFileSync(file, 'utf8');
-for (const [name, value] of [['INFOQ_ADMIN_USERNAME', process.env.INFOQ_NEW_ADMIN_USERNAME], ['INFOQ_ADMIN_PASSWORD', process.env.INFOQ_NEW_ADMIN_PASSWORD]]) {
-  const expression = new RegExp(`^\\s*(?:export\\s+)?${name}\\s*=.*$`, 'mu');
-  if (!expression.test(content)) throw new Error(`受控配置缺少 ${name}`);
-  content = content.replace(expression, `${name}=${JSON.stringify(value)}`);
+prepare_admin_file() {
+  if [[ "${INFOQ_RESET_ADMIN_OPTION}" == "1" ]]; then
+    INFOQ_RESET_ADMIN=1
+  fi
+  if [[ -f "${INFOQ_ADMIN_ENV_FILE}" ]]; then
+    load_admin_env_file
+    if [[ "${INFOQ_RESET_ADMIN}" == "1" ]]; then
+      log "INFOQ_RESET_ADMIN=1，轮换管理员凭据文件"
+      ADMIN_FILE_BACKUP="${INFOQ_ADMIN_ENV_FILE}.previous.$$"
+      cp -p "${INFOQ_ADMIN_ENV_FILE}" "${ADMIN_FILE_BACKUP}"
+      secure_private_file "${ADMIN_FILE_BACKUP}"
+      generate_admin_credentials
+      local next_file="${INFOQ_ADMIN_ENV_FILE}.next.$$"
+      write_admin_env_file "${next_file}"
+      mv -f "${next_file}" "${INFOQ_ADMIN_ENV_FILE}"
+      load_admin_env_file
+      ADMIN_SYNC_MARKER="${INFOQ_ADMIN_ENV_FILE}.sync.$$.$(random_lower_alnum 12)"
+      export INFOQ_RESET_ADMIN=1
+    fi
+    return
+  fi
+
+  if data_dir_has_content && [[ "${INFOQ_RESET_ADMIN}" != "1" ]]; then
+    fail "检测到已有数据库目录但缺少管理员凭据文件 ${INFOQ_ADMIN_ENV_FILE}；如确认轮换现有 user_id=1 管理员，请显式使用 --reset-admin"
+  fi
+  log "生成随机管理员凭据: ${INFOQ_ADMIN_ENV_FILE}"
+  generate_admin_credentials
+  write_admin_env_file
+  load_admin_env_file
+  ADMIN_FILE_CREATED=1
+  ADMIN_SYNC_MARKER="${INFOQ_ADMIN_ENV_FILE}.sync.$$.$(random_lower_alnum 12)"
+  export INFOQ_RESET_ADMIN=1
 }
-fs.writeFileSync(file, content, {encoding: 'utf8', mode: 0o600});
-NODE
-  write_credentials
+
+admin_sync_committed() {
+  [[ -n "${ADMIN_SYNC_MARKER}" && -f "${ADMIN_SYNC_MARKER}" && ! -L "${ADMIN_SYNC_MARKER}" && "$(cat "${ADMIN_SYNC_MARKER}")" == "synchronized" ]]
+}
+
+admin_sync_started() {
+  [[ -n "${ADMIN_SYNC_MARKER}" && -f "${ADMIN_SYNC_MARKER}" && ! -L "${ADMIN_SYNC_MARKER}" ]] || return 1
+  local state
+  state="$(cat "${ADMIN_SYNC_MARKER}")"
+  [[ "${state}" == "attempted" || "${state}" == "synchronized" ]]
+}
+
+restore_admin_file() {
+  if [[ -n "${ADMIN_FILE_BACKUP}" && -f "${ADMIN_FILE_BACKUP}" ]]; then
+    mv -f "${ADMIN_FILE_BACKUP}" "${INFOQ_ADMIN_ENV_FILE}"
+  elif [[ "${ADMIN_FILE_CREATED}" == "1" ]]; then
+    rm -f "${INFOQ_ADMIN_ENV_FILE}"
+  fi
+  [[ -z "${ADMIN_SYNC_MARKER}" ]] || rm -f "${ADMIN_SYNC_MARKER}"
+  ADMIN_FILE_BACKUP=""
+  ADMIN_FILE_CREATED=0
+  ADMIN_SYNC_MARKER=""
+}
+
+preserve_admin_file() {
+  log "管理员同步状态不确定；保留新凭据文件 ${INFOQ_ADMIN_ENV_FILE}"
+  if [[ -n "${ADMIN_FILE_BACKUP}" && -f "${ADMIN_FILE_BACKUP}" ]]; then
+    log "部署前凭据备份保留在 ${ADMIN_FILE_BACKUP}"
+  fi
+  [[ -z "${ADMIN_SYNC_MARKER}" ]] || rm -f "${ADMIN_SYNC_MARKER}"
+  ADMIN_FILE_BACKUP=""
+  ADMIN_FILE_CREATED=0
+  ADMIN_SYNC_MARKER=""
+}
+
+commit_admin_file() {
+  if [[ -n "${ADMIN_FILE_BACKUP}" ]]; then
+    rm -f "${ADMIN_FILE_BACKUP}"
+    ADMIN_FILE_BACKUP=""
+  fi
+  [[ -z "${ADMIN_SYNC_MARKER}" ]] || rm -f "${ADMIN_SYNC_MARKER}"
+  ADMIN_FILE_CREATED=0
+  ADMIN_SYNC_MARKER=""
 }
 
 prepare_credentials() {
@@ -442,15 +575,9 @@ prepare_credentials() {
     if [[ "${INFOQ_FRONTEND_TARGET}" != "${REQUESTED_FRONTEND_TARGET}" ]]; then
       fail "已有环境文件中的 INFOQ_FRONTEND_TARGET=${INFOQ_FRONTEND_TARGET} 与本次请求 ${REQUESTED_FRONTEND_TARGET} 不一致，请清理旧部署或使用相同目标"
     fi
-    if [[ "${INFOQ_RESET_ADMIN}" == "1" ]]; then
-      log "INFOQ_RESET_ADMIN=1，重新生成默认管理员凭据"
-      reset_admin_credentials
-      load_env_file
-      return
-    fi
-    require_env_values INFOQ_ADMIN_USERNAME INFOQ_ADMIN_PASSWORD
+    prepare_admin_file
     if [[ ! -f "${INFOQ_CREDENTIALS_FILE}" ]]; then
-      log "凭据留存文件缺失，按环境文件重建: ${INFOQ_CREDENTIALS_FILE}"
+      log "基础设施凭据留存文件缺失，重建: ${INFOQ_CREDENTIALS_FILE}"
       write_credentials
     else
       secure_private_file "${INFOQ_CREDENTIALS_FILE}"
@@ -466,6 +593,7 @@ prepare_credentials() {
   [[ "${INFOQ_DEPLOY_MODE}" == "development" ]] || fail "生产安装必须先提供受控 INFOQ_ENV_FILE；不会静默生成生产配置"
   generate_env_file
   load_env_file
+  prepare_admin_file
 }
 
 print_summary() {
@@ -478,9 +606,11 @@ print_summary() {
   printf '  MinIO OSS:       %s/\n\n' "${INFOQ_OSS_PUBLIC_ORIGIN}"
 
   printf 'Credentials saved to %s (mode 0600; never printed to logs)\n' "${INFOQ_CREDENTIALS_FILE}"
+  printf 'Administrator credentials: %s (mode 0600)\n' "${INFOQ_ADMIN_ENV_FILE}"
 
   printf '\nConfig files:\n'
   printf '  Environment file:    %s\n' "${INFOQ_ENV_FILE}"
+  printf '  Admin file:          %s\n' "${INFOQ_ADMIN_ENV_FILE}"
   printf '  Credentials file:    %s\n' "${INFOQ_CREDENTIALS_FILE}"
   printf '\nImportant:\n'
   printf '  These credentials were synchronized to runtime config and database.\n'
@@ -489,10 +619,10 @@ print_summary() {
 }
 
 validate_install_paths() {
-  node --input-type=module - "${INFOQ_INSTALL_DIR}" "${INFOQ_CONFIG_DIR}" "${INFOQ_ENV_FILE}" "${INFOQ_CREDENTIALS_FILE}" <<'NODE'
+  node --input-type=module - "${INFOQ_INSTALL_DIR}" "${INFOQ_CONFIG_DIR}" "${INFOQ_ENV_FILE}" "${INFOQ_CREDENTIALS_FILE}" "${INFOQ_ADMIN_ENV_FILE}" <<'NODE'
 import fs from 'node:fs';
 import path from 'node:path';
-if (process.argv[4] === process.argv[5]) throw new Error('环境文件与凭据留存文件不得为同一路径');
+if (new Set(process.argv.slice(4)).size !== process.argv.slice(4).length) throw new Error('环境、管理员与凭据留存文件不得为同一路径');
 for (const target of process.argv.slice(2)) {
   if (!path.isAbsolute(target) || path.resolve(target) !== target || target === path.parse(target).root) throw new Error('安装路径必须为规范绝对非根路径');
   for (let current = target; current !== path.dirname(current); current = path.dirname(current)) {
@@ -519,12 +649,16 @@ if (!path.isAbsolute(file) || stat.size > 1048576 || (stat.mode & 0o077) !== 0) 
 // Remote bootstrap has not downloaded the shared validator yet. Check required
 // inputs without interpreting shell; full validation follows the source staging.
 const content = fs.readFileSync(file, 'utf8');
-for (const name of ['INFOQ_PUBLIC_BASE_URL', 'INFOQ_OSS_PUBLIC_ORIGIN', 'INFOQ_TLS_CERT_FILE', 'INFOQ_TLS_KEY_FILE', 'INFOQ_PRODUCTION_CONFIG_FILE', 'MYSQL_ROOT_PASSWORD', 'INFOQ_DB_USERNAME', 'INFOQ_DB_PASSWORD', 'REDIS_PASSWORD', 'MINIO_ROOT_USER', 'MINIO_ROOT_PASSWORD', 'SECURITY_TOKEN_SECRET', 'INFOQ_ADMIN_USERNAME', 'INFOQ_ADMIN_PASSWORD', 'VITE_APP_ENCRYPT', 'VITE_APP_RSA_PUBLIC_KEY', 'VITE_APP_RSA_PRIVATE_KEY', 'INFOQ_API_REQUEST_PRIVATE_KEY', 'INFOQ_API_RESPONSE_PUBLIC_KEY']) {
+    for (const name of ['INFOQ_VERSION', 'INFOQ_PUBLIC_BASE_URL', 'INFOQ_OSS_PUBLIC_ORIGIN', 'INFOQ_TLS_CERT_FILE', 'INFOQ_TLS_KEY_FILE', 'INFOQ_PRODUCTION_CONFIG_FILE', 'MYSQL_ROOT_PASSWORD', 'INFOQ_DB_USERNAME', 'INFOQ_DB_PASSWORD', 'REDIS_PASSWORD', 'MINIO_ROOT_USER', 'MINIO_ROOT_PASSWORD', 'SECURITY_TOKEN_SECRET', 'VITE_APP_ENCRYPT', 'VITE_APP_RSA_PUBLIC_KEY', 'VITE_APP_RSA_PRIVATE_KEY', 'INFOQ_API_REQUEST_PRIVATE_KEY', 'INFOQ_API_RESPONSE_PUBLIC_KEY']) {
   const match = new RegExp(`^\\s*(?:export\\s+)?${name}\\s*=\\s*(.*?)\\s*$`, 'mu').exec(content);
   if (!match || ['', "''", '""'].includes(match[1]) || /^#/.test(match[1])) throw new Error(`生产引导缺少必需配置项: ${name}`);
 }
 NODE
   fi
+  if [[ -f "${INFOQ_ENV_FILE}" ]]; then
+    INFOQ_VERSION="$(read_env_version)"
+  fi
+  SOURCE_REF="$(normalize_source_ref "${INFOQ_VERSION}")"
   resolve_local_source
   download_source
   if [[ -f "${INFOQ_ENV_FILE}" ]]; then load_env_file; fi
@@ -540,7 +674,20 @@ NODE
   prepare_credentials
 
   log "启动后端与依赖服务"
-  (cd "${SOURCE_DIR}" && INFOQ_ENV_FILE="${INFOQ_ENV_FILE}" INFOQ_RESET_ADMIN="${INFOQ_RESET_ADMIN}" INFOQ_RESET_OSS="${INFOQ_RESET_OSS}" bash deploy/bin/infoq.sh deploy)
+  if ! (cd "${SOURCE_DIR}" && INFOQ_ENV_FILE="${INFOQ_ENV_FILE}" INFOQ_ADMIN_ENV_FILE="${INFOQ_ADMIN_ENV_FILE}" INFOQ_ADMIN_SYNC_MARKER="${ADMIN_SYNC_MARKER}" INFOQ_RESET_ADMIN="${INFOQ_RESET_ADMIN}" INFOQ_RESET_OSS="${INFOQ_RESET_OSS}" bash deploy/bin/infoq.sh deploy); then
+    if admin_sync_committed; then
+      log "管理员凭据已写入数据库；后端后续启动失败，保留新的管理员凭据文件"
+      commit_admin_file
+    elif admin_sync_started; then
+      preserve_admin_file
+      fail "后端部署失败；管理员同步状态不确定，已保留新凭据和部署前备份，请人工核验数据库管理员后重试"
+    else
+      restore_admin_file
+      fail "后端部署失败；管理员凭据尚未写入数据库，已恢复到部署前状态"
+    fi
+    fail "后端部署失败；请检查日志并使用已保留的管理员凭据文件重试"
+  fi
+  commit_admin_file
   log "启动前端与 nginx"
   (cd "${SOURCE_DIR}" && INFOQ_ENV_FILE="${INFOQ_ENV_FILE}" bash deploy/bin/deploy-frontend.sh deploy "${INFOQ_FRONTEND_TARGET}")
   print_summary

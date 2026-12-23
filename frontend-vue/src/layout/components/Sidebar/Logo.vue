@@ -22,6 +22,8 @@
 </template>
 
 <script setup lang="ts">
+import { runtimeConfig } from '@/config/runtime';
+
 import variables from '@/assets/styles/variables.module.scss';
 import logo from '@/assets/logo/logo.png';
 import { useSettingsStore } from '@/store/modules/settings';
@@ -35,7 +37,7 @@ defineProps({
   }
 });
 
-const title = import.meta.env.VITE_APP_LOGO_TITLE;
+const title = runtimeConfig.logoTitle;
 const settingsStore = useSettingsStore();
 const sideTheme = computed(() => settingsStore.sideTheme);
 </script>

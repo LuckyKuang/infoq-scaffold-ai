@@ -4,7 +4,7 @@
 |Stack:Vue 3.5.48|TypeScript 6.0.3|Vite 8.4.5|Element Plus 2.14.10|Pinia 4.1.1|Vue Router 5.7.6|Vitest 5.1.2
 |Workspace Layout:src/views|src/components|src/api|src/store|src/router|src/utils|src/plugins|tests
 |Environment Baseline:Node 26.15.1|Docker builder 固定 node:26.15.1|pnpm >=12.30.1 <13|packageManager pnpm@12.30.1
-|Build Secrets:当 `VITE_APP_ENCRYPT=true` 时，Vue admin dev/build 环境必须提供 `VITE_APP_RSA_PUBLIC_KEY` 与 `VITE_APP_RSA_PRIVATE_KEY`。|production build 使用 INFOQ_PRODUCTION_CONFIG_FILE 指定受控配置，或显式 INFOQ_CONFIG_SOURCE=managed-environment，并由 tools/production_config.mjs 交叉校验两组独立2048位以上 RSA；后端请求私钥只参与校验，禁止进入前端产物或构建层。|临时 fixture 构建不等于生产配置验收；浏览器协议私钥是公开内容，公网仍须 HTTPS。
+|Runtime Config:Vue admin production 镜像是环境无关产物，运行期从同源 `/config.js` 读取 API、标题、客户端、开关与两组浏览器 RSA；部署期由受控配置渲染并挂载，target RSA 由 `tools/production_config.mjs check --scope deploy` 校验。|`VITE_APP_*` 只用于本地 dev/build 默认值，不得把生产密钥固化进镜像；后端请求私钥不得进入 `/config.js`。|浏览器协议私钥是公开内容，公网仍须 HTTPS，静态产物与运行时配置检查不能替代真实登录验收。
 |Runtime Baseline:Vue admin 联调默认以后端 `http://127.0.0.1:8080` 为共享真值。|若开发者本地为避开冲突临时把 backend 改到 `8081` 或其他端口，必须显式设置 `VITE_APP_PROXY_TARGET` 或使用 test-cli 本地栈入口的 `--backend-port <port>` 对齐。|不得把一次性本地端口固化进共享默认配置。
 |Browser Session:access token 仅内存，启动删除旧 Admin-Token；只记用户名，不读写持久密码。|专用同源资源使用 vue scope，bind 成功后才提交认证状态；restore 仅 HTTP401 进入匿名，403/503/网络错误显式失败；失效与退出收口动态路由、实时连接和晚到响应。|部署 Origin/Cookie Path/Secure 必须与代理一致；验证与反模式见 doc/browser-session-testing.md。
 |Package And Formatting:默认使用 pnpm。|遵循本地 eslint 与 prettier 配置，前端使用 2-space formatting。|source、env、test files 保持 UTF-8。

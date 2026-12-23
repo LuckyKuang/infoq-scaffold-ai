@@ -1,10 +1,11 @@
+import { runtimeConfig } from '@/config/runtime';
 import JSEncrypt from 'jsencrypt';
 // 密钥对生成 http://web.chacuo.net/netrsakeypair
 
-const publicKey = import.meta.env.VITE_APP_RSA_PUBLIC_KEY;
+const publicKey = runtimeConfig.requestPublicKey;
 
 // 前端不建议存放私钥 不建议解密数据 因为都是透明的意义不大
-const privateKey = import.meta.env.VITE_APP_RSA_PRIVATE_KEY;
+const privateKey = runtimeConfig.responsePrivateKey;
 
 // 加密
 export const encrypt = (txt: string) => {

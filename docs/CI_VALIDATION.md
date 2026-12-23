@@ -45,7 +45,7 @@ CI 与 Release 的 backend job 在 JDK 25 setup 后运行 `node tools/setup_ci_m
 `26.15.1`，pnpm 由根 `package.json` 的 `packageManager` 固定为 `12.30.1`；
 CI 通过 `pnpm/action-setup` 的 `package_json_file` 直接读取该字段。
 
-`admin-frontend` 先运行 `tools/production_fixture.mjs` 生成独立临时 RSA/随机凭据/自签证书，通过 `INFOQ_PRODUCTION_CONFIG_FILE` 接入严格构建；安装依赖后以 `test_production_crypto.mjs --client react|vue` 验证实际 JSEncrypt 与 Node 两组 RSA 的协议互通。完成构建后运行 `production_config.mjs check-artifact --allow-isolated` 检查产物实际包含的前端密钥、配对指纹和服务端秘密缺失。这些产物为 `deployable=false` 的隔离构建，不能发布为生产资产。正式 Release 独立使用受控 environment/secret，不能复用 CI fixture；RC 不构建公开前端产物，仅发布源码。
+`admin-frontend` 的 CI 构建是通用构建：Vue/React 不读取生产 RSA/env，也不内嵌 `config.js`；构建后由 `production_config.mjs check-artifact` 核验 `production-build.json` 的 `runtimeConfig=true`、固定 context path、入口完整和镜像未内置运行时配置。CI fixture 仅用于隔离验证，不进入 Release。正式镜像由 tag workflow 构建，部署时再从受控环境渲染 `config.js`。
 
 ## 3. 本地等价入口
 
@@ -59,7 +59,7 @@ CI 通过 `pnpm/action-setup` 的 `package_json_file` 直接读取该字段。
 | Vue | `pnpm --dir frontend-vue run test:unit && pnpm --dir frontend-vue run lint:eslint && pnpm --dir frontend-vue run build:prod` |
 | React | `pnpm --dir frontend-react run test && pnpm --dir frontend-react run lint && pnpm --dir frontend-react run build:prod` |
 
-`Makefile` 的 `test-docs` 覆盖上表的 UTF-8、README、版本与文档链接检查，并追加 `shortcut:` 欠债台账（`node tools/check_shortcut_debt.mjs --strict`）；`test-backend` 只跑单测，不包含 CI 的 clean/package，`test-vue`、`test-react` 覆盖各端 lint/test/build。本地 production build 同样必须设置 `INFOQ_PRODUCTION_CONFIG_FILE`；上述裸 build 命令缺受控输入时明确失败。常规 PR CI 不执行部署，手动 Linux workflow 执行隔离实机验收。
+`Makefile` 的 `test-docs` 覆盖上表的 UTF-8、README、版本与文档链接检查，并追加 `shortcut:` 欠账台账（`node tools/check_shortcut_debt.mjs --strict`）；`test-backend` 只跑单测，不包含 CI 的 clean/package，`test-vue`、`test-react` 覆盖各端 lint/test/build。本地 production build 输出通用产物，不要求前端构建凭据；真实登录与加密必须在部署后通过运行时 `config.js` 验证。常规 PR CI 不执行部署，手动 Linux workflow 执行隔离实机验收。
 
 ## 4. 平台覆盖
 
@@ -69,7 +69,7 @@ CI 通过 `pnpm/action-setup` 的 `package_json_file` 直接读取该字段。
 - Shell/容器生命周期只在支持的 POSIX 平台运行；矩阵不启动 Apple/WSL/Windows Docker，也不宣称覆盖其真实部署。
 - `Linux Docker Isolated Acceptance` 只在手动 job 调用 `node tools/verify/linux_acceptance.mjs --run-id ci-<run> --execute`，具体检查和输入见 [生产运维](PRODUCTION-OPS.md)。完整性/cleanup state 不通过则 job 失败。
 - 该 runner 将 MySQL/Redis/MinIO 数据目录转换为 owned named volumes；UID/GID 写入检查不覆盖生产 bind mount 新空目录初始化。独立入口 `tools/verify/first_install_acceptance.mjs` 已在 Colima 原生 ext4 完成真实 `install.sh`、bind 权限/读写与重启持久性验收；目标生产文件系统仍须复验，不能因 named volume workflow 通过而关闭。
-- 2026-10-18 已在本机 Colima Ubuntu VM 内执行同源 runner，通过真实 Docker 整栈与四种前端产物的浏览器验证，并核验 owned 清理。手动 Linux Docker workflow 尚未在 GitHub 执行；Colima 证据与 PR 的三平台 CLI 矩阵须分别核对。认证协议变更后还必须用新产物重新验证浏览器会话，旧整栈结果不能替代。
+- 2026-10-18 的 Colima 证据属于旧构建期配置/根+子路径架构，不能证明当前通用前端镜像、部署期 config.js 与随机管理员安装。当前候选必须在 Linux Docker 的固定 /vue/、/react/、管理员轮换、登录/加密和 owned 清理上重新执行；旧整栈与本地 CLI 结果不能替代新 tag 的真实 workflow。
 
 版本发布工具回归由 Repository Gates 执行：`test_release_cli.mjs`、`test_bump_version.mjs`、`test_check_release_version.mjs`、`test_release_assets.mjs`、`test_release_policy.mjs`。Node CLI 三平台矩阵还实际运行 `test_release_cli.mjs`。本地 `push-cli check --profile ci|full` 同步包含发布检查；它不能替代远端三平台运行和安全扫描。
 
@@ -79,16 +79,15 @@ tag workflow 复用与 CI 相同的版本门禁，并额外要求：
 
 - `node tools/check_release_version.mjs --tag "$GITHUB_REF_NAME"` 通过。
 - 后端先以 `-P dev` 完整执行业务单测，再以 `-P prod` 验证生产配置并打包；两轮均不得跳过或伪称测试覆盖。
-- 正式版双管理端以 `--frozen-lockfile` 完成受控生产构建；RC 跳过 package-admin 与编译资产上传/下载，不读取生产 secret。
-- 发布门禁按已验证 tag 判断：verify success 且 RC/package-admin skipped，或 verify success 且正式/package-admin success；任何失败或取消都不创建 Release。RC 为非 draft、prerelease、non-latest，公开资产必须为空。
-- 正式版 publish job 按 `backend-jar`、`vue-dist`、`react-dist` 下载到各自独立目录，`verify_release_assets.mjs` 要求每个目录仅有对应的 `infoq-admin.jar`、`vue-dist.tar.gz`、`react-dist.tar.gz` 非空普通文件，再把精确列表交给发布 action；缺失、跨 artifact 重名、错误名称、额外、空文件和符号链接阻止发布，避免下载合并覆盖掩盖重复资产。隔离回归：`node skills/release-cli/scripts/test_release_assets.mjs`。
+- 正式版并行推送后端、Vue、React 三组 `linux/amd64,linux/arm64` 通用镜像到 GHCR；前端镜像不接收生产 RSA/env，运行时挂载部署期 `config.js`。
+- RC 不构建或推送镜像，不上传 jar/部署包，不读取生产凭据；只创建 prerelease、non-latest、零附加资产的源码 Release。
+- 正式版发布前由 `verify_release_assets.mjs` 校验精确三件资产：`infoq-admin.jar`、`infoq-deploy-<version>.tar.gz`、`SHA256SUMS`；逐项要求非空普通文件，并重新计算两个文件摘要，拒绝篡改、额外或缺失资产。
+- 发布策略仅在 verify success 且 RC 的 publish-images skipped，或 verify success 且正式版 publish-images success 时放行；任何失败或取消都不创建 Release。
 - 版本门禁拒绝空值、尾部垃圾、重复参数和冲突的 `--tag`/`--expect`；隔离回归：`node tools/test_check_release_version.mjs`。
 
-Release 创建前使用 `publish --dry-run` 拒绝已有 Release，避免重跑覆盖；创建后自动执行 `release_cli verify` 读取实际 tag SHA、渠道、Latest 与资产元数据，失败保留已公开历史。
+Release 创建前使用 `publish --dry-run` 拒绝已有 Release，避免重跑覆盖；创建后自动执行 `release_cli verify` 读取实际 tag SHA、渠道、Latest 与资产元数据。资产内容摘要由发布前校验器负责，`verify` 的元数据结果不能替代下载或生产验收。
 
-CI 不负责创建 tag、推送镜像或执行生产部署。
-发布 tag 由 `release-cli tag --version <version>`（`x.y.z` 或 `x.y.z-rcN`） 默认预览，显式 `--execute` 才创建并推送；推送后自动 workflow 负责 Release，不能并发手工 `publish`。正式版 Release 使用 `production-build` environment 和 `FRONTEND_PRODUCTION_CONFIG` 受控来源，缺配置明确失败；现有 `.env.production` 示例密钥不能用于生产发布。来源批准/轮换和目标匹配仍需环境验收，见 `docs/RELEASING.md` 第 5.1 节。
-
+CI 不负责创建 tag；正式版 workflow 负责多架构镜像与 Release，生产部署仍由受控部署入口执行。发布 tag 由 `release-cli tag --version <version>`（`x.y.z` 或 `x.y.z-rcN`）默认预览，显式 `--execute` 才创建并推送；推送后自动 workflow 负责 Release，不能并发手工 `publish`。前端配置边界见 `docs/RELEASING.md` 第 5.1 节。
 ## 6. 安全扫描
 
 - CodeQL Java/Kotlin 使用 `build-mode: none`，避免在扫描中重复 Maven 构建。
@@ -121,7 +120,7 @@ CI 不负责创建 tag、推送镜像或执行生产部署。
 
 - 已观察真实 PR CI/安全扫描：发现 runner Maven 浮动版本、macOS Bash 3.2 heredoc、Dependency Graph 未启用及 CodeQL 提示。修复须在新候选 SHA 重新完成全部 job 和 CodeQL aggregate 核验，单个语言扫描 job 成功不表示没有告警。
 - Apple container、WSL2 Docker 的真实差异由部署验证覆盖；Linux Docker 有手动隔离 workflow，新增不代表已运行通过。
-- 发布 workflow 不推送容器镜像；镜像发布与生产部署必须单独授权。
+- 正式版 workflow 会推送 GHCR 多架构镜像；本机未运行 Docker/GHCR 时不能宣称镜像可用，必须核对实际 tag workflow 与镜像 manifest。
 - 合并须满足实际默认分支保护；本仓库采用下述单人维护门禁，不要求独立人工批准。其他仓库若设置了独立或 CODEOWNER 审核，仍必须满足，不得用管理员权限绕过。本地通过或已启用安全配置均不代替当前 SHA 的远端结果。完整生产可信证书/秘密、Provider、告警接收和容量/RTO/RPO另需目标环境证据。
 
 ## 9. 单人维护合并门禁

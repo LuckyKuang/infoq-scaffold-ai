@@ -56,8 +56,8 @@ verify --version <version>  ->  release 非 draft；RC 为 prerelease、非 Late
 - 创建前共同执行 `release_cli.mjs publish --version <version> --dry-run`，只读核验来源并拒绝已有 Release；禁止重跑覆盖公开资产或并发创建同一 Release。
 - 当前默认路径由 `.github/workflows/release.yml` 在 tag 推送后发布，不再运行手工 `publish`，避免竞争与重复发布。
 - verify job 先执行 dev 完整业务单测，再执行 prod 生产配置回归与打包；Surefire 按 profile 选组，不能把 prod 组当作完整业务覆盖。两轮任一失败都阻止发布，命令见 `docs/CI_VALIDATION.md`。
-- RC workflow 仅源码 Pre-release，明确 `prerelease=true`、`make_latest=false`；不读生产 secret、不进入 package-admin、不上传/下载编译产物。verify 成功且 package-admin 为 skipped 才发布；失败/取消停止。
-- 正式版 workflow 按 `backend-jar`、`vue-dist`、`react-dist` 下载到独立同名目录，再执行 `verify_release_assets.mjs`，要求每个目录只含对应非空普通文件，禁止跨 artifact 重名、额外和错误名称，拒绝符号链接；仅把精确文件列表交给发布 action，避免合并下载覆盖掩盖重复资产。
+- RC workflow 仅源码 Pre-release，明确 `prerelease=true`、`make_latest=false`；不读生产凭据、不构建/推送镜像、不上传编译产物。verify 成功且 publish-images 为 skipped 才发布；失败/取消停止。
+- 正式版 workflow 先构建并推送 `ghcr.io/luckykuang/infoq-admin`、`infoq-frontend-vue`、`infoq-frontend-react` 的 `linux/amd64,linux/arm64` 镜像；前端镜像不含生产配置，部署时挂载 `config.js`。随后归档 jar 与部署包，生成 `SHA256SUMS`，由 `verify_release_assets.mjs` 重算两个文件摘要后才创建 Release。镜像 pipeline 或资产内容校验任一失败均阻止发布。
 - 独立手工发布场景的 `publish` 使用 `gh release create <tag> --verify-tag`，RC 追加 `--prerelease --latest=false`；缺少远端 tag 时失败。默认只预览，显式 `--execute` 才写入；它不打包、不上传构建产物，也不等待自动 workflow。
 - 已有同名 Release 时失败（重复发布被拒绝）；更新说明用 `gh release edit`，属于独立动作。
 - 发布说明优先使用 `--notes-file`；未提供时 CLI 向 gh 传入 `--generate-notes`。`--generate-notes` 不是 release-cli 自身参数。
@@ -96,7 +96,7 @@ verify --version <version>  ->  release 非 draft；RC 为 prerelease、非 Late
 
 ### 资产与版本门禁回归
 
-触发条件：修改 workflow 资产集合、资产校验器或版本门禁参数。执行 `node skills/release-cli/scripts/test_release_assets.mjs` 与 `node tools/test_check_release_version.mjs`，前者验证独立 artifact 完整集合通过，逐件缺失/空文件/非普通文件、跨 artifact 重名、错误名称和额外资产失败，并在非 Windows 平台验证符号链接拒绝；后者在副本上验证13版本来源、一致预期、空值、未知/重复/尾部垃圾和双预期冲突，以及版本来源漂移。证据都在 `tmp/documentation-reaudit/`。不能用通配符匹配到部分资产、合并下载覆盖重名文件或忽略空预期值代替完整成功。
+触发条件：修改 workflow 资产集合、资产校验器或版本门禁参数。执行 `node skills/release-cli/scripts/test_release_assets.mjs` 与 `node tools/test_check_release_version.mjs`，前者验证正式三件资产通过，逐件缺失/空文件/非普通文件、错误名称、额外资产、缺失或伪造 SHA256 行以及篡改 jar/部署包失败，并在非 Windows 平台验证符号链接拒绝；后者在副本上验证 13 个版本来源、一致预期、空值、未知/重复/尾部垃圾和双预期冲突，以及版本来源漂移。证据都在 `tmp/documentation-reaudit/`。不能用通配符匹配到部分资产、只检查非空或忽略空预期值代替完整成功。
 
 ### RC 版本与渠道回归
 

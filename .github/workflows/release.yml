@@ -68,95 +68,71 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  package-admin:
-    name: Package ${{ matrix.name }} admin
+  publish-images:
+    name: Publish ${{ matrix.image }}
     runs-on: ubuntu-latest
     needs: verify
     if: needs.verify.outputs.artifact_policy == 'compiled'
-    timeout-minutes: 30
-    # Repository maintainers must protect this environment and supply controlled
-    # four-direction RSA configuration; fixture keys are never Release inputs.
-    environment: production-build
-    env:
-      INFOQ_PRODUCTION_CONFIG_FILE: ${{ github.workspace }}/tmp/release-config/production.env
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: vue
-            workspace: frontend-vue
-          - name: react
-            workspace: frontend-react
+          - image: infoq-admin
+            context: backend
+            file: infoq-admin/Dockerfile
+          - image: infoq-frontend-vue
+            context: .
+            file: frontend-vue/Dockerfile
+          - image: infoq-frontend-react
+            context: .
+            file: frontend-react/Dockerfile
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
         with:
-          package_json_file: package.json
-          run_install: false
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+      - name: Build and push multi-architecture image
+        uses: docker/build-push-action@v7
         with:
-          node-version-file: .node-version
-          cache: pnpm
-          cache-dependency-path: ${{ matrix.workspace }}/pnpm-lock.yaml
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/luckykuang/${{ matrix.image }}:${{ needs.verify.outputs.version }}
+            ghcr.io/luckykuang/${{ matrix.image }}:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.verify.outputs.version }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
-      - name: Install dependencies
-        working-directory: ${{ matrix.workspace }}
-        run: pnpm install --frozen-lockfile
-
-      - name: Materialize controlled production configuration
-        env:
-          INFOQ_RELEASE_CONFIG: ${{ secrets.FRONTEND_PRODUCTION_CONFIG }}
-        run: |
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs';
-          import path from 'node:path';
-          const content = process.env.INFOQ_RELEASE_CONFIG;
-          if (!content?.trim()) throw new Error('production-build requires FRONTEND_PRODUCTION_CONFIG; sample or fixture keys cannot produce Release assets');
-          const file = process.env.INFOQ_PRODUCTION_CONFIG_FILE;
-          fs.mkdirSync(path.dirname(file), {recursive: true, mode: 0o700});
-          fs.writeFileSync(file, content, {encoding: 'utf8', mode: 0o600, flag: 'wx'});
-          NODE
-          node tools/production_config.mjs check --scope frontend
-
-      - name: Build production bundle
-        working-directory: ${{ matrix.workspace }}
-        run: pnpm run build:prod
-
-      - name: Verify deployable bundle and key provenance
-        run: node tools/production_config.mjs check-artifact --dir "${{ matrix.workspace }}/dist"
-
-      - name: Package dist
-        run: |
-          mkdir -p tmp/release-bundles
-          tar -czf "tmp/release-bundles/${{ matrix.name }}-dist.tar.gz" -C "${{ matrix.workspace }}/dist" .
-
-      - name: Upload admin bundle
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.name }}-dist
-          path: tmp/release-bundles/${{ matrix.name }}-dist.tar.gz
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Remove controlled configuration
-        if: always()
-        run: node --input-type=module -e 'import fs from "node:fs"; fs.rmSync(process.env.INFOQ_PRODUCTION_CONFIG_FILE, {force:true});'
-
-  publish:
+  release:
     name: Publish GitHub Release
     runs-on: ubuntu-latest
     needs:
       - verify
-      - package-admin
+      - publish-images
     if: >-
       ${{ always() && !cancelled() && needs.verify.result == 'success' &&
-      ((needs.verify.outputs.artifact_policy == 'source-only' && needs.package-admin.result == 'skipped') ||
-      (needs.verify.outputs.artifact_policy == 'compiled' && needs.package-admin.result == 'success')) }}
+      ((needs.verify.outputs.artifact_policy == 'source-only' && needs.publish-images.result == 'skipped') ||
+      (needs.verify.outputs.artifact_policy == 'compiled' && needs.publish-images.result == 'success')) }}
     permissions:
       contents: write
     steps:
@@ -171,8 +147,8 @@ jobs:
       - name: Verify upstream job results
         env:
           INFOQ_VERIFY_RESULT: ${{ needs.verify.result }}
-          INFOQ_ADMIN_RESULT: ${{ needs.package-admin.result }}
-        run: node skills/release-cli/scripts/release_policy.mjs gate --tag "${GITHUB_REF_NAME}" --verify-result "${INFOQ_VERIFY_RESULT}" --admin-result "${INFOQ_ADMIN_RESULT}"
+          INFOQ_IMAGE_RESULT: ${{ needs.publish-images.result }}
+        run: node skills/release-cli/scripts/release_policy.mjs gate --tag "${GITHUB_REF_NAME}" --verify-result "${INFOQ_VERIFY_RESULT}" --image-result "${INFOQ_IMAGE_RESULT}"
 
       - name: Prepare asset directory
         run: node --input-type=module -e 'import fs from "node:fs"; fs.mkdirSync("tmp/release-assets", {recursive:true});'
@@ -182,21 +158,19 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: backend-jar
-          path: tmp/release-assets/backend-jar
+          path: tmp/release-assets
 
-      - name: Download Vue asset
+      - name: Build deployment bundle and checksums
         if: needs.verify.outputs.artifact_policy == 'compiled'
-        uses: actions/download-artifact@v8
-        with:
-          name: vue-dist
-          path: tmp/release-assets/vue-dist
-
-      - name: Download React asset
-        if: needs.verify.outputs.artifact_policy == 'compiled'
-        uses: actions/download-artifact@v8
-        with:
-          name: react-dist
-          path: tmp/release-assets/react-dist
+        env:
+          INFOQ_RELEASE_VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          git archive --format=tar.gz --prefix="infoq-scaffold-ai-${INFOQ_RELEASE_VERSION}/" \
+            --output="tmp/release-assets/infoq-deploy-${INFOQ_RELEASE_VERSION}.tar.gz" \
+            HEAD deploy sql backend frontend-vue frontend-react tools README.md docs/PRODUCTION-OPS.md docs/RELEASING.md
+          node tools/verify/verify_deploy_bundle.mjs "tmp/release-assets/infoq-deploy-${INFOQ_RELEASE_VERSION}.tar.gz"
+          cd tmp/release-assets
+          sha256sum "infoq-admin.jar" "infoq-deploy-${INFOQ_RELEASE_VERSION}.tar.gz" > SHA256SUMS
 
       - name: Verify release assets
         env:
@@ -214,11 +188,11 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           body: |
-            这是供部署验收的非正式 RC 预览版本，尚未判定生产就绪。此版本只提供 GitHub 自动生成的源码归档，不附加 jar 或 React/Vue dist，也不发布镜像。
+            这是供部署验收的非正式 RC 预览版本，尚未判定生产就绪。此版本只提供 GitHub 自动生成的源码归档，不附加 jar、部署包或镜像。
 
-            请从本 tag 构建，按 deploy/DOCKER.md 与 docs/RELEASING.md 注入部署者独立受控的配置和凭据；生产基线为 Linux Docker，构建前运行 tools/production_config.mjs 预检。浏览器协议密钥不能替代 HTTPS，禁止使用示例或隔离测试密钥部署生产。
+            请从本 tag 构建，按 deploy/PRODUCTION.md 与 docs/RELEASING.md 在安装期生成独立凭据和运行时配置。生产基线为 Linux Docker；浏览器协议密钥不能替代 HTTPS，禁止使用示例或隔离测试密钥部署生产。
 
-            已完成的隔离流程不替代真实凭据、公网 TLS、外部 Provider、告警接收、容量及业务 RTO/RPO 验收。正式版须等待部署验证及单独发布决策；发现问题时保留本 tag，使用后续 RC 修复，应用/数据恢复按已验证的回滚与备份方案执行。
+            已完成的隔离流程不替代真实凭据、公网 TLS、外部 Provider、告警接收、容量及业务 RTO/RPO 验收。发现问题时使用后续 RC 修复，应用/数据恢复按已验证的回滚与备份方案执行。
           generate_release_notes: true
           draft: false
           prerelease: true
@@ -230,10 +204,18 @@ jobs:
         if: needs.verify.outputs.artifact_policy == 'compiled'
         uses: softprops/action-gh-release@v3
         with:
+          body: |
+            通用 Docker 镜像（linux/amd64、linux/arm64）：
+
+            - `ghcr.io/luckykuang/infoq-admin:${{ needs.verify.outputs.version }}`
+            - `ghcr.io/luckykuang/infoq-frontend-vue:${{ needs.verify.outputs.version }}`
+            - `ghcr.io/luckykuang/infoq-frontend-react:${{ needs.verify.outputs.version }}`
+
+            附件包含后端 jar、Compose/SQL/部署文档包和 SHA256SUMS。首次安装会生成随机管理员凭据到独立 `admin.env` 并覆盖 `sys_user.user_id=1`；普通升级复用管理员，只有显式 `--reset-admin` 才轮换并撤销旧会话。
           files: |
-            tmp/release-assets/backend-jar/infoq-admin.jar
-            tmp/release-assets/vue-dist/vue-dist.tar.gz
-            tmp/release-assets/react-dist/react-dist.tar.gz
+            tmp/release-assets/SHA256SUMS
+            tmp/release-assets/infoq-admin.jar
+            tmp/release-assets/infoq-deploy-${{ needs.verify.outputs.version }}.tar.gz
           generate_release_notes: true
           draft: false
           prerelease: false

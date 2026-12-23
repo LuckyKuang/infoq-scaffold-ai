@@ -46,7 +46,7 @@ Apple 与 WSL2/Linux 的运行态编排入口是 `node skills/deploy-cli/scripts
 
 升级不得删除 MySQL/Redis/MinIO 数据目录，不得修改冻结 SQL 基线。远程 bootstrap 替换安装源码目录前要求 `.infoq-installer-owned` 标记；未标记的旧目录不自动删除，先备份并选择空安装目录，或显式使用已审阅 `INFOQ_SOURCE_DIR` 本地 checkout。环境文件与凭据文件不得同路径。
 
-安装器复用的环境文件会覆盖同名调用环境变量，但源码选择/下载发生在加载该文件之前。因此升级需同时核对实际 checkout/tag、调用时的 `INFOQ_VERSION` 和环境文件内的版本；不能只编辑版本字段就认为已切换源码。新批次的 `DEPLOY_ID` 必须受控更新。Docker 的 `prepare/start/deploy/restart` 使用受控 env 与证书重新渲染，持续保留 HTTPS；手工修改生成文件会被覆盖，应将变更迁移至受控输入和 renderer。
+安装器复用的环境文件会覆盖同名调用环境变量；为避免远程安装漂移到默认分支，源码下载前只安全读取 `INFOQ_VERSION` 并规范化为 `v<version>` tag，其余配置在源码 staging 后加载。升级仍需同时核对实际 checkout/tag、`INFOQ_VERSION` 和环境文件内的版本；本地 `INFOQ_SOURCE_DIR` 不会自动切换 checkout，不能只编辑版本字段就认为已切换源码。新批次的 `DEPLOY_ID` 必须受控更新。Docker 的 `prepare/start/deploy/restart` 使用受控 env 与证书重新渲染，持续保留 HTTPS；手工修改生成文件会被覆盖，应将变更迁移至受控输入和 renderer。
 
 ## 4. 回滚
 
@@ -76,7 +76,7 @@ Apple 与 WSL2/Linux 的运行态编排入口是 `node skills/deploy-cli/scripts
   不打印、不写入验证日志。
 - MySQL/Redis/MinIO 数据卷和 bind 目录在停止与普通清理中必须保留。
 - 生产必须使用独立、受控且来源可确认的数据库、Redis、MinIO、token、管理员凭据及 RSA 配置。仓库示例值仅限隔离开发/演示；未替换或来源未确认即阻塞上线，不能把文档修订视为已完成凭据轮换。
-- `VITE_APP_ENCRYPT=true` 时，两端构建配置与后端 `api-decrypt` 必须匹配：前端公钥对应后端私钥，前端私钥对应后端公钥，这是两组密钥。前端私钥进入浏览器包，不能提供服务端秘密保护，仍需 HTTPS；生产安装须提供同源受控文件；中央预检后通过 BuildKit secret 注入构建与 managed-security 环境占位符注入后端。隔离 development 可生成两组独立 RSA。受控配置方式见 [PRODUCTION.md](PRODUCTION.md)。
+- `VITE_APP_ENCRYPT=true` 时，运行时 `config.js` 与后端 `api-decrypt` 必须匹配：前端请求公钥对应后端请求私钥，前端响应私钥对应后端响应公钥，这是两组密钥。前端镜像保持通用，部署时从同源受控 `INFOQ_ENV_FILE` 渲染 `config.js` 并以只读卷挂载；后端请求私钥不得进入浏览器或镜像。浏览器内协议材料不能提供服务端秘密保护，仍需 HTTPS。管理员凭据独立保存在首次安装生成的 `admin.env`，普通升级复用，只有显式 `--reset-admin` 才轮换并撤销旧会话。隔离 development 可生成两组独立 RSA。受控配置方式见 [PRODUCTION.md](PRODUCTION.md)。
 
 ## 7. 验证证据
 

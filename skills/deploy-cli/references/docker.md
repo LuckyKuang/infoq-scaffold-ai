@@ -13,8 +13,9 @@
 
 ## 前置条件
 
-- Docker 使用 `INFOQ_ENV_FILE` 指向的部署环境文件（默认 `/etc/infoq-scaffold-ai/deploy.env`），并合并 `INFOQ_PRODUCTION_CONFIG_FILE` 指向的受控文件。生产默认严格，首次安装也必须事先提供文件；`deploy/.env` 是 Apple 路径文件。
-- 生产先执行 `node tools/production_config.mjs check --scope deploy --env-file <绝对私有配置路径>`，核凭据、双向独立 RSA、应用和独立 OSS origin、双域 TLS 与路径；预检通过仍需实机证据。前端密钥由 BuildKit secret 注入，后端请求私钥不得进入镜像层或浏览器包。
+- Docker 使用 `INFOQ_ENV_FILE` 指向的部署环境文件（默认 `/etc/infoq-scaffold-ai/deploy.env`）。生产默认严格，首次安装也必须事先提供文件；`deploy/.env` 是 Apple 路径文件。
+- 生产先执行 `node tools/production_config.mjs check --scope deploy --env-file <绝对私有配置路径>`，核验凭据、双向独立 RSA、应用和独立 OSS origin、双域 TLS 与路径；预检通过仍需实机证据。Vue/React 镜像不接收生产 RSA，也不内嵌 `config.js`；部署期从受控配置渲染并只读挂载，后端请求私钥不得进入镜像层或浏览器。
+- 首次安装把随机管理员用户名/密码写入 `INFOQ_ADMIN_ENV_FILE`（默认 `/etc/infoq-scaffold-ai/admin.env`，0600）并覆盖 `sys_user.user_id=1`。普通升级复用；只有 `--reset-admin` 或 `INFOQ_RESET_ADMIN=1` 才轮换并撤销旧会话。生产禁用 `dept`、`owner`，development 保留。
 - Node 入口在 macOS 固定走 Apple；Colima 按 `deploy/VERIFICATION.md` 使用 shell 入口。环境文件保持 `600`，用已获授权的文件属主/root 执行，不能放宽权限来完成 smoke。
 - `sql/infoq_scaffold_3.0.0.sql` 存在；初始化基线不得修改。
 - Compose 默认后端端口 `9090`，网关 `80/443`；前端目标由 `INFOQ_FRONTEND_TARGET`
@@ -48,7 +49,7 @@ node skills/deploy-cli/scripts/deploy_cli.mjs down --execute
 - 本机固定 `http://127.0.0.1:9090/monitor/health/readiness` 与 `/monitor/health/liveness`，不继承公网 HTTPS 协议或端口
 - `/prod-api/monitor/health/readiness`（nginx 反代）
 - `INFOQ_FRONTEND_TARGET=all`：`INFOQ_VUE_CONTEXT_PATH` 与 `INFOQ_REACT_CONTEXT_PATH`（默认 `/vue/` 与 `/react/`）
-- `INFOQ_FRONTEND_TARGET=vue|react`：`/`
+- `INFOQ_FRONTEND_TARGET=vue|react`：分别为 `/vue/` 或 `/react/`
 
 `--base-url` 只覆盖网关地址，直连后端保持本机 `9090`。无条件 GET 探针只接受 HTTP 200，重定向和依赖不可用不能算通过。该 smoke 不替代登录、上传或完整业务验证。
 

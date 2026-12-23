@@ -17,6 +17,7 @@ BACKEND_DIR="${REPO_ROOT}/backend"
 BACKEND_SERVICES=(mysql redis minio infoq-admin)
 DEFAULT_DEPLOY_ROOT="/infoq"
 DEFAULT_ENV_FILE="/etc/infoq-scaffold-ai/deploy.env"
+DEFAULT_ADMIN_ENV_FILE="/etc/infoq-scaffold-ai/admin.env"
 DEPLOY_ROOT=""
 COMPOSE_CMD=()
 DEPLOY_ID="${DEPLOY_ID:-}"
@@ -101,7 +102,26 @@ require_runtime_env() {
 }
 
 require_personalization_env() {
-  require_env_vars INFOQ_ADMIN_USERNAME INFOQ_ADMIN_PASSWORD INFOQ_OSS_BUCKET
+  require_env_vars INFOQ_OSS_BUCKET
+}
+
+load_admin_env() {
+  local file="${INFOQ_ADMIN_ENV_FILE:-${DEFAULT_ADMIN_ENV_FILE}}"
+  local name value complete=false
+  if [[ ! -f "${file}" || -L "${file}" ]]; then
+    echo "[backend] 管理员凭据文件不存在或为符号链接: ${file}" >&2
+    exit 1
+  fi
+  while IFS= read -r -d '' name && IFS= read -r -d '' value; do
+    if [[ "${name}" == "INFOQ_ENV_LOAD_COMPLETE" ]]; then
+      complete=true
+    elif [[ "${name}" == "INFOQ_ADMIN_USERNAME" || "${name}" == "INFOQ_ADMIN_PASSWORD" ]]; then
+      export "${name}=${value}"
+    fi
+  done < <(node "${SCRIPT_DIR}/load-runtime-env.mjs" "${file}")
+  [[ "${complete}" == true ]] || { echo "[backend] 管理员凭据文件加载失败: ${file}" >&2; exit 1; }
+  export INFOQ_ADMIN_ENV_FILE="${file}"
+  require_env_vars INFOQ_ADMIN_USERNAME INFOQ_ADMIN_PASSWORD
 }
 
 sql_escape() {
@@ -562,10 +582,6 @@ public_base_is_https() {
   fi
 }
 
-admin_image() {
-  printf 'infoq/infoq-admin:%s' "$(backend_revision)"
-}
-
 sync_oss_config() {
   local access_key
   local secret_key
@@ -608,19 +624,13 @@ sync_oss_config() {
   echo "[backend] OSS 配置已同步: domain=${INFOQ_OSS_PUBLIC_ORIGIN%/}, bucket=${INFOQ_OSS_BUCKET}"
 }
 
-hash_admin_password() {
-  require_command docker
-  printf '%s' "${INFOQ_ADMIN_PASSWORD}" |
-    docker run --rm -i --network none --entrypoint java "$(admin_image)" -jar /infoq/server/app.jar --infoq-bcrypt-hash-stdin
-}
-
 sync_admin_credentials() {
   local reset_admin="${INFOQ_RESET_ADMIN:-0}"
   local current_user
-  local duplicate_count
-  local admin_user
-  local admin_hash
   local synced_count
+  local next_marker
+
+  load_admin_env
 
   current_user="$(mysql_query "SELECT user_name FROM infoq.sys_user WHERE user_id=1 AND del_flag='0';")"
   if [[ -z "${current_user}" ]]; then
@@ -633,26 +643,45 @@ sync_admin_credentials() {
     return
   fi
 
-  if [[ "${current_user}" != "admin" && "${current_user}" != "${INFOQ_ADMIN_USERNAME}" && "${reset_admin}" != "1" ]]; then
-    echo "[backend] 默认管理员账号已被修改为 ${current_user}，未设置 INFOQ_RESET_ADMIN=1，停止覆盖" >&2
+  if [[ "${reset_admin}" != "1" ]]; then
+    echo "[backend] 数据库管理员 ${current_user} 与 ${INFOQ_ADMIN_ENV_FILE} 不一致；如确需轮换，请使用 --reset-admin 或 INFOQ_RESET_ADMIN=1" >&2
     exit 1
   fi
 
-  admin_user="$(sql_escape "${INFOQ_ADMIN_USERNAME}")"
-  duplicate_count="$(mysql_query "SELECT COUNT(*) FROM infoq.sys_user WHERE user_name='${admin_user}' AND user_id<>1 AND del_flag='0';")"
-  if [[ "${duplicate_count}" != "0" ]]; then
-    echo "[backend] 管理员随机账号已被其他用户占用: ${INFOQ_ADMIN_USERNAME}" >&2
-    exit 1
+  if [[ -n "${INFOQ_ADMIN_SYNC_MARKER:-}" ]]; then
+    [[ ! -e "${INFOQ_ADMIN_SYNC_MARKER}" && ! -L "${INFOQ_ADMIN_SYNC_MARKER}" ]] || { echo "[backend] 管理员同步标记已存在，拒绝覆盖" >&2; exit 1; }
+    (umask 077; set -C; printf '%s\n' attempted > "${INFOQ_ADMIN_SYNC_MARKER}")
   fi
 
-  admin_hash="$(sql_escape "$(hash_admin_password)")"
-  mysql_exec_root "UPDATE infoq.sys_user SET user_name='${admin_user}', nick_name='系统管理员', password='${admin_hash}', update_by=-1, update_time=now() WHERE user_id=1 AND del_flag='0';"
-  synced_count="$(mysql_query "SELECT COUNT(*) FROM infoq.sys_user WHERE user_id=1 AND del_flag='0' AND user_name='${admin_user}' AND password='${admin_hash}';")"
+  if ! printf '%s' "${INFOQ_ADMIN_PASSWORD}" | compose run --rm --no-deps -T --entrypoint java infoq-admin -jar /infoq/server/app.jar --infoq-admin-reset-stdin "--infoq.admin.bootstrap.username=${INFOQ_ADMIN_USERNAME}"; then
+    echo "[backend] 管理员凭据重置失败" >&2
+    exit 1
+  fi
+  if [[ -n "${INFOQ_ADMIN_SYNC_MARKER:-}" ]]; then
+    next_marker="${INFOQ_ADMIN_SYNC_MARKER}.synchronized.$$"
+    (umask 077; set -C; printf '%s\n' synchronized > "${next_marker}")
+    mv -f "${next_marker}" "${INFOQ_ADMIN_SYNC_MARKER}"
+  fi
+  synced_count="$(mysql_query "SELECT COUNT(*) FROM infoq.sys_user WHERE user_id=1 AND del_flag='0' AND user_name='$(sql_escape "${INFOQ_ADMIN_USERNAME}")';")"
   if [[ "${synced_count}" != "1" ]]; then
     echo "[backend] 默认管理员账号同步校验失败: ${INFOQ_ADMIN_USERNAME}" >&2
     exit 1
   fi
   echo "[backend] 默认管理员账号已同步: ${INFOQ_ADMIN_USERNAME}"
+}
+
+disable_demo_accounts() {
+  local remaining
+  if [[ "${INFOQ_DEPLOY_MODE:-production}" != "production" ]]; then
+    return
+  fi
+  mysql_exec_root "UPDATE infoq.sys_user SET status='1', update_by=-1, update_time=now() WHERE user_name IN ('dept','owner') AND user_id<>1 AND del_flag='0';"
+  remaining="$(mysql_query "SELECT COUNT(*) FROM infoq.sys_user WHERE user_name IN ('dept','owner') AND user_id<>1 AND del_flag='0' AND status='0';")"
+  if [[ "${remaining}" != "0" ]]; then
+    echo "[backend] 生产演示账户禁用校验失败" >&2
+    exit 1
+  fi
+  echo "[backend] 生产演示账户已禁用: dept, owner"
 }
 
 ensure_minio_bucket() {
@@ -693,6 +722,7 @@ start_dependencies() {
   wait_for_mysql
   wait_for_redis
   ensure_database_initialized
+  disable_demo_accounts
   ensure_mysql_app_user
   ensure_minio_bucket
   sync_oss_config
@@ -700,6 +730,7 @@ start_dependencies() {
 
 deploy_backend() {
   require_runtime_env
+  load_admin_env
   require_personalization_env
   validate_docker_credential_helpers
   resolve_compose_command

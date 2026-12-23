@@ -296,9 +296,9 @@ replaceOrThrow(envExample, /^INFOQ_VERSION=\d+\.\d+\.\d+(?:-rc\d+)?$/mu, `INFOQ_
 for (const [filePath, description] of deployIdExampleFiles) {
   replaceDeployIdVersionExamples(filePath, description);
 }
-replaceOrThrow(composeFile, /(image:\s+infoq\/infoq-admin:)\d+\.\d+\.\d+(?:-rc[1-9]\d*)?(?=\s|$)/u, `$1${targetVersion}`, 'admin image tag');
-replaceOrThrow(composeFile, /(image:\s+infoq\/infoq-frontend-vue:)\d+\.\d+\.\d+(?:-rc[1-9]\d*)?(?=\s|$)/u, `$1${targetVersion}`, 'vue image tag');
-replaceOrThrow(composeFile, /(image:\s+infoq\/infoq-frontend-react:)\d+\.\d+\.\d+(?:-rc[1-9]\d*)?(?=\s|$)/u, `$1${targetVersion}`, 'react image tag');
+replaceOrThrow(composeFile, /(\$\{INFOQ_BACKEND_IMAGE:-ghcr.io\/luckykuang\/infoq-admin:\$\{INFOQ_IMAGE_TAG:-)\d+\.\d+\.\d+(?:-rc[1-9]\d*)?(\}\})/u, `$1${targetVersion}$2`, 'admin image tag');
+replaceOrThrow(composeFile, /(\$\{INFOQ_VUE_IMAGE:-ghcr.io\/luckykuang\/infoq-frontend-vue:\$\{INFOQ_IMAGE_TAG:-)\d+\.\d+\.\d+(?:-rc[1-9]\d*)?(\}\})/u, `$1${targetVersion}$2`, 'vue image tag');
+replaceOrThrow(composeFile, /(\$\{INFOQ_REACT_IMAGE:-ghcr.io\/luckykuang\/infoq-frontend-react:\$\{INFOQ_IMAGE_TAG:-)\d+\.\d+\.\d+(?:-rc[1-9]\d*)?(\}\})/u, `$1${targetVersion}$2`, 'react image tag');
 replaceOrThrow(springDocConfigTest, /(info\.setVersion\(")[^"]+("\);)/g, `$1${targetVersion}$2`, 'springdoc config test setVersion');
 replaceOrThrow(springDocConfigTest, /(assertEquals\(")[^"]+(",\s*openAPI\.getInfo\(\)\.getVersion\(\)\);)/g, `$1${targetVersion}$2`, 'springdoc config test assert');
 replaceOrThrow(springDocPropertiesTest, /(info\.setVersion\(")[^"]+("\);)/g, `$1${targetVersion}$2`, 'springdoc properties test setVersion');
@@ -318,9 +318,9 @@ assertContainsFixed(envExample, `INFOQ_VERSION=${targetVersion}`, 'environment t
 for (const [filePath, description] of deployIdExampleFiles) {
   assertDeployIdVersionExamples(filePath, description);
 }
-assertContainsFixed(composeFile, `image: infoq/infoq-admin:${targetVersion}`, 'admin image tag');
-assertContainsFixed(composeFile, `image: infoq/infoq-frontend-vue:${targetVersion}`, 'vue image tag');
-assertContainsFixed(composeFile, `image: infoq/infoq-frontend-react:${targetVersion}`, 'react image tag');
+assertContainsFixed(composeFile, `image: \${INFOQ_BACKEND_IMAGE:-ghcr.io/luckykuang/infoq-admin:\${INFOQ_IMAGE_TAG:-${targetVersion}}}`, 'admin image tag');
+assertContainsFixed(composeFile, `image: \${INFOQ_VUE_IMAGE:-ghcr.io/luckykuang/infoq-frontend-vue:\${INFOQ_IMAGE_TAG:-${targetVersion}}}`, 'vue image tag');
+assertContainsFixed(composeFile, `image: \${INFOQ_REACT_IMAGE:-ghcr.io/luckykuang/infoq-frontend-react:\${INFOQ_IMAGE_TAG:-${targetVersion}}}`, 'react image tag');
 assertContainsFixed(springDocConfigTest, `info.setVersion("${targetVersion}");`, 'springdoc config test setVersion');
 assertContainsFixed(springDocConfigTest, `assertEquals("${targetVersion}", openAPI.getInfo().getVersion());`, 'springdoc config test assert');
 assertContainsFixed(springDocPropertiesTest, `info.setVersion("${targetVersion}");`, 'springdoc properties test setVersion');

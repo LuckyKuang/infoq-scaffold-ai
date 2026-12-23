@@ -208,4 +208,4 @@ jobs:
           ${{ matrix.checks }}
 
       - name: Verify actual isolated artifact keys and provenance
-        run: node tools/production_config.mjs check-artifact --dir ${{ matrix.workspace }}/dist --env-file "${{ github.workspace }}/tmp/production-readiness/ci-${{ matrix.name }}/production.env" --allow-isolated
+        run: node tools/production_config.mjs check-artifact --dir ${{ matrix.workspace }}/dist

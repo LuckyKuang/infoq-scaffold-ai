@@ -101,6 +101,8 @@
 </template>
 
 <script setup lang="ts">
+import { runtimeConfig } from '@/config/runtime';
+
 import { checkInviteCode, getCodeImg, register, sendEmailCode } from '@/api/login';
 import { RegisterForm } from '@/api/types';
 import { to } from 'await-to-js';
@@ -109,7 +111,7 @@ import { validEmail } from '@/utils/validate';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
-const title = import.meta.env.VITE_APP_TITLE;
+const title = runtimeConfig.title;
 const router = useRouter();
 
 const { t } = useI18n();

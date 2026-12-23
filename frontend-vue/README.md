@@ -58,9 +58,9 @@
 
 从仓库根目录执行 `pnpm --dir frontend-vue install`、`pnpm --dir frontend-vue run dev`；Node 使用 `26.15.1`，pnpm 使用根 `packageManager` 固定版本。开发服务默认端口 `80`、代理后端 `8080`；端口覆盖与测试命令见 [本层规约](./AGENTS.md) 和 [测试政策](../docs/TESTING.md)。
 
-Windows 可直接使用上面的 pnpm 命令。`bin/package.bat`、`bin/run-web.bat`、`bin/build.bat` 分别包装冻结 lockfile 安装、开发服务和生产构建，会切换到工作区并保留 pnpm 退出码；先安装基线 Node/pnpm，构建前准备下述 RSA 配置。本轮静态核对了这些批处理入口，尚未在 Windows 实机执行。
+Windows 可直接使用上面的 pnpm 命令。`bin/package.bat`、`bin/run-web.bat`、`bin/build.bat` 分别包装冻结 lockfile 安装、开发服务和生产构建，会切换到工作区并保留 pnpm 退出码；先安装基线 Node/pnpm；production 批处理不读取目标环境 RSA。本轮静态核对了这些批处理入口，尚未在 Windows 实机执行。
 
-`VITE_APP_ENCRYPT=true` 时，dev/build 进程必须取得与目标后端对应的 `VITE_APP_RSA_PUBLIC_KEY` / `VITE_APP_RSA_PRIVATE_KEY`。浏览器中的私钥不能保护服务端秘密，生产仍须 HTTPS 与受控凭据。构建前执行 `node tools/validate_utf8.mjs`。
+`VITE_APP_ENCRYPT=true` 的本地 dev 进程需要与后端对应的 `VITE_APP_RSA_PUBLIC_KEY` / `VITE_APP_RSA_PRIVATE_KEY`。production 构建保持环境无关，不读取生产 RSA，也不内嵌 `config.js`；部署期从受控 `INFOQ_ENV_FILE` 渲染 `/vue/config.js`。浏览器中的协议私钥不能保护服务端秘密，生产仍须 HTTPS；后端请求私钥不得进入浏览器。
 
 Vue Router history 与 Vite 的 `BASE_URL` 一致，支持根及 `/vue/` 等受控子路径。密码/OAuth 登录、回调和身份绑定统一验证站内回跳；API 使用无 origin、带当前前缀一次的浏览器路径，应用内导航由 Router base 生成最终地址。空值、数组、错码、协议相对路径、反斜杠、控制字符和点段在登录/授权/ticket 兑换前明确拒绝；安全 query/hash 保留原编码。真实 Provider、目标 Linux nginx 与生产登录仍需分别验收，构建或 HTTP 替身不能替代这些证据。具体边界见 [测试政策](../docs/TESTING.md) 第 6.5–6.6 节。
 

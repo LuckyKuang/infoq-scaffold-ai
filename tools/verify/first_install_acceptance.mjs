@@ -58,7 +58,7 @@ export function assertOwnedContainers(containers, {project, root, complete = fal
     if (labels['com.docker.compose.project'] !== project || !services.includes(service) || observed.has(service) || !/^[a-f0-9]{64}$/u.test(container.Id || '') || !/^sha256:[a-f0-9]{64}$/u.test(container.Image || '')) throw new Error('容器归属/服务/不可变身份不符，拒绝接管或清理');
     observed.add(service);
     for (const mount of container.Mounts || []) {
-      if (mount.Type === 'bind' && mount.RW && (path.resolve(mount.Source) !== mount.Source || !mount.Source.startsWith(`${root}${path.sep}`))) throw new Error('可写 bind 越过本轮部署根，拒绝接管或清理');
+      if (mount.Type === 'bind' && mount.RW && (path.posix.resolve(mount.Source) !== mount.Source || !mount.Source.startsWith(`${path.posix.normalize(root).replace(/\/$/u, '')}/`))) throw new Error('可写 bind 越过本轮部署根，拒绝接管或清理');
     }
   }
   if (complete && (observed.size !== services.length || containers.some(c => !c.State?.Running))) throw new Error('首次安装未使七个真实服务全部运行');
@@ -185,6 +185,7 @@ export async function firstInstallAcceptance(args) {
   try {
     state.status = 'running'; state.stage = 'install'; update();
     await runInstallShell(path.join(repo, 'deploy/install.sh'), {env: childEnv, logFile, secrets: secretValues, signal: abort.signal, onPid: pid => { state.childPid = pid; update(); }});
+    Object.assign(env, readProductionConfig(path.join(env.INFOQ_CONFIG_DIR, 'admin.env')));
     state.checks.directInstall = 'passed: no prior prepare, no Compose rewrite, native bind'; state.stage = 'readiness'; update();
     const containers = await inspect(true);
     await run(compose('up', '-d', '--no-build', '--no-recreate', '--wait', '--wait-timeout', '180'), {timeoutMs: 240000});

@@ -148,11 +148,11 @@ node skills/test-cli/scripts/run_admin_e2e.mjs --client react --route-limit 3 --
 
 ### 6.4 lint 与生产构建
 
-构建前执行编码门禁。production build 默认严格：通过 `INFOQ_PRODUCTION_CONFIG_FILE` 指定绝对路径的受控文件（Unix owner-only），包含 `VITE_APP_ENCRYPT=true` 与四项 RSA；请求公钥对应 `INFOQ_API_REQUEST_PRIVATE_KEY`，响应私钥对应 `INFOQ_API_RESPONSE_PUBLIC_KEY`，两组独立且至少2048位。不要在缺失密钥时关闭加密。真实密钥不写进仓库内 env 模板、命令行或日志；格式通过也不能证明目标环境已完成凭据替换。
+生产构建是通用的：Vue/React 不读取目标环境 RSA/env，不把 `config.js` 打进镜像。构建后检查 `production-build.json` 的运行时配置标记、固定 context path、入口完整和禁止内置配置。构建前仍需执行编码门禁；真实加密与登录在部署后由受控 `INFOQ_ENV_FILE` 渲染 `config.js` 验证，不能用测试 fixture 或仓库示例密钥替代生产凭据。
 
 ```bash
 node tools/validate_utf8.mjs
-node tools/production_config.mjs check --scope frontend
+node deploy/bin/test-runtime-config.mjs
 pnpm --dir frontend-vue run lint:eslint
 pnpm --dir frontend-vue run build:prod
 pnpm --dir frontend-react run lint
@@ -161,8 +161,7 @@ node tools/production_config.mjs check-artifact --dir frontend-vue/dist
 node tools/production_config.mjs check-artifact --dir frontend-react/dist
 ```
 
-以上命令在已设置 `INFOQ_PRODUCTION_CONFIG_FILE` 的同一受控环境执行。纯本地/CI 构建验证可先用 `node tools/production_fixture.mjs --output-dir tmp/production-readiness/<唯一目录>` 生成临时独立密钥和证书，再把输出的配置路径设入该变量。此类产物记录 `isolated-test`、`deployable=false`，检查时须显式 `--allow-isolated`，不能用于 Release；实际加密构建仍完整执行。Docker 使用 `production_config` BuildKit secret，不能把后端私钥传普通 build ARG。
-
+Docker 排障可单独构建通用镜像，但不得把后端私钥、生产 RSA 或目标环境配置作为 ARG/ENV/secret 烘焙进去。运行时 `config.js` 由 `deploy/bin/render-runtime-config.mjs` 从受控文件生成并以只读卷挂载；部署后必须验证前端入口、登录、请求/响应加解密、会话恢复和 HTTPS。
 ### 6.5 当前自动化边界与交付证据
 
 - `generate-case-matrix.mjs` 生成设计清单，不执行测试；默认更新 `docs/testing/`。审计预览用 `--output-dir tmp/test-cli/matrix-preview`，确认变更后才更新受管产物。`gaps.md` 只报告静态组件/菜单匹配缺口，不代表完整运行态覆盖率。

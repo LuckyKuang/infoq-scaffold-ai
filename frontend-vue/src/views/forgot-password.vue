@@ -61,6 +61,8 @@
 </template>
 
 <script setup lang="ts">
+import { runtimeConfig } from '@/config/runtime';
+
 import { forgotPassword, getCodeImg, sendEmailCode } from '@/api/login';
 import type { ForgotPasswordForm } from '@/api/types';
 import { validEmail } from '@/utils/validate';
@@ -69,7 +71,7 @@ import { useI18n } from 'vue-i18n';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
-const title = import.meta.env.VITE_APP_TITLE;
+const title = runtimeConfig.title;
 const router = useRouter();
 const { t } = useI18n();
 const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;

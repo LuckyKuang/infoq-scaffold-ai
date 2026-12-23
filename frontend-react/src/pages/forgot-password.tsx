@@ -1,3 +1,4 @@
+import { runtimeConfig } from '@/config/runtime';
 import { App, Button, Form, Input } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -19,7 +20,7 @@ export default function ForgotPasswordPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { message } = App.useApp();
-  const title = import.meta.env.VITE_APP_TITLE || t('login.title');
+  const title = runtimeConfig.title || t('login.title');
   const authIconStyle = { color: '#bfbfbf' };
 
   const getCode = useCallback(async () => {

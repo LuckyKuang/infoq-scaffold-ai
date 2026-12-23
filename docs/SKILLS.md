@@ -167,7 +167,7 @@ SQL、数据库、Redis、数据修复、迁移、测试数据维护和 API/UI/D
 - macOS 需要完整栈时使用 Colima + Docker；Apple container 仅启动 MySQL、Redis 和后端，默认端口 `19090`，只操作 `infoq-apple*` 资源。Apple 细节见 `skills/deploy-cli/references/apple-containers.md`。
 - Windows 必须在 WSL2 Debian/Ubuntu 内执行；Linux 使用本地 Docker。Docker 细节见 `skills/deploy-cli/references/docker.md` 与 `deploy/VERIFICATION.md`。
 - Apple 环境文件默认 `deploy/.env`，可通过 `INFOQ_ENV_FILE` 覆盖；Docker 环境文件是 `INFOQ_ENV_FILE`（默认 `/etc/infoq-scaffold-ai/deploy.env`）。
-- 生产基线为 Linux Docker，安装前须提供受控配置；`tools/production_config.mjs` 默认严格核独立凭据、两组2048位以上 RSA、双域 TLS 和路径。`INFOQ_PRODUCTION_CONFIG_FILE` 用于构建与运行时同源注入，前端使用 `production_config` BuildKit secret；Apple 本地栈须显式 `INFOQ_DEPLOY_MODE=development`。
+- 生产基线为 Linux Docker，安装前须提供受控配置；`tools/production_config.mjs` 默认严格核独立凭据、两组至少 2048 位 RSA、双域 TLS 和路径。Vue/React 镜像是通用的，部署期从 `INFOQ_ENV_FILE` 渲染 `config.js` 并以只读卷挂载；不得把生产 RSA 或目标环境配置烘焙进镜像。管理员首次安装随机生成到独立 `admin.env`，普通升级复用，只有显式重置才轮换。Apple 本地栈须显式 `INFOQ_DEPLOY_MODE=development`。
 - 生产 gateway 提供 HTTPS，基础设施与应用直连端口默认 loopback；S3 私有 URL 使用独立 OSS origin 并保留 Host/原签名路径。`all` 的 smoke 路径使用受控 `INFOQ_VUE_CONTEXT_PATH` / `INFOQ_REACT_CONTEXT_PATH`，默认 `/vue/` / `/react/`。
 - 默认或显式环境文件不存在时立即失败，不隐式退回示例配置。目录权限、归属标记、Redis 凭据和卸载前置核验见 [部署生命周期](../deploy/DEPLOYMENT_LIFECYCLE.md)；已有目录不会自动迁移权限或认领，须先核对备份、实际挂载和容器用户。
 - Node 入口在 macOS 固定选择 Apple，在 Linux/WSL2 选择 Docker，没有 `--runtime`。macOS Colima 使用底层部署脚本，不调用该入口管理 Docker 栈。
@@ -210,7 +210,7 @@ SQL、数据库、Redis、数据修复、迁移、测试数据维护和 API/UI/D
 - tag 必须在干净工作区且 `HEAD == origin/<default>` 时创建，已存在的 tag 拒绝复用；预览 fetch 使用 `--no-tags`，不隐式创建本地 tag。Git 与 gh 仓库目标绑定规则与 push 相同；`--json` 仅用于 `plan`。Release 已存在时 `publish` 失败（更新说明用 `gh release edit`）。
 - 远程写操作默认 dry-run，只有 `--execute` 才创建/推送 tag 或发布 Release；本地 `bump` 是版本文件写入，不受远程预览默认值保护。受管文件清单见 `skills/release-cli/references/targets.md`。
 - 版本支持 `x.y.z` 或 `x.y.z-rcN`，N>0 且无前导零，RC 编号按数值排序，正式版高于同基线全部 RC；精确 tag 为 `v<version>`。推送 tag 会触发 Release workflow，应先等待工作流结束，再验证 Release；不要同时执行手工 `publish`。只有已明确不由工作流发布的独立场景才使用 `publish --version <version> --execute`，该命令不构建或上传发布资产。
-- RC 只发布源码归档，标记 prerelease、非 Latest、无附加资产，不读取生产构建 secret；正式版 workflow 将 `backend-jar`、`vue-dist`、`react-dist` artifact 下载到独立目录，发布前通过 `verify_release_assets.mjs` 校验各自恰好对应一个非空普通文件：`infoq-admin.jar`、`vue-dist.tar.gz`、`react-dist.tar.gz`，防止合并目录覆盖重名产物；该门禁不验证资产内容、签名或生产配置。
+- RC 只发布源码归档，标记 prerelease、非 Latest、无附加资产，不读取生产构建凭据；正式版 workflow 构建并推送后端/Vue/React 的 `linux/amd64,linux/arm64` 通用镜像，并发布 `infoq-admin.jar`、`infoq-deploy-<version>.tar.gz`、`SHA256SUMS`。`verify_release_assets.mjs` 要求精确三件非空普通文件，重新计算并核对 jar/部署包 SHA256；该门禁不验证签名或生产健康。
 - `verify` 核对工作区版本、tag 提交与 HEAD、draft/渠道、RC 非 Latest 且资产为空，或正式三件非空资产的元数据；不验证下载内容、签名或生产健康。还须核对候选 SHA 的 CI、审批与 Release workflow 结论；不能作为完整生产验收。
 
 ### 8.9 域外能力（不在 `skills/` 下的验证与运维）
@@ -352,17 +352,16 @@ node tools/run-env.mjs INFOQ_LOG_PATH=tmp/plugin-check/logs -- java -jar backend
 
 以上会启动真实 Java 进程并访问所选 profile 的依赖，只可对已授权隔离环境运行，结束后关闭自己启动的进程。PATH 中的 `java` 需为 25；此示例显式关闭解密，直接访问它的内部 smoke 检查器须选择 `LOGIN_MODE=plain`，失败不得自动切换协议。使用 `run_smoke.mjs` 自管实例时另按其帮助选择登录模式，不复用该手工进程。
 
-前端编译（先按 `DEV_GUIDE.md` 设置 `INFOQ_PRODUCTION_CONFIG_FILE`，使用匹配后端的两组独立受控 RSA）：
+前端编译是通用的，不读取目标环境 RSA，也不内嵌 `config.js`：
 
 ```bash
-node tools/production_config.mjs check --scope frontend
 pnpm --dir frontend-vue run build:prod
 pnpm --dir frontend-react run build:prod
 node tools/production_config.mjs check-artifact --dir frontend-vue/dist
 node tools/production_config.mjs check-artifact --dir frontend-react/dist
 ```
 
-隔离 CI fixture 仍执行严格加密构建，但 metadata 标记 `deployable=false`，产物检查须显式 `--allow-isolated`，不能用于 Release。前端协议私钥在浏览器可见，后端请求私钥不得进入构建层或前端产物。
+构建 metadata 必须标记 `runtimeConfig=true`、context path 固定且不得包含运行时配置。部署后用受控 `INFOQ_ENV_FILE` 运行 `node deploy/bin/render-runtime-config.mjs render --execute`，再验证登录、请求/响应加解密、会话恢复与 HTTPS。浏览器协议材料不能替代 HTTPS，后端请求私钥不得进入前端产物或镜像。
 
 ### 9.8 维护约定
 

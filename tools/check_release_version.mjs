@@ -98,9 +98,9 @@ function collectSources() {
     ['README_ZH_TW.md version badge', badgeVersion(readmeZhTw, 'README_ZH_TW badge')],
     ['deploy/.env.example INFOQ_VERSION', firstMatch(envExample, /^INFOQ_VERSION=([^\s#]+)/mu, 'INFOQ_VERSION')],
     ['deploy/DOCKER.md baseline', firstMatch(dockerDoc, /当前文档对应项目基线版本为 `([^`]+)`/u, 'DOCKER.md baseline')],
-    ['deploy/docker/docker-compose.yml infoq-admin tag', firstMatch(compose, /image:\s+infoq\/infoq-admin:([^\s]+)/u, 'admin image tag')],
-    ['deploy/docker/docker-compose.yml vue tag', firstMatch(compose, /image:\s+infoq\/infoq-frontend-vue:([^\s]+)/u, 'vue image tag')],
-    ['deploy/docker/docker-compose.yml react tag', firstMatch(compose, /image:\s+infoq\/infoq-frontend-react:([^\s]+)/u, 'react image tag')],
+    ['deploy/docker/docker-compose.yml infoq-admin tag', firstMatch(compose, /image:\s+\$\{INFOQ_BACKEND_IMAGE:-ghcr.io\/luckykuang\/infoq-admin:\$\{INFOQ_IMAGE_TAG:-([^}]+)\}\}/u, 'admin image tag')],
+    ['deploy/docker/docker-compose.yml vue tag', firstMatch(compose, /image:\s+\$\{INFOQ_VUE_IMAGE:-ghcr.io\/luckykuang\/infoq-frontend-vue:\$\{INFOQ_IMAGE_TAG:-([^}]+)\}\}/u, 'vue image tag')],
+    ['deploy/docker/docker-compose.yml react tag', firstMatch(compose, /image:\s+\$\{INFOQ_REACT_IMAGE:-ghcr.io\/luckykuang\/infoq-frontend-react:\$\{INFOQ_IMAGE_TAG:-([^}]+)\}\}/u, 'react image tag')],
   ]);
 }
 

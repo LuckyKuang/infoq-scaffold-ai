@@ -217,6 +217,11 @@ render_nginx_conf() {
     node "${SCRIPT_DIR}/render-gateway.mjs" render --execute
 }
 
+render_runtime_configs() {
+  INFOQ_DEPLOY_ROOT="${DEPLOY_ROOT}" INFOQ_FRONTEND_TARGET="${FRONTEND_TARGET}" \
+    node "${SCRIPT_DIR}/render-runtime-config.mjs" render --execute
+}
+
 prepare_dirs() {
   DEPLOY_ROOT="${DEPLOY_ROOT%/}"
   local dirs=(
@@ -242,26 +247,19 @@ prepare_dirs() {
 
   deploy_assert_file_target "${DEPLOY_ROOT}/nginx/conf/nginx.conf"
   render_nginx_conf
+  render_runtime_configs
   echo "[frontend] 使用部署根目录: ${DEPLOY_ROOT}"
   echo "[frontend] 目标前端: ${FRONTEND_TARGET}"
   echo "[frontend] 目录和 nginx.conf 已准备完成"
 }
 
 build_frontends() {
-  local service config_digest current_digest
-
+  local service
   validate_docker_credential_helpers
   resolve_compose_command
-  config_digest="$(node "${REPO_ROOT}/tools/production_config.mjs" frontend-cache-key)"
-  export INFOQ_FRONTEND_CONFIG_DIGEST="${config_digest}"
   for service in "${TARGET_FRONTEND_SERVICES[@]}"; do
-    echo "[frontend] 构建前端镜像: ${service}"
+    echo "[frontend] 构建通用前端镜像: ${service}"
     compose build "${service}"
-    current_digest="$(node "${REPO_ROOT}/tools/production_config.mjs" frontend-cache-key)"
-    if [[ "${current_digest}" != "${config_digest}" ]]; then
-      echo "[frontend] 受控浏览器配置在构建期间发生变化；停止部署，请使用同一份稳定配置重新构建" >&2
-      exit 1
-    fi
   done
 }
 
@@ -295,7 +293,11 @@ deploy_frontends() {
     echo "[frontend] 网关入口: ${public_base_url}/vue/、${public_base_url}/react/、${public_base_url}/console-oss/ 和 ${INFOQ_OSS_PUBLIC_ORIGIN}/"
     echo "[frontend] 直连端口: Vue=9091 React=9092"
   else
-    echo "[frontend] 网关入口: ${public_base_url}/、${public_base_url}/console-oss/ 和 ${INFOQ_OSS_PUBLIC_ORIGIN}/"
+    if [[ "${FRONTEND_TARGET}" == "vue" ]]; then
+      echo "[frontend] 网关入口: ${public_base_url}${INFOQ_VUE_CONTEXT_PATH:-/vue/}、${public_base_url}/console-oss/ 和 ${INFOQ_OSS_PUBLIC_ORIGIN}/"
+    else
+      echo "[frontend] 网关入口: ${public_base_url}${INFOQ_REACT_CONTEXT_PATH:-/react/}、${public_base_url}/console-oss/ 和 ${INFOQ_OSS_PUBLIC_ORIGIN}/"
+    fi
     echo "[frontend] 已安装前端: ${TARGET_FRONTEND_LABEL}"
   fi
 }

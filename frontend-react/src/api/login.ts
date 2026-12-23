@@ -1,3 +1,4 @@
+import { runtimeConfig } from '@/config/runtime';
 import request from '@/utils/request';
 import type {
   ApiResponse,
@@ -14,7 +15,7 @@ import type {
 import type { UserInfo } from '@/api/system/user/types';
 
 // pc端固定客户端授权id
-const clientId = import.meta.env.VITE_APP_CLIENT_ID;
+const clientId = runtimeConfig.clientId;
 
 /**
  * @param data {LoginData}

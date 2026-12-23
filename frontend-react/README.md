@@ -60,7 +60,7 @@
 
 从仓库根目录执行 `pnpm --dir frontend-react install`、`pnpm --dir frontend-react run dev`；Node 使用 `26.15.1`，pnpm 使用根 `packageManager` 固定版本。开发服务默认端口 `80`、代理后端 `8080`；端口覆盖与测试命令见 [本层规约](./AGENTS.md) 和 [测试政策](../docs/TESTING.md)。
 
-`VITE_APP_ENCRYPT=true` 时，dev/build 进程必须取得与目标后端对应的 `VITE_APP_RSA_PUBLIC_KEY` / `VITE_APP_RSA_PRIVATE_KEY`。浏览器中的私钥不能保护服务端秘密，生产仍须 HTTPS 与受控凭据。构建前执行 `node tools/validate_utf8.mjs`。
+`VITE_APP_ENCRYPT=true` 的本地 dev 进程需要与后端对应的 `VITE_APP_RSA_PUBLIC_KEY` / `VITE_APP_RSA_PRIVATE_KEY`。production 构建保持环境无关，不读取生产 RSA，也不内嵌 `config.js`；部署期从受控 `INFOQ_ENV_FILE` 渲染 `/react/config.js`。浏览器中的协议私钥不能保护服务端秘密，生产仍须 HTTPS；后端请求私钥不得进入浏览器。
 
 `BrowserRouter.basename` 与 Vite `BASE_URL` 一致，支持根及 `/react/` 等受控子路径。密码/OAuth 登录、回调和身份绑定共享安全回跳边界；API 使用无 origin、带前缀一次的站内路径，应用内导航由 Router base 生成浏览器地址。非法编码、协议相对路径、反斜杠、控制字符、点段和重复参数在登录/授权/ticket 兑换前明确拒绝，正常 query/hash 不二次解码。真实 Provider、目标 Linux nginx 与生产登录仍需分别验收，构建或 HTTP 替身不能替代这些证据。具体边界见 [测试政策](../docs/TESTING.md) 第 6.5–6.6 节。
 

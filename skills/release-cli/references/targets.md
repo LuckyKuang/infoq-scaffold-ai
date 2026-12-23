@@ -25,9 +25,9 @@
 - `deploy/.env.example`
   - `INFOQ_VERSION=x.y.z`，与版本一致性门禁的模板来源同步
 - `deploy/docker/docker-compose.yml`
-  - `infoq/infoq-admin:x.y.z`
-  - `infoq/infoq-frontend-vue:x.y.z`
-  - `infoq/infoq-frontend-react:x.y.z`
+  - `${INFOQ_BACKEND_IMAGE:-ghcr.io/luckykuang/infoq-admin:${INFOQ_IMAGE_TAG:-x.y.z}}`
+  - `${INFOQ_VUE_IMAGE:-ghcr.io/luckykuang/infoq-frontend-vue:${INFOQ_IMAGE_TAG:-x.y.z}}`
+  - `${INFOQ_REACT_IMAGE:-ghcr.io/luckykuang/infoq-frontend-react:${INFOQ_IMAGE_TAG:-x.y.z}}`
 - `backend/infoq-admin/src/main/resources/application.yml`
   - `DEPLOY_ID` 注释示例中的 `x.y.z-YYYYMMDDHHMMSS` 版本前缀
 - `backend/infoq-admin/src/main/resources/application-prod.yml`

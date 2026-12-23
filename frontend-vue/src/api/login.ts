@@ -1,3 +1,4 @@
+import { runtimeConfig } from '@/config/runtime';
 import request from '@/utils/request';
 import type {
   ApiResponse,
@@ -14,7 +15,7 @@ import type {
 import { UserInfo } from '@/api/system/user/types';
 
 // pc端固定客户端授权id
-const clientId = import.meta.env.VITE_APP_CLIENT_ID;
+const clientId = runtimeConfig.clientId;
 
 export class BrowserSessionError extends Error {
   constructor(
@@ -43,7 +44,7 @@ const runBrowserSession = <T>(operation: () => Promise<T>): Promise<T> => {
 
 // 独立于普通 Bearer 拦截器：恢复资源不缓存请求，也不触发 401 注销循环。
 const browserSessionRequest = async <T>(method: string, csrf?: string, bearer?: string, suffix = ''): Promise<T> => {
-  const apiPrefix = import.meta.env.VITE_APP_BASE_API;
+  const apiPrefix = runtimeConfig.apiBase;
   if (!/^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(apiPrefix)) {
     throw new BrowserSessionError(400, '浏览器会话必须通过规范的同源 API 前缀访问');
   }
@@ -248,7 +249,7 @@ export function forgotPassword(data: ForgotPasswordForm): Promise<ApiResult> {
  * 注销
  */
 export async function logout(token: string): Promise<void> {
-  const apiPrefix = import.meta.env.VITE_APP_BASE_API;
+  const apiPrefix = runtimeConfig.apiBase;
   if (!/^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(apiPrefix)) throw new Error('会话撤销必须通过规范的同源 API 前缀访问');
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 50000);

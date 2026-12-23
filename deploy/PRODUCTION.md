@@ -4,7 +4,7 @@ Linux Docker Engine + Compose v2 是生产验收基线。以下仓库工具能�
 
 ## 受控配置与实际运行注入
 
-使用绝对路径的 `INFOQ_ENV_FILE`，文件权限 `0600`；生产 `INFOQ_PRODUCTION_CONFIG_FILE` 指向同一文件（环境与 credentials.txt 不得同路径），安装器、部署、预检与 BuildKit 使用同源配置。helper 将文件当作 dotenv 数据解析，经私有 NUL pipe 导出，不执行其中 shell 表达式。环境文件覆盖调用环境中的同名配置；不使用 `set -x` 或打印文件诊断。
+使用绝对路径的 `INFOQ_ENV_FILE`，文件权限 `0600`；生产 `INFOQ_PRODUCTION_CONFIG_FILE` 指向同一文件（环境与 credentials.txt 不得同路径），安装器、部署、预检、后端配置与前端 `config.js` 渲染使用同源配置。helper 将文件当作 dotenv 数据解析，经私有 NUL pipe 导出，不执行其中 shell 表达式。前端通用镜像不读取或内置这些运行时值；环境文件覆盖调用环境中的同名配置，不使用 `set -x` 或打印文件诊断。
 
 必须提供独立强凭据、`VITE_APP_ENCRYPT=true`、两组独立 RSA（至少 2048 位）、应用与 OSS 的独立 HTTPS 域名、证书及私钥。`deploy/.env.example` 仅列输入，示例值会被拒绝。生产预检：
 
@@ -18,7 +18,7 @@ node tools/production_config.mjs check --scope deploy --env-file /etc/infoq-scaf
 
 `managed-security.yml` 是 helper 生成且最后载入的 Spring 配置，只有环境占位符，权限 `0600`；它将经校验 DB/Redis/token/RSA 注入运行配置，覆盖旧应用配置中的同名值。两组 RSA 的方向是：前端请求公钥 `VITE_APP_RSA_PUBLIC_KEY` ↔ 后端请求私钥 `INFOQ_API_REQUEST_PRIVATE_KEY`；前端响应私钥 `VITE_APP_RSA_PRIVATE_KEY` ↔ 后端响应公钥 `INFOQ_API_RESPONSE_PUBLIC_KEY`。后端请求私钥不会注入前端构建产物；前端协议私钥仍会进入浏览器，公网必须 HTTPS。应用 `start/restart` 保留部署批次并重建应用容器，使 env 与启动时 OSS 缓存同步，不改数据卷。
 
-双端 `all` 允许安全的不同 context path（默认 `/vue/`、`/react/`），builder、网关和 OAuth callback map 使用同源值。单端使用 `/`；生产管理页面仍须通过网关访问。
+双端 `all` 允许安全的不同 context path（默认 `/vue/`、`/react/`），单端固定使用对应管理端的 context path；builder、网关和 OAuth callback map 必须使用同源值，生产管理页面仍须通过网关访问。
 
 ## 浏览器会话与同源代理配置
 

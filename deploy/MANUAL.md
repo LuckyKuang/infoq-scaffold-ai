@@ -41,8 +41,8 @@ release-bundle/
 ├── ip2region/
 │   └── ip2region_v6.xdb
 ├── frontend/
-│   ├── vue-dist/
-│   └── react-dist/
+│   ├── vue/    # 通用 dist 内容 + 部署期 config.js
+│   └── react/  # 通用 dist 内容 + 部署期 config.js
 ├── systemd/
 │   └── infoq-admin.service
 └── nginx/
@@ -140,7 +140,7 @@ spring.servlet.multipart.location: /your/path/server/temp
 )
 ```
 
-已有环境不得重新导入基线或盲跑全部增量；先备份并按 [DATA-OPS.md](../docs/DATA-OPS.md) 确认已应用状态、仅执行缺失迁移及其回滚条件。多节点滚动发布前必须先完成增量 SQL；当前版本至少应校验 `sys_job`、`QRTZ_LOCKS`、`sys_oauth_provider`、`sys_oauth_identity`，以及 `sys_client` 中 `e5cd7e4891bf95d1d19206ce24a7b32e` 客户端包含 `oauth` 授权类型。创建最小权限应用账号并将独立受控凭据写入外部配置；本手动流程不会像安装器那样自动替换基线管理员和 OSS 凭据，必须另外完成并验证。
+已有环境不得重新导入基线或盲跑全部增量；先备份并按 [DATA-OPS.md](../docs/DATA-OPS.md) 确认已应用状态、仅执行缺失迁移及其回滚条件。多节点滚动发布前必须先完成增量 SQL；当前版本至少应校验 `sys_job`、`QRTZ_LOCKS`、`sys_oauth_provider`、`sys_oauth_identity`，以及 `sys_client` 中 `e5cd7e4891bf95d1d19206ce24a7b32e` 客户端包含 `oauth` 授权类型。创建最小权限应用账号并将独立受控凭据写入外部配置；本手动流程不会像安装器那样自动替换基线管理员和 OSS 凭据。数据库与 Redis 就绪后，必须生成独立随机管理员用户名/密码，并通过 `--infoq-admin-reset-stdin` 与 `--infoq.admin.bootstrap.username=<random-name>` 让密码从 stdin 更新 `sys_user.user_id=1`，再做真实登录和旧会话失效验证；不得保留示例管理员。
 
 ### 3.5 启动后端
 
@@ -209,61 +209,36 @@ tail -n 200 /infoq/server/logs/console.log
 
 ## 4. 前端部署
 
-### 4.1 构建 Vue 管理端
+Vue/React 的生产构建保持环境无关，默认 context 分别为 `/vue/`、`/react/`：
 
 ```bash
 pnpm --dir frontend-vue install --frozen-lockfile
-VITE_APP_CONTEXT_PATH=/vue/ pnpm --dir frontend-vue run build:prod
-```
-
-构建产物目录：`frontend-vue/dist/`。
-
-### 4.2 构建 React 管理端
-
-```bash
+pnpm --dir frontend-vue run build:prod
 pnpm --dir frontend-react install --frozen-lockfile
-VITE_APP_CONTEXT_PATH=/react/ pnpm --dir frontend-react run build:prod
+pnpm --dir frontend-react run build:prod
 ```
 
-构建产物目录：`frontend-react/dist/`。
-
-### 4.3 准备静态资源目录
-
-推荐目录：
+构建产物分别为 `frontend-vue/dist/` 与 `frontend-react/dist/`。推荐目录：
 
 ```bash
 mkdir -p /infoq/nginx/html/vue
 mkdir -p /infoq/nginx/html/react
 mkdir -p /infoq/nginx/log
 mkdir -p /infoq/nginx/conf
+cp -R frontend-vue/dist/. /infoq/nginx/html/vue/
+cp -R frontend-react/dist/. /infoq/nginx/html/react/
 ```
 
-复制构建产物：
+浏览器配置不能固化在镜像或 `dist`。用受控 `INFOQ_ENV_FILE` 渲染 `config.js`；以下命令只在 `/infoq/nginx/html/vue/config.js`、`/react/config.js` 生成白名单运行时文件：
 
 ```bash
-cp -R frontend-vue/dist/* /infoq/nginx/html/vue/
-cp -R frontend-react/dist/* /infoq/nginx/html/react/
+INFOQ_ENV_FILE=/etc/infoq-scaffold-ai/deploy.env \
+INFOQ_DEPLOY_ROOT=/infoq/nginx/html \
+INFOQ_FRONTEND_TARGET=all \
+node deploy/bin/render-runtime-config.mjs render --execute
 ```
 
-### 4.4 前端生产变量确认
-
-手动部署前，先确认前端生产变量与网关路径一致：
-
-- `VITE_APP_CONTEXT_PATH`
-- `VITE_APP_BASE_API`
-
-当前仓库默认是：
-
-- `.env.production` 默认 context 为 `/`、API 为 `/prod-api`
-- 本文双管理端构建命令显式覆盖为 Vue `/vue/`、React `/react/`；改变 context 后必须重建
-
-两端默认 `VITE_APP_ENCRYPT=true`；构建前通过受控 `INFOQ_PRODUCTION_CONFIG_FILE` 提供两组至少 2048 位 RSA 并执行中央交叉预检；见 [PRODUCTION.md](PRODUCTION.md)。密钥方向、前端私钥可见性及 HTTPS 要求见 [README.md 第 1.4 节](README.md#14-配置检查项)。只复制静态文件不会更新产物中的变量。发布使用空的新版本目录，完整复制 `dist/.` 后受控切换，避免旧 hash 文件或覆盖一半的包；保留前一版本目录供回滚。
-
-配置文件参考：
-
-- [frontend-vue/.env.production](../frontend-vue/.env.production)
-- [frontend-react/.env.production](../frontend-react/.env.production)
-
+运行时文件包含 `/prod-api`、标题、clientId、加密开关以及前端请求公钥/响应私钥。两组 RSA 至少 2048 位且与后端成对；后端请求私钥不得进入前端。浏览器内协议材料不能替代 HTTPS。`VITE_BUILD_COMPRESS` 等公共构建项仍来自各自 `.env.production`，目标环境标题/密钥不参与构建。发布时先复制到新目录、渲染并检查，再原子切换，保留前一版本供回滚。
 ## 5. Nginx 网关部署
 
 当前仓库 Compose 版本的网关配置基线见 [deploy/bin/render-gateway.mjs](bin/render-gateway.mjs)。

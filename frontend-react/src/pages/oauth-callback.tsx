@@ -1,3 +1,4 @@
+import { runtimeConfig } from '@/config/runtime';
 import { Result, Spin } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -47,7 +48,7 @@ export default function OAuthCallbackPage() {
   }, [loginByOAuthTicket, navigate, searchParams, t]);
 
   return (
-    <AuthPageShell title={import.meta.env.VITE_APP_TITLE || t('login.title')}>
+    <AuthPageShell title={runtimeConfig.title || t('login.title')}>
       {errorMessage ? (
         <Result
           status="error"

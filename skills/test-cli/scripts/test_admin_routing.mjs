@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const options = parseArgs(process.argv.slice(2));
 if (options.help) {
   console.log(
-    '管理端路由与浏览器恢复回归（真实构建产物 + 隔离 HTTP/Provider 替身）\n用法: node skills/test-cli/scripts/test_admin_routing.mjs --artifact-root <目录> [--client react|vue|both] [--output-dir tmp/...]\n产物目录: react-root-dist、react-sub-dist、vue-root-dist、vue-sub-dist；子路径分别 /react/、/vue/。\n校验密码/OAuth、HttpOnly恢复、刷新/退出、存储无秘密与fixture拒绝/隔离；不连接真实backend、DB、Redis或Provider，不验证Spring CSRF、nginx/TLS或真实凭据。HTTP loopback的fixture cookie仅供隔离测试。状态、截图与脱敏请求结果写tmp/；失败/中断关闭浏览器及owned端口。'
+    '管理端路由与浏览器恢复回归（真实构建产物 + 隔离 HTTP/Provider 替身）\n用法: node skills/test-cli/scripts/test_admin_routing.mjs --artifact-root <目录> [--client react|vue|both] [--output-dir tmp/...]\n产物目录: react-sub-dist、vue-sub-dist；固定子路径分别 /react/、/vue/。\n校验密码/OAuth、HttpOnly恢复、刷新/退出、存储无秘密与fixture拒绝/隔离；不连接真实backend、DB、Redis或Provider，不验证Spring CSRF、nginx/TLS或真实凭据。HTTP loopback的fixture cookie仅供隔离测试。状态、截图与脱敏请求结果写tmp/；失败/中断关闭浏览器及owned端口。'
   );
   process.exit(0);
 }
@@ -101,7 +101,7 @@ function artifactDirectory(client, base) {
       throw new Error(`缺少常规构建产物: ${path.basename(file)}`);
   }
   const metadata = JSON.parse(fs.readFileSync(path.join(dist, 'production-build.json'), 'utf8'));
-  if (metadata.buildMode !== 'production' || metadata.contextPath !== base)
+  if (metadata.buildMode !== 'production' || metadata.runtimeConfig !== true || metadata.contextPath !== base)
     throw new Error(`${client} 产物 contextPath/buildMode 不匹配`);
   return dist;
 }
@@ -734,9 +734,7 @@ async function exercise(client, base) {
 try {
   // 完整只读预检先于浏览器或 HTTP 服务启动。
   for (const [client, base] of [
-    ['react', '/'],
     ['react', '/react/'],
-    ['vue', '/'],
     ['vue', '/vue/']
   ]) {
     if (options.client !== 'both' && options.client !== client) continue;
@@ -761,9 +759,7 @@ try {
     throw new Error('Routing verification interrupted');
   }
   for (const [client, base] of [
-    ['react', '/'],
     ['react', '/react/'],
-    ['vue', '/'],
     ['vue', '/vue/']
   ]) {
     if (options.client !== 'both' && options.client !== client) continue;

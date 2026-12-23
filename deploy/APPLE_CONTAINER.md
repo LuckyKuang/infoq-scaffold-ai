@@ -189,7 +189,7 @@ builder. Apple builds:
 
 1. Package `infoq-admin.jar` on the host with JDK 25
 2. Copy the jar into `tmp/deploy-cli/apple-build/app.jar`
-3. Build `localhost/infoq-admin:3.0.0-apple` from `deploy/Dockerfile.apple`
+3. Build `localhost/infoq-admin:3.1.0-apple` from `deploy/Dockerfile.apple`
 
 Runtime base image: `bellsoft/liberica-openjdk-rocky:25.0.5.1-cds`.
 MySQL: `mysql:8.0.46`. Redis: `redis:7.2.17`.

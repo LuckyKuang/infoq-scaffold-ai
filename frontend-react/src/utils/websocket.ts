@@ -1,3 +1,4 @@
+import { runtimeConfig } from '@/config/runtime';
 import { getToken } from '@/utils/auth';
 import { useNoticeStore } from '@/store/modules/notice';
 
@@ -45,7 +46,7 @@ const closeSocket = () => {
 };
 
 export const initWebSocket = (url: string) => {
-  if (import.meta.env.VITE_APP_WEBSOCKET === 'false') {
+  if (!runtimeConfig.websocket) {
     closeSocket();
     return;
   }
@@ -56,7 +57,7 @@ export const initWebSocket = (url: string) => {
     return;
   }
 
-  const targetUrl = `${url}?Authorization=Bearer ${token}&clientid=${import.meta.env.VITE_APP_CLIENT_ID}`;
+  const targetUrl = `${url}?Authorization=Bearer ${token}&clientid=${runtimeConfig.clientId}`;
   if (activeTargetUrl === targetUrl && ws) {
     return;
   }

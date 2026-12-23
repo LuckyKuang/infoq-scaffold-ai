@@ -1,3 +1,4 @@
+import { runtimeConfig } from '@/config/runtime';
 import { getToken } from '@/utils/auth';
 import { useNoticeStore } from '@/store/modules/notice';
 
@@ -6,10 +7,10 @@ let stopDataWatch: (() => void) | null = null;
 let closeEventSource: (() => void) | null = null;
 let activeUrl = '';
 
-const isSSEEnabled = () => import.meta.env.VITE_APP_SSE === 'true';
+const isSSEEnabled = () => runtimeConfig.sse;
 
 const buildSSEUrl = (baseUrl: string) => {
-  return `${baseUrl}?Authorization=Bearer ${getToken()}&clientid=${import.meta.env.VITE_APP_CLIENT_ID}`;
+  return `${baseUrl}?Authorization=Bearer ${getToken()}&clientid=${runtimeConfig.clientId}`;
 };
 
 const clearSSEWatchers = () => {

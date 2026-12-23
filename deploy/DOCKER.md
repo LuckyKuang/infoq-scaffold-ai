@@ -11,7 +11,7 @@ environment template lives in [`.env.example`](.env.example). Prerequisites
 本文件合并了 Compose 教程与脚本化部署流程：首次部署按第 1 - 6 节顺序执行；
 日常运维看第 7 - 9 节；可选中间件、排障与测试入口看第 10 - 15 节。
 
-当前文档对应项目基线版本为 `3.0.0`。
+当前文档对应项目基线版本为 `3.1.0`。
 
 生产先按 [PRODUCTION.md](PRODUCTION.md) 提供受控同源配置、TLS/独立 OSS 域名与私有存储，再完成 [部署生命周期验收](DEPLOYMENT_LIFECYCLE.md#9-当前生产准备阻塞)。本文 HTTP localhost 命令仅为显式 `development` 隔离模式。
 
@@ -174,7 +174,7 @@ mkdir -p /tmp/infoq-deploy "${INFOQ_DEPLOY_ROOT}/server/temp"
 
 ## 4. 一键安装入口
 
-仓库不发布预构建应用镜像；`deploy/install.sh` 会在目标主机上用 Docker builder 构建后端 jar 与前端镜像。生产安装使用同一个受控 `INFOQ_ENV_FILE`/`INFOQ_PRODUCTION_CONFIG_FILE`，预检通过才会调用后端、前端和 TLS 网关。以下 development 隔离示例才自动生成随机凭据及两组 RSA；生产输入步骤见 [PRODUCTION.md](PRODUCTION.md)：
+正式 Release 发布后端、Vue、React 的 GHCR 多架构通用镜像；本地 helper 也可从源码构建。生产安装使用同一个受控 `INFOQ_ENV_FILE`/`INFOQ_PRODUCTION_CONFIG_FILE`，部署期渲染前端 `config.js`，预检通过后才调用后端、前端和 TLS 网关。管理员用户名/密码由首次安装生成到独立 `admin.env`。以下 development 隔离示例才自动生成随机凭据及两组 RSA；生产输入步骤见 [PRODUCTION.md](PRODUCTION.md)：
 
 ```bash
 sudo env INFOQ_SOURCE_DIR="$(pwd)" INFOQ_FRONTEND_TARGET=all INFOQ_DEPLOY_MODE=development INFOQ_PUBLIC_BASE_URL=http://127.0.0.1 INFOQ_OSS_PUBLIC_ORIGIN=http://oss.localhost INFOQ_DEPLOY_ROOT=/infoq INFOQ_PRINT_SECRETS=0 bash deploy/install.sh
@@ -182,13 +182,13 @@ sudo env INFOQ_SOURCE_DIR="$(pwd)" INFOQ_FRONTEND_TARGET=all INFOQ_DEPLOY_MODE=d
 
 该入口的宿主机前置命令是 `curl`、`tar`、`openssl`、`docker`、`docker buildx` 和 Docker Compose；Java 与 Maven 由 Docker 镜像提供。
 
-上例从已审阅的本地 release checkout 执行。远程安装应固定已审核 tag，先下载至 `tmp/` 并审阅，再执行；下面的 `v3.0.0` 必须替换为实际已审核目标：
+上例从已审阅的本地 release checkout 执行。远程安装应固定已审核 tag，先下载至 `tmp/` 并审阅，再执行；下面的 `v3.1.0` 必须替换为实际已审核目标：
 
 ```bash
 mkdir -p tmp/install
-curl -fSL https://raw.githubusercontent.com/LuckyKuang/infoq-scaffold-ai/v3.0.0/deploy/install.sh -o tmp/install/install.sh
+curl -fSL https://raw.githubusercontent.com/LuckyKuang/infoq-scaffold-ai/v3.1.0/deploy/install.sh -o tmp/install/install.sh
 # 审阅脚本后执行；INFOQ_VERSION 必须与下载的 tag 一致
-sudo env INFOQ_VERSION=v3.0.0 INFOQ_FRONTEND_TARGET=all INFOQ_DEPLOY_MODE=development INFOQ_PUBLIC_BASE_URL=http://127.0.0.1 INFOQ_OSS_PUBLIC_ORIGIN=http://oss.localhost INFOQ_DEPLOY_ROOT=/infoq INFOQ_PRINT_SECRETS=0 bash tmp/install/install.sh
+sudo env INFOQ_VERSION=v3.1.0 INFOQ_FRONTEND_TARGET=all INFOQ_DEPLOY_MODE=development INFOQ_PUBLIC_BASE_URL=http://127.0.0.1 INFOQ_OSS_PUBLIC_ORIGIN=http://oss.localhost INFOQ_DEPLOY_ROOT=/infoq INFOQ_PRINT_SECRETS=0 bash tmp/install/install.sh
 ```
 
 `INFOQ_FRONTEND_TARGET` 是必填的前端安装目标，取值为 `react`、`vue` 或 `all`。选择单个前端时只构建并启动目标前端，网关根路径 `/` 直接进入该管理端。
@@ -272,9 +272,9 @@ sudo env INFOQ_SOURCE_DIR="$(pwd)" INFOQ_FRONTEND_TARGET=all INFOQ_DEPLOY_MODE=d
 
 ## 6. 部署环境文件
 
-生产首次安装必须预置受控配置（见 [PRODUCTION.md](PRODUCTION.md)），显式隔离 development 首次安装可指定公共地址、部署路径、版本与 bucket，并生成随机凭据及 `DEPLOY_ID`；不会采用调用环境中已有的密码或批次号；复用环境文件时，文件值覆盖同名调用变量。同一批滚动发布必须受控同步同一个 `DEPLOY_ID`，新批次必须更新文件中的值。源码定位/下载早于加载文件，`INFOQ_SOURCE_DIR` 指向本地 checkout 时不会按 `INFOQ_VERSION` 切换代码，不能仅改版本字段就当作完成升级。
+生产首次安装必须预置受控配置（见 [PRODUCTION.md](PRODUCTION.md)），显式隔离 development 首次安装可指定公共地址、部署路径、版本与 bucket，并生成随机凭据及 `DEPLOY_ID`；不会采用调用环境中已有的密码或批次号；复用环境文件时，文件值覆盖同名调用变量。安装器会在源码下载前只读取并校验 `INFOQ_VERSION`，将 `x.y.z`/`x.y.z-rcN` 规范化为 `v<version>` tag；其余文件值在源码 staging 后加载。`INFOQ_SOURCE_DIR` 指向本地 checkout 时不会按 `INFOQ_VERSION` 切换代码，不能仅改版本字段就当作完成升级。同一批滚动发布必须受控同步同一个 `DEPLOY_ID`，新批次必须更新文件中的值。
 
-安装器没有安全的 `--help` 或 dry-run；不要为探测而执行。生产必须先提供受控同源配置；显式 development 隔离安装生成独立随机凭据和两组 RSA。加密构建的两组密钥方向、BuildKit secret 和受控配置方法见 [README.md 第 1.4 节](README.md#14-配置检查项)。
+安装器没有安全的 `--help` 或 dry-run；不要为探测而执行。生产必须先提供受控同源配置；显式 development 隔离安装生成独立随机凭据和两组 RSA。前端生产镜像是通用的，不从构建期密钥生成浏览器包；部署时由 `INFOQ_ENV_FILE` 渲染 `config.js`。配置边界见 [README.md 第 1.4 节](README.md#14-配置检查项)。
 
 如果需要直接调用底层脚本，先加载同一个环境文件：
 
@@ -348,9 +348,7 @@ export INFOQ_ENV_FILE=/etc/infoq-scaffold-ai/deploy.env
 bash deploy/bin/deploy-frontend.sh deploy "${INFOQ_FRONTEND_TARGET}"
 ```
 
-`deploy` 会先生成 `${INFOQ_DEPLOY_ROOT}/nginx/conf/nginx.conf`，再按目标顺序构建前端镜像，启动前端并执行真实 `nginx -t`，通过后强制重建 `nginx-web`，确保前端容器重建后的 upstream DNS 被刷新。本机 Docker 验证时不要直接用 `docker compose up --build ...` 并行构建替代脚本。
-
-前端构建入口每次从受控文件自动计算 `INFOQ_FRONTEND_CONFIG_DIGEST`，覆盖环境或文件中的旧摘要，并在每个前端构建后重新核验。BuildKit secret 的内容变化本身不会清除缓存，此摘要作为非秘密 build ARG 让请求/响应 RSA 轮换重新触发打包；后端请求私钥与数据库密码不参与摘要。缺失/过期摘要在实际打包时明确失败，构建途中输入变化会在启动前停止，须使用稳定的同源配置重新构建。
+`deploy` 会先生成 `${INFOQ_DEPLOY_ROOT}/nginx/conf/nginx.conf`，再从受控 `INFOQ_ENV_FILE` 渲染目标前端 `config.js`，按目标构建通用前端镜像，启动前端并执行真实 `nginx -t`，通过后强制重建 `nginx-web`，确保前端容器重建后的 upstream DNS 被刷新。本机 Docker 验证时不要直接用 `docker compose up --build ...` 并行构建替代脚本。密钥轮换只需重新渲染并重启前端，不需要重打镜像。
 
 常用命令：
 
@@ -364,7 +362,7 @@ bash deploy/bin/deploy-frontend.sh stop "${INFOQ_FRONTEND_TARGET}"
 前端访问方式：
 
 - `INFOQ_FRONTEND_TARGET=all`：`http://host/vue/`、`http://host/react/`
-- `INFOQ_FRONTEND_TARGET=react|vue`：`http://host/`
+- `INFOQ_FRONTEND_TARGET=react|vue`：分别为 `http://host/react/` 或 `http://host/vue/`
 - MinIO Console：`http://host/console-oss/`；MinIO S3：`INFOQ_OSS_PUBLIC_ORIGIN` 独立主机根路径
 - Vue 直连端口：`9091`；React 直连端口：`9092`
 
@@ -420,7 +418,7 @@ sudo env DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" DOCKER_HOST="${DOCKER_H
 
 按 [VERIFICATION.md](VERIFICATION.md#部署后检查) 执行唯一的详细 smoke 流程：对 HTTP 状态、数据库结构计数和 Redis PONG 做显式失败判定，将退出码与脱敏证据写入 `tmp/deploy-verify/<run-id>/`。`curl` 能返回响应或命令组最后一条成功，均不能证明整轮通过。
 
-检查必须覆盖直接后端、Nginx `/prod-api/`、所选前端、MinIO、初始化结构，以及真实登录和上传/下载。默认 `all` 的 `/` 是跳转，检查 `/vue/` 与 `/react/`；单端才检查 `/`。默认无条件 GET 期望 `200`，不能把 `302` 或未带条件头的 `304` 作为通过。
+检查必须覆盖直接后端、Nginx `/prod-api/`、所选前端、MinIO、初始化结构，以及真实登录和上传/下载。默认 `all` 的 `/` 是跳转，检查 `/vue/` 与 `/react/`；单端分别检查 `/vue/` 或 `/react/`。默认无条件 GET 期望 `200`，不能把 `302` 或未带条件头的 `304` 作为通过。
 
 WSL2 还须从 Windows 浏览器/主机验证实际用户访问路径，见 [WSL2 专项步骤](wsl2-docker-compose.md)。诊断日志不得包含环境文件内容、密码、token、私钥或带秘密的 SQL；结构查询不证明实际管理员/OSS 凭据已匹配。
 
@@ -561,25 +559,14 @@ docker compose -p "${INFOQ_COMPOSE_PROJECT_NAME:-${COMPOSE_PROJECT_NAME:-infoq-s
 
 如果当前环境只有 standalone CLI，则使用带相同 `-p` 和 `-f` 的 `docker-compose`。必须保持与 helper 相同的 project name；否则通用 `container_name` 会冲突。首次空数据目录会触发 SQL 初始化；已有环境保留数据，不得为触发初始化而清空目录。
 
-直接排查前端构建时，必须在每次构建前自动计算摘要，不能复用文件或上次命令留下的值；常规部署仍使用上面的 helper，它还会执行构建后完整性检查。沿用已加载的受控环境：
+直接排查前端构建时先加载同一受控环境。正式/Vue/React 镜像都是环境无关的，不接收生产 RSA、API 地址或 `config.js`；常规部署由 helper 在启动前渲染并挂载运行时文件。只有独立验证 Dockerfile 时才从仓库根目录构建：
 
 ```bash
-set -euo pipefail
-INFOQ_FRONTEND_CONFIG_DIGEST="$(node tools/production_config.mjs frontend-cache-key --env-file "${INFOQ_PRODUCTION_CONFIG_FILE}")"
-export INFOQ_FRONTEND_CONFIG_DIGEST
-docker compose -p "${INFOQ_COMPOSE_PROJECT_NAME:-${COMPOSE_PROJECT_NAME:-infoq-scaffold-ai}}" -f deploy/docker/docker-compose.yml build infoq-frontend-react
+docker compose -p "${INFOQ_COMPOSE_PROJECT_NAME:-${COMPOSE_PROJECT_NAME:-infoq-scaffold-ai}}" \
+  -f deploy/docker/docker-compose.yml build infoq-frontend-react
 ```
 
-单独验证 Dockerfile 时从仓库根目录运行；Vue 将 Dockerfile 和 tag 中的 `react` 改为 `vue`。路径/API/端口仍由各自 build ARG 管理，以下默认构建根路径：
-
-```bash
-set -euo pipefail
-INFOQ_FRONTEND_CONFIG_DIGEST="$(node tools/production_config.mjs frontend-cache-key --env-file "${INFOQ_PRODUCTION_CONFIG_FILE}")"
-docker build --file frontend-react/Dockerfile \
-  --secret "id=production_config,src=${INFOQ_PRODUCTION_CONFIG_FILE}" \
-  --build-arg "INFOQ_FRONTEND_CONFIG_DIGEST=${INFOQ_FRONTEND_CONFIG_DIGEST}" \
-  --tag infoq-frontend-react:controlled-build .
-```
+Vue 将 service 名改为 `infoq-frontend-vue`。构建上下文使用仓库根，context path 默认固定 `/react/` 或 `/vue/`。禁止把后端私钥、生产 RSA 或目标环境配置作为 build ARG/ENV/secret 烘焙进镜像。
 
 ## 12. 镜像 tag 收口与 credential helper 排查
 

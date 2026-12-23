@@ -1,10 +1,11 @@
+import { runtimeConfig } from '@/config/runtime';
 import { LanguageEnum } from '@/enums/LanguageEnum';
 
 const setting: DefaultSettings = {
   /**
    * 网页标题
    */
-  title: import.meta.env.VITE_APP_TITLE,
+  title: runtimeConfig.title,
 
   theme: '#1F6FD0',
 

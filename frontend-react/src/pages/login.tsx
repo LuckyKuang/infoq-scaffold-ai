@@ -1,3 +1,4 @@
+import { runtimeConfig } from '@/config/runtime';
 import { GithubOutlined, LoginOutlined } from '@ant-design/icons';
 import { Alert, Button, Checkbox, Divider, Form, Input } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
@@ -25,7 +26,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const login = useUserStore((state) => state.login);
   const { t } = useTranslation();
-  const title = import.meta.env.VITE_APP_TITLE || t('login.title');
+  const title = runtimeConfig.title || t('login.title');
   const authIconStyle = { color: '#bfbfbf' };
 
   const getCode = useCallback(async () => {
@@ -132,9 +133,9 @@ export default function LoginPage() {
       return;
     }
     setRedirectError(false);
-    const params = new URLSearchParams({ clientId: import.meta.env.VITE_APP_CLIENT_ID, redirect });
+    const params = new URLSearchParams({ clientId: runtimeConfig.clientId, redirect });
     setOauthLoadingProvider(provider.providerCode);
-    window.location.assign(`${import.meta.env.VITE_APP_BASE_API}/auth/oauth/${provider.providerCode}/authorize?${params.toString()}`);
+    window.location.assign(`${runtimeConfig.apiBase}/auth/oauth/${provider.providerCode}/authorize?${params.toString()}`);
   };
 
   const renderProviderIcon = (providerCode: string) => {

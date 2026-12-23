@@ -5,7 +5,7 @@
 # InfoQ-Scaffold-AI
 
 [![CI](https://github.com/LuckyKuang/infoq-scaffold-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/LuckyKuang/infoq-scaffold-ai/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/Version-3.0.0-f66a39)
+![Version](https://img.shields.io/badge/Version-3.1.0-f66a39)
 ![JDK](https://img.shields.io/badge/JDK-25-1677FF)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.1-6DB33F)
 ![Vue](https://img.shields.io/badge/Vue-3.5.48-42B883)
@@ -126,12 +126,7 @@ node skills/deploy-cli/scripts/deploy_cli.mjs status
 | macOS | 否，僅後端 | Apple container |
 | macOS | 否，後端 + 管理端 dev server | Apple container + `pnpm run dev` |
 
-映像在目標主機上從原始碼建置，儲存庫不發布預建應用程式映像：Docker 路徑會在
-映像內建置後端 jar 與前端產物；Apple container 路徑會先在主機打包 jar，再啟動
-僅包含 MySQL、Redis 與後端 API 的堆疊（不含 Vue/React 與 Nginx 閘道）。RC 僅提供
-原始碼封存檔，標記為 Pre-release，不設為 Latest；部署者須使用目標環境的受控設定
-從原始碼建置。正式版依[受控建置策略](docs/RELEASING.md)提供 jar 與管理端 `dist`
-壓縮包，不包含容器映像。
+正式版會將後端、Vue、React 三組 `linux/amd64,linux/arm64` 多架構映像發佈到 GHCR，並提供 `infoq-admin.jar`、部署包與 `SHA256SUMS`。前端映像與環境無關，部署時掛載 `/vue/config.js` 或 `/react/config.js`。安裝腳本仍可在目標主機從原始碼建置；Apple container 路徑維持僅後端。RC 只提供原始碼封存檔，標記為 Pre-release，不設為 Latest。
 
 ```bash
 # Linux / WSL2：從已審閱的目標 release tag 原始碼部署
