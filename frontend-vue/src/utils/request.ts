@@ -1,3 +1,4 @@
+import { runtimeConfig } from '@/config/runtime';
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { useUserStore } from '@/store/modules/user';
 import { getToken } from '@/utils/auth';
@@ -119,15 +120,15 @@ const handleUnauthorized = (authorization: unknown) => {
 export const globalHeaders = () => {
   return {
     Authorization: 'Bearer ' + getToken(),
-    clientid: import.meta.env.VITE_APP_CLIENT_ID
+    clientid: runtimeConfig.clientId
   };
 };
 
 axios.defaults.headers['Content-Type'] = 'application/json;charset=utf-8';
-axios.defaults.headers['clientid'] = import.meta.env.VITE_APP_CLIENT_ID;
+axios.defaults.headers['clientid'] = runtimeConfig.clientId;
 // 创建 axios 实例
 const service = axios.create({
-  baseURL: import.meta.env.VITE_APP_BASE_API,
+  baseURL: runtimeConfig.apiBase,
   timeout: 50000,
   transitional: {
     // 超时错误更明确
@@ -150,6 +151,7 @@ service.interceptors.request.use(
     if (getToken() && !isToken) {
       config.headers['Authorization'] = 'Bearer ' + getToken(); // 让每个请求携带自定义token 请根据实际情况自行修改
     }
+    config.headers.clientid = runtimeConfig.clientId;
     // get请求映射params参数
     if (config.method === 'get' && config.params) {
       let url = config.url + '?' + tansParams(config.params as Record<string, unknown>);
@@ -174,7 +176,7 @@ service.interceptors.request.use(
       }
       lastSubmission = requestObj;
     }
-    if (import.meta.env.VITE_APP_ENCRYPT === 'true') {
+    if (runtimeConfig.encrypt) {
       // 当开启参数加密
       if (isEncrypt && (config.method === 'post' || config.method === 'put')) {
         // 生成一个 AES 密钥
@@ -198,7 +200,7 @@ service.interceptors.request.use(
 // 响应拦截器
 service.interceptors.response.use(
   (res: AxiosResponse) => {
-    if (import.meta.env.VITE_APP_ENCRYPT === 'true') {
+    if (runtimeConfig.encrypt) {
       // 加密后的 AES 秘钥
       const keyStr = res.headers[encryptHeader];
       // 加密

@@ -290,6 +290,8 @@
 </template>
 
 <script setup name="User" lang="ts">
+import { runtimeConfig } from '@/config/runtime';
+
 import api from '@/api/system/user';
 import { UserForm, UserQuery, UserVO } from '@/api/system/user/types';
 import { DeptTreeVO, DeptVO } from '@/api/system/dept/types';
@@ -336,7 +338,7 @@ const upload = reactive<ImportOption>({
   // 设置上传的请求头部
   headers: globalHeaders(),
   // 上传的地址
-  url: import.meta.env.VITE_APP_BASE_API + '/system/user/importData'
+  url: runtimeConfig.apiBase + '/system/user/importData'
 });
 // 列显隐信息
 const columns = ref<FieldOption[]>([

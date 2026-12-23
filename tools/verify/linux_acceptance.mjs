@@ -6,7 +6,8 @@ import crypto from 'node:crypto';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
 import {createProductionFixture} from '../production_fixture.mjs';
-import {readProductionConfig,validateProductionConfig,verifyFrontendArtifact,frontendBuildCacheKey} from '../production_config.mjs';
+import {readProductionConfig,validateProductionConfig,verifyFrontendArtifact} from '../production_config.mjs';
+import {writeRuntimeConfigs} from '../../deploy/bin/render-runtime-config.mjs';
 import {validateGatewayConfig,writeGateway} from '../../deploy/bin/render-gateway.mjs';
 import {runProcess,loadConfig,inspectTarget,executeOperation,s3Request} from './production_ops.mjs';
 import {loginWithRealCaptcha} from '../../skills/test-cli/scripts/captcha_login.mjs';
@@ -127,7 +128,7 @@ export function presignObject(env,key,expires=1) {
 async function main() {
   const args=parseLinuxArgs(process.argv.slice(2));if(args.help){console.log(help);return;}
   const project=`infoq-verify-${args.runId}`,runId=`run-${args.runId}`;
-  console.log(JSON.stringify({mode:args.execute?'execute':'preview',project,restoreProject:`${project}-restore`,scope:['controlled two-RSA build','TLS+ports','strict anonymous authorization','real captcha login','React/Vue root+subpath DOM+refresh','private S3 signed/anonymous/expired','UID/GID+write','database+objects backup/restore','application rollback','owned cleanup'],externalAlert:'blocked: receiver not supplied',capacity:'not a production benchmark'}));
+  console.log(JSON.stringify({mode:args.execute?'execute':'preview',project,restoreProject:`${project}-restore`,scope:['controlled two-RSA build','TLS+ports','strict anonymous authorization','real captcha login','React/Vue fixed-subpath DOM+refresh','private S3 signed/anonymous/expired','UID/GID+write','database+objects backup/restore','application rollback','owned cleanup'],externalAlert:'blocked: receiver not supplied',capacity:'not a production benchmark'}));
   if(!args.execute)return;
   if(process.platform!=='linux')throw Error('blocked: 真实验收只允许 Linux；不能用 macOS/Apple替代');
   const context=JSON.parse((await runProcess(['context','inspect'])).toString());
@@ -135,10 +136,8 @@ async function main() {
   if((await runProcess(['info','--format','{{.OSType}}'])).toString().trim()!=='linux')throw Error('blocked: 需要Linux Docker daemon');
   for(const target of [project,`${project}-restore`]) if((await runProcess(['ps','-aq','--filter',`label=com.docker.compose.project=${target}`])).toString().trim())throw Error('隔离项目已存在，拒绝采用');
   const root=path.join(repo,'tmp/production-readiness',`linux-${args.runId}`);
-  const fixture=createProductionFixture(root),env=readProductionConfig(fixture.configFile);
+  const fixture=createProductionFixture(root),env={...readProductionConfig(fixture.configFile),...readProductionConfig(fixture.adminEnvFile)};
   validateProductionConfig(env,{source:fixture.configFile,scope:'deploy'});
-  env.INFOQ_FRONTEND_CONFIG_DIGEST=frontendBuildCacheKey(env);
-  fs.appendFileSync(fixture.configFile,`INFOQ_FRONTEND_CONFIG_DIGEST=${env.INFOQ_FRONTEND_CONFIG_DIGEST}\n`,{encoding:'utf8'});
   const stateFile=path.join(root,'acceptance.state.json'),state={status:'starting',pid:process.pid,port:[80,443,19090,19000,16379],log:path.relative(repo,stateFile),project,startedAt:new Date().toISOString(),checks:{},externalConditions:{productionCredentials:'blocked: isolated fixture only',publicTrustChain:'blocked: self-signed fixture only',oauthProvider:'blocked: controlled Provider fixture is separate',alertReceipt:'blocked: no external receiver',capacitySlo:'blocked: not supplied',rtoRpo:'blocked: business goals/watermarks not supplied'},cleanup:null};
   const update=()=>save(stateFile,state);
   const stage=phase=>{state.phase=phase;state.stageStartedAt=new Date().toISOString();update();};
@@ -152,6 +151,7 @@ async function main() {
     fs.copyFileSync(path.join(repo,'deploy/docker/server/application-prod.yml'),path.join(root,'data/server/config/application-prod.yml'));
     fs.copyFileSync(path.join(repo,'deploy/docker/server/ip2region/ip2region_v6.xdb'),path.join(root,'data/server/ip2region/ip2region_v6.xdb'));
     fs.copyFileSync(path.join(repo,'deploy/docker/redis/conf/redis.conf'),path.join(root,'data/redis/conf/redis.conf'));
+    writeRuntimeConfigs(path.join(root,'data'),'all',env);
     save(path.join(root,'data/server/config/managed-security.yml'),`api-decrypt:\n  enabled: true\n  private-key: \${INFOQ_API_REQUEST_PRIVATE_KEY}\n  public-key: \${INFOQ_API_RESPONSE_PUBLIC_KEY}\n`);
     writeGateway(validateGatewayConfig(env));
     const nginxBefore=sha(fs.readFileSync(path.join(root,'data/nginx/conf/nginx.conf')));writeGateway(validateGatewayConfig(env));
@@ -175,9 +175,8 @@ async function main() {
     const target=await inspectTarget(sourceConfig,run);
     const mysql=target.containers.find(c=>c.Config.Labels['com.docker.compose.service']==='mysql');
     const mysqlInput=async(sql)=>run(['exec','-i',mysql.Id,'sh','-ec','MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot infoq'],{input:sql});
-    const bcrypt=(await run(compose('run','--rm','--no-deps','-T','--entrypoint','java','infoq-admin','-jar','/infoq/server/app.jar','--infoq-bcrypt-hash-stdin'),{input:env.INFOQ_ADMIN_PASSWORD,timeoutMs:120000})).toString().trim();
-    if(!/^\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}$/.test(bcrypt))throw Error('BCrypt隔离管理员hash失败');
-    await mysqlInput(`CREATE USER '${env.INFOQ_DB_USERNAME}'@'%' IDENTIFIED BY '${env.INFOQ_DB_PASSWORD}'; GRANT ALL PRIVILEGES ON infoq.* TO '${env.INFOQ_DB_USERNAME}'@'%'; UPDATE sys_user SET user_name='${env.INFOQ_ADMIN_USERNAME}',password='${bcrypt}' WHERE user_id=1; UPDATE sys_oss_config SET access_key='${env.MINIO_ROOT_USER}',secret_key='${env.MINIO_ROOT_PASSWORD}',endpoint='http://minio:9000',domain='${env.INFOQ_OSS_PUBLIC_ORIGIN}',is_https='Y',access_policy='0' WHERE config_key IN ('minio','image');`);
+    await run(compose('run','--rm','--no-deps','-T','--entrypoint','java','infoq-admin','-jar','/infoq/server/app.jar','--infoq-admin-reset-stdin',`--infoq.admin.bootstrap.username=${env.INFOQ_ADMIN_USERNAME}`),{input:env.INFOQ_ADMIN_PASSWORD,timeoutMs:120000});
+    await mysqlInput(`CREATE USER '${env.INFOQ_DB_USERNAME}'@'%' IDENTIFIED BY '${env.INFOQ_DB_PASSWORD}'; GRANT ALL PRIVILEGES ON infoq.* TO '${env.INFOQ_DB_USERNAME}'@'%'; UPDATE sys_user SET status='1' WHERE user_name IN ('dept','owner') AND user_id<>1; UPDATE sys_oss_config SET access_key='${env.MINIO_ROOT_USER}',secret_key='${env.MINIO_ROOT_PASSWORD}',endpoint='http://minio:9000',domain='${env.INFOQ_OSS_PUBLIC_ORIGIN}',is_https='Y',access_policy='0' WHERE config_key IN ('minio','image');`);
     await s3Request(sourceConfig,'PUT','');
     await s3Request(sourceConfig,'PUT','production-acceptance.txt',{body:Buffer.from('isolated-object-integrity')});
     stage('full-up');
@@ -189,7 +188,8 @@ async function main() {
       const container=running.containers.find(c=>c.Config.Labels['com.docker.compose.service']===`infoq-frontend-${client}`);
       const directory=path.join(artifacts,`${client}-sub-dist`);fs.mkdirSync(directory,{recursive:true});
       await run(['cp',`${container.Id}:/usr/share/nginx/html/.`,directory]);
-      verifyFrontendArtifact(directory,env,{allowIsolated:true});
+      fs.rmSync(path.join(directory,client,'config.js'),{force:true});
+      verifyFrontendArtifact(path.join(directory,client));
     }
     stage('checks');
     await executeOperation({command:'checks',execute:true},sourceConfig,{run:runProcess,signal:abort.signal});
@@ -265,32 +265,6 @@ async function main() {
       state.checks[`${client}-subpath`]='real DOM protected route/profile/refresh passed';
     }
     await browser.close();browser=undefined;
-    // Build and serve each client with / as well; real DOM acceptance on the same gateway.
-    for(const client of ['react','vue']) {
-      stage(`browser-root-build-${client}`);
-      const service=`infoq-frontend-${client}`,original=structuredClone(definition.services[service]);
-      definition.services[service].build.args.VITE_APP_CONTEXT_PATH='/';save(composeFile,definition);
-      await run(compose('build',service),{timeoutMs:900000,maxBytes:32*1024*1024});await run(compose('up','-d','--no-deps',service),{timeoutMs:120000});
-      const built=await inspectTarget(sourceConfig,run),rootContainer=built.containers.find(c=>c.Config.Labels['com.docker.compose.service']===service);
-      const directory=path.join(artifacts,`${client}-root-dist`);fs.mkdirSync(directory,{recursive:true});await run(['cp',`${rootContainer.Id}:/usr/share/nginx/html/.`,directory]);
-      verifyFrontendArtifact(directory,env,{allowIsolated:true});
-      writeGateway(validateGatewayConfig({...env,INFOQ_FRONTEND_TARGET:client}));await activateGateway(compose(),run);
-      // Node DNS host mapping for browser is explicit in the context used above;
-      // this loop uses a fresh Chromium with the same DNS boundary.
-      stage(`browser-root-${client}`);
-      browser=await chromium.launch({headless:true,handleSIGINT:false,handleSIGTERM:false,handleSIGHUP:false,args:['--host-resolver-rules=MAP app.infoq.test 127.0.0.1','--no-proxy-server']});
-      const ctx=await browser.newContext({ignoreHTTPSErrors:true});
-      const page=await ctx.newPage();await page.goto('https://app.infoq.test/login',{waitUntil:'domcontentloaded'});
-      await establishBrowserSession(ctx, {origin:'https://app.infoq.test',client,clientId:'e5cd7e4891bf95d1d19206ce24a7b32e',token,apiPrefix:'/prod-api',page});
-      await profileDom(page,'https://app.infoq.test/user/profile',client,'root');await browser.close();browser=undefined;
-      definition.services[service]=original;save(composeFile,definition);
-      state.checks[`${client}-root`]='actual root build + DOM/refresh passed';
-    }
-    // Restore the tested subpath images before backup/restore.
-    stage('restore-subpaths');
-    await run(compose('build','infoq-frontend-react','infoq-frontend-vue'),{timeoutMs:1800000,maxBytes:32*1024*1024});
-    await run(compose('up','-d','--no-deps','infoq-frontend-react','infoq-frontend-vue'),{timeoutMs:120000});
-    writeGateway(validateGatewayConfig(env));await activateGateway(compose(),run);
     // Backup pauses application writes, verifies database and complete bucket objects.
     stage('backup');
     const backup=path.join(root,'backup');await executeOperation({command:'backup',execute:true,backup},sourceConfig,{run:runProcess,signal:abort.signal});

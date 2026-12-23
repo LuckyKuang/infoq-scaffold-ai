@@ -6,23 +6,30 @@
 
 ## 要求
 
-### 要求：生产配置与 RSA 受控构建
+### 要求：运行时配置与生产凭据边界
 
-Linux Docker 生产部署和生产前端构建必须在副作用前验证必需秘密、独立配置来源及 RSA 配对；已知仓库示例值、缺项、格式无效或不匹配必须显式失败。`VITE_APP_ENCRYPT=true` 时，构建必须使用与后端对应且至少 2048 位的两组 RSA 密钥：前端公钥匹配后端请求解密私钥，前端私钥匹配后端响应加密公钥；必须 交叉校验两组方向，必须 不误要求前端两把 key 互为一对，也不得依赖宿主运行时变量修改已生成的浏览器包。
+后端、Vue 和 React 的正式镜像 SHALL 保持环境无关，前端 SHALL 在部署期从受控 `INFOQ_ENV_FILE` 渲染 `config.js`，不得把目标环境 RSA、API 地址、标题或 clientId 固化进镜像。生产运行时 MUST 使用 `VITE_APP_ENCRYPT=true` 与两组独立、至少 2048 位的 RSA：前端请求公钥匹配后端请求私钥，前端响应私钥匹配后端响应公钥。后端请求私钥 MUST NOT 进入浏览器或镜像；浏览器协议材料 MUST NOT 被描述为服务端秘密屏障。
 
-#### 场景：受控密钥进入前端构建
+首次安装 MUST 生成随机管理员用户名/密码到独立 `admin.env`，密码只经 stdin 传给后端，并覆盖 `sys_user.user_id=1`。普通重装 MUST 复用；轮换 MUST 只由 `--reset-admin` 或 `INFOQ_RESET_ADMIN=1` 触发，并撤销旧会话、清理相关缓存。生产 MUST 禁用初始化示例账户 `dept`、`owner`，development MAY 保留。
 
-- 当构建 Docker 前端或可发布前端压缩包。
-- 则构建入口必须提供受控配置注入并执行匹配校验，必须 拒绝示例 RSA 或缺失密钥。
-- 并且证据必须记录脱敏来源/指纹与结果，必须 不打印秘密；文档必须明确浏览器包内的密钥不是服务端秘密屏障。
+#### 场景：部署期进入运行时配置
+
+- **WHEN** 安装或部署所选前端。
+- **THEN** 部署入口 MUST 从受控配置渲染白名单 `config.js`，预检缺失、示例、格式、RSA 配对与 API 路径，并以只读挂载提供给通用镜像。
+- **AND** 密钥轮换 MUST 通过重新渲染和重启生效，不得要求重打镜像；证据 MUST 只记录脱敏来源/指纹，不打印秘密。
+
+#### 场景：首次安装和显式管理员轮换
+
+- **WHEN** 首次安装，或维护者显式请求重置管理员。
+- **THEN** 安装器 MUST 生成随机用户名和高强度密码并保存到 0600 管理文件，后端 MUST 精确更新 `sys_user.user_id=1`，失败 MUST 恢复部署前文件。
+- **AND** 已有数据但缺少管理文件、用户名冲突、更新行数不为 1、密码不符合策略或 session/cache 撤销失败时 MUST 停止，不得静默复用已知密码。
+- **AND** 数据库调用前 MUST 先写 `attempted` 同步状态，成功后 MUST 原子替换为 `synchronized`；出现任一状态后失败 MUST 保留新管理文件，轮换时 MUST 同时保留旧备份，只有确认尚未进入数据库调用时才可自动恢复旧文件。
 
 #### 场景：无效生产凭据
 
-- 当DB、Redis、MinIO、token、管理员或 RSA 仍缺失、使用示例值或不能确认来源。
-- 则生产预检必须明确失败并列出配置项名称，必须 不启动部署或声称生产就绪。
-- 并且隔离开发示例模式必须显式区分，必须 不自动降级生产校验。
-
-### 要求：持久 HTTPS 与最小网络暴露
+- **WHEN** DB、Redis、MinIO、token、管理员或 RSA 仍缺失、使用示例值或不能确认来源。
+- **THEN** 生产预检 MUST 明确失败并列出配置项名称，MUST NOT 启动部署或声称生产就绪。
+- **AND** 隔离开发示例模式 MUST 显式区分，MUST NOT 自动降级生产校验。### 要求：持久 HTTPS 与最小网络暴露
 
 生产网关必须使用外部受控证书提供 HTTPS，并验证证书与私钥匹配、有效期和域名；prepare/start/redeploy必须保留受控 TLS 配置。基础设施、管理控制台和应用直连端口必须默认仅内部或 loopback，公网入口必须限于经配置的网关。
 
@@ -81,21 +88,19 @@ Linux Docker 生产部署和生产前端构建必须在副作用前验证必需�
 
 ### 要求： 公共底座 RC 通过源码 Pre-release 交付
 
-`x.y.z-rcN` 的 GitHub Release MUST 标记 `prerelease=true`、`draft=false` 且 MUST NOT 设为 Latest。RC SHALL 使用 GitHub 自动生成的源码归档交付，不附加 jar、React/Vue dist、构建配置或凭据；RC 发布路径 MUST 不读取受控生产构建 secrets，不以仓库示例或隔离测试密钥生成公开编译包。正式版 SHALL 保留既有受控构建和产物校验要求。
+`x.y.z-rcN` 的 GitHub Release MUST 标记 `prerelease=true`、`draft=false` 且 MUST NOT 设为 Latest。RC SHALL 使用 GitHub 自动生成的源码归档交付，不附加 jar、部署包、前端产物、镜像或凭据；RC 发布路径 MUST 不读取生产构建凭据，不构建或推送镜像。正式版 SHALL 构建并推送后端/Vue/React 的 `linux/amd64,linux/arm64` 镜像，并发布 `infoq-admin.jar`、`infoq-deploy-<version>.tar.gz`、`SHA256SUMS`。
 
 #### 场景： 自动发布 RC 源码
 
-- **WHEN** 已验证的默认分支提交推送 `v3.0.0-rc1` tag 并触发自动 Release workflow。
-- **THEN** workflow MUST 先通过对应版本与发布检查，再创建源码 Pre-release；RC 路径 MUST 不要求 `production-build` secrets，不上传编译资产，GitHub Latest MUST 保持正式版渠道。
+- **WHEN** 已验证的默认分支提交推送合法 RC tag 并触发 Release workflow。
+- **THEN** workflow MUST 先通过对应版本与发布检查，再创建源码 Pre-release；RC 路径 MUST 不要求生产凭据、不上传编译资产、不运行镜像发布，GitHub Latest MUST 保持正式版渠道。
 - **AND** 发布说明 MUST 明确源码构建、预览性质、部署者自备受控配置、已知生产验收边界及回滚建议。
 
-#### 场景： 验证 RC 和正式版的发布标记
+#### 场景： 自动发布正式版
 
-- **WHEN** 维护者对 RC 或正式版运行发布后验证。
-- **THEN** 验证 MUST 根据版本渠道检查 prerelease 状态，RC MUST 要求 true，正式版 MUST 要求 false；两者 MUST 拒绝 draft。
-- **AND** RC MUST 验证未设为 Latest、无附加编译资产；查询失败或渠道状态不匹配 MUST 明确失败，不能按版本名称推断成功。
-
-### 要求： 发布来源与失败恢复保持可审计
+- **WHEN** 合法正式 tag 通过 verify，并成功构建/推送三组多架构镜像。
+- **THEN** workflow MUST 生成固定三件附件，由资产校验器确认名称、数量、非空普通文件并重新计算 jar/部署包 SHA256。
+- **AND** 任一镜像、资产或校验和失败 MUST 阻止正式 Release；不得以未校验内容或缺失平台镜像宣告发布成功。### 要求： 发布来源与失败恢复保持可审计
 
 发布提交 MUST 通过工作分支 PR、候选提交必需 CI 与默认分支保护后，才可创建精确标注 tag 和 Release；不得直推默认分支、以管理员方式绕过保护、覆盖已公开 tag 或并发创建同一 Release。远程写操作 SHALL 默认预览并要求显式 `--execute`，合并 SHALL 另需 `--yes`。执行和验证 MUST 留存不含秘密的 `tmp/` 证据。
 

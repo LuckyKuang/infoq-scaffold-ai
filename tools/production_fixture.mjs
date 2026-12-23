@@ -26,6 +26,7 @@ export function createProductionFixture(directory) {
   fs.chmodSync(cert, 0o644);
   fs.chmodSync(key, 0o600);
   const configFile = path.join(output, 'production.env');
+  const adminEnvFile = path.join(output, 'admin.env');
   const secret = () => 'A1' + randomBytes(24).toString('hex');
   const suffix = randomBytes(6).toString('hex');
   const env = {
@@ -41,7 +42,6 @@ export function createProductionFixture(directory) {
     MYSQL_ROOT_PASSWORD: secret(), INFOQ_DB_USERNAME: `app_${suffix}`, INFOQ_DB_PASSWORD: secret(),
     REDIS_PASSWORD: secret(), MINIO_ROOT_USER: `minio_${suffix}`, MINIO_ROOT_PASSWORD: secret(),
     INFOQ_OSS_BUCKET: 'infoq', SECURITY_TOKEN_SECRET: secret(),
-    INFOQ_ADMIN_USERNAME: `admin_${suffix}`, INFOQ_ADMIN_PASSWORD: `A1@${randomBytes(12).toString('hex')}`,
     DEPLOY_ID: `isolated-${suffix}`, VITE_APP_ENCRYPT: 'true',
     VITE_APP_RSA_PUBLIC_KEY: request.publicKey.toString('base64'),
     INFOQ_API_REQUEST_PRIVATE_KEY: request.privateKey.toString('base64'),
@@ -49,7 +49,8 @@ export function createProductionFixture(directory) {
     INFOQ_API_RESPONSE_PUBLIC_KEY: response.publicKey.toString('base64')
   };
   fs.writeFileSync(configFile, Object.entries(env).map(([name, value]) => `${name}=${JSON.stringify(value)}`).join('\n') + '\n', {encoding: 'utf8', mode: 0o600});
-  return {configFile, certificate: cert, privateKeyFile: key, purpose: 'isolated-test-only', deployable: false};
+  fs.writeFileSync(adminEnvFile, Object.entries({INFOQ_ADMIN_USERNAME: `admin_${suffix}`, INFOQ_ADMIN_PASSWORD: `A1@${randomBytes(12).toString('hex')}`}).map(([name, value]) => `${name}=${JSON.stringify(value)}`).join('\n') + '\n', {encoding: 'utf8', mode: 0o600});
+  return {configFile, adminEnvFile, certificate: cert, privateKeyFile: key, purpose: 'isolated-test-only', deployable: false};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -37,7 +37,7 @@ container --version
 # 1. 生成 deploy/.env 与随机秘密
 node skills/deploy-cli/scripts/deploy_cli.mjs init
 
-# 2. 打包后端并构建 localhost/infoq-admin:3.0.0-apple
+# 2. 打包后端并构建 localhost/infoq-admin:3.1.0-apple
 node skills/deploy-cli/scripts/deploy_cli.mjs build
 
 # 3. 启动 MySQL、Redis、infoq-admin，等待 readiness 后执行 smoke

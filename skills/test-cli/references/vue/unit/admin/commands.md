@@ -87,4 +87,4 @@ pnpm run lint:eslint
 pnpm run build:prod
 ```
 
-构建前先从仓库根目录执行 `node tools/validate_utf8.mjs`，并在 `VITE_APP_ENCRYPT=true` 时提供与后端对应的 `VITE_APP_RSA_PUBLIC_KEY` / `VITE_APP_RSA_PRIVATE_KEY`。完整前置与验收边界见 `docs/TESTING.md`。
+构建前先从仓库根目录执行 `node tools/validate_utf8.mjs`。production 构建保持环境无关，不读取目标环境 RSA，也不内嵌 `config.js`；构建后运行 `production_config.mjs check-artifact`。真实加密与登录须在部署期渲染运行时配置后验证。完整前置与验收边界见 `docs/TESTING.md`。

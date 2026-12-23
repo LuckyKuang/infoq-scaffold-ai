@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {validateGatewayConfig} from '../deploy/bin/render-gateway.mjs';
 
 const rsaFields = ['VITE_APP_RSA_PUBLIC_KEY', 'INFOQ_API_REQUEST_PRIVATE_KEY', 'VITE_APP_RSA_PRIVATE_KEY', 'INFOQ_API_RESPONSE_PUBLIC_KEY'];
-const credentialFields = ['MYSQL_ROOT_PASSWORD', 'INFOQ_DB_PASSWORD', 'REDIS_PASSWORD', 'MINIO_ROOT_PASSWORD', 'SECURITY_TOKEN_SECRET', 'INFOQ_ADMIN_PASSWORD'];
+const credentialFields = ['MYSQL_ROOT_PASSWORD', 'INFOQ_DB_PASSWORD', 'REDIS_PASSWORD', 'MINIO_ROOT_PASSWORD', 'SECURITY_TOKEN_SECRET'];
 const samplePattern = /(?:change[-_ ]?me|replace[-_ ]?me|example|placeholder|default|password|123456|qwerty|admin123|your[-_ ])/iu;
 
 function fail(message) {
@@ -147,14 +147,12 @@ function validateCredentials(env) {
     const value = required(env, name);
     const minimum = name === 'SECURITY_TOKEN_SECRET' ? 32 : 16;
     if (value.length < minimum || samplePattern.test(value) || new Set(value).size < 8 || !/[A-Za-z]/u.test(value) || !/[0-9]/u.test(value)) fail(`凭据缺少强度或仍为示例值: ${name}`);
-    if (name === 'INFOQ_ADMIN_PASSWORD' && value.length > 30) fail('INFOQ_ADMIN_PASSWORD 不能超过密码登录契约的 30 个字符');
     values.push(value);
   }
   if (new Set(values).size !== values.length) fail('生产凭据必须相互独立，不得重复使用');
-  for (const name of ['INFOQ_DB_USERNAME', 'MINIO_ROOT_USER', 'INFOQ_ADMIN_USERNAME']) {
+  for (const name of ['INFOQ_DB_USERNAME', 'MINIO_ROOT_USER']) {
     const value = required(env, name);
     if (!/^[A-Za-z][A-Za-z0-9_-]{2,63}$/u.test(value) || ['root', 'admin', 'infoq_app', 'infoqminio', 'minioadmin'].includes(value) || samplePattern.test(value)) fail(`生产用户名无效或仍为示例值: ${name}`);
-    if (name === 'INFOQ_ADMIN_USERNAME' && value.length > 30) fail('INFOQ_ADMIN_USERNAME 不能超过密码登录契约的 30 个字符');
   }
 }
 
@@ -180,8 +178,10 @@ export function validateProductionConfig(env, {scope = 'deploy', source = 'envir
   const publicOrigin = origin(env, 'INFOQ_PUBLIC_BASE_URL', production);
   const ossOrigin = origin(env, 'INFOQ_OSS_PUBLIC_ORIGIN', production);
   if (publicOrigin.hostname === ossOrigin.hostname || publicOrigin.port !== ossOrigin.port) fail('INFOQ_OSS_PUBLIC_ORIGIN 必须使用独立域名且与主站端口一致');
-  const reactPath = validateContextPath(env.INFOQ_REACT_CONTEXT_PATH || '/react/');
-  const vuePath = validateContextPath(env.INFOQ_VUE_CONTEXT_PATH || '/vue/');
+  if (env.INFOQ_REACT_CONTEXT_PATH && env.INFOQ_REACT_CONTEXT_PATH !== '/react/') fail('INFOQ_REACT_CONTEXT_PATH 固定为 /react/');
+  if (env.INFOQ_VUE_CONTEXT_PATH && env.INFOQ_VUE_CONTEXT_PATH !== '/vue/') fail('INFOQ_VUE_CONTEXT_PATH 固定为 /vue/');
+  const reactPath = '/react/';
+  const vuePath = '/vue/';
   const target = env.INFOQ_FRONTEND_TARGET || 'all';
   if (target === 'all' && (reactPath === '/' || vuePath === '/' || reactPath.startsWith(vuePath) || vuePath.startsWith(reactPath))) fail('all 目标的 React/Vue context path 必须非根且互不重叠');
   if (env.INFOQ_INTERNAL_BIND_HOST && !['127.0.0.1', '::1'].includes(env.INFOQ_INTERNAL_BIND_HOST)) fail('INFOQ_INTERNAL_BIND_HOST 必须为 loopback；公开入口仅使用网关');
@@ -202,57 +202,24 @@ export function validateProductionConfig(env, {scope = 'deploy', source = 'envir
   return {scope, mode, source, rsa: validateRsaConfiguration(env), browserSession, tls: 'key-validity-domains-and-provided-chain-consistency-verified-not-trust'};
 }
 
-export function frontendBuildCacheKey(env, {source = 'controlled-file'} = {}) {
-  validateProductionConfig(env, {scope: 'frontend', source});
-  // BuildKit secrets do not invalidate RUN cache. Only browser-visible inputs
-  // belong in this digest; backend private keys and passwords stay out of ARGs.
-  return createHash('sha256').update(JSON.stringify({
-    schema: 1,
-    encrypt: env.VITE_APP_ENCRYPT,
-    requestPublicKey: env.VITE_APP_RSA_PUBLIC_KEY,
-    responsePrivateKey: env.VITE_APP_RSA_PRIVATE_KEY,
-    source: env.INFOQ_CONFIG_SOURCE || source,
-    deployable: env.INFOQ_CONFIG_SOURCE !== 'isolated-test'
-  })).digest('hex');
-}
-
-export function frontendBuildConfig({command, mode, env, processEnv = process.env}) {
-  let contextPath = validateContextPath(env.VITE_APP_CONTEXT_PATH || '/');
+export function frontendBuildConfig({command, mode, env}) {
+  const contextPath = validateContextPath(env.VITE_APP_CONTEXT_PATH || '/');
   if (command !== 'build' || mode !== 'production') return {contextPath, metadata: null};
-  const buildMode = processEnv.INFOQ_BUILD_MODE || 'production';
-  if (buildMode !== 'production') fail('生产打包只允许 INFOQ_BUILD_MODE=production；隔离验证使用随机密钥 fixture，不关闭加密');
-  const file = processEnv.INFOQ_PRODUCTION_CONFIG_FILE;
-  if (!file && processEnv.INFOQ_CONFIG_SOURCE !== 'managed-environment') fail('生产构建必须提供 INFOQ_PRODUCTION_CONFIG_FILE 或显式 INFOQ_CONFIG_SOURCE=managed-environment');
-  const controlled = file ? readProductionConfig(file) : processEnv;
-  if (file) runtimeConfigEntries(controlled);
-  contextPath = validateContextPath(processEnv.VITE_APP_CONTEXT_PATH || controlled.VITE_APP_CONTEXT_PATH || contextPath);
-  const result = validateProductionConfig(controlled, {scope: 'frontend', source: file ? 'controlled-file' : 'managed-environment'});
-  const actualBaseApi = processEnv.VITE_APP_BASE_API ?? env.VITE_APP_BASE_API ?? controlled.VITE_APP_BASE_API ?? '/prod-api';
-  if (actualBaseApi !== '/prod-api') fail('production 构建的 VITE_APP_BASE_API 必须使用同源 /prod-api，与受控浏览器会话 cookie Path 一致');
-  const configDigest = frontendBuildCacheKey(controlled, {source: result.source});
-  if (Object.hasOwn(processEnv, 'INFOQ_FRONTEND_CONFIG_DIGEST') && processEnv.INFOQ_FRONTEND_CONFIG_DIGEST !== configDigest) fail('INFOQ_FRONTEND_CONFIG_DIGEST 缺失、无效或与受控构建输入不匹配；通过构建入口自动计算');
-  for (const name of ['VITE_APP_RSA_PUBLIC_KEY', 'VITE_APP_RSA_PRIVATE_KEY', 'VITE_APP_ENCRYPT']) processEnv[name] = controlled[name];
-  processEnv.VITE_APP_ENV = 'production';
-  return {contextPath, metadata: {buildMode, deployable: controlled.INFOQ_CONFIG_SOURCE !== 'isolated-test', contextPath, source: controlled.INFOQ_CONFIG_SOURCE || result.source, rsa: result.rsa, configDigest}};
+  if (!['/vue/', '/react/'].includes(contextPath)) fail('VITE_APP_CONTEXT_PATH 固定为 /vue/ 或 /react/');
+  return {contextPath, metadata: {buildMode: 'production', runtimeConfig: true, contextPath}};
 }
 
 export function productionBuildMetadataPlugin(metadata) {
   return {name: 'infoq-build-metadata', generateBundle() { if (metadata) this.emitFile({type: 'asset', fileName: 'production-build.json', source: JSON.stringify(metadata, null, 2) + '\n'}); }};
 }
 
-export function verifyFrontendArtifact(directory, env, {allowIsolated = false} = {}) {
-  const expected = validateProductionConfig(env, {scope: 'frontend'});
+export function verifyFrontendArtifact(directory) {
   let metadata;
   try { metadata = JSON.parse(fs.readFileSync(path.join(directory, 'production-build.json'), 'utf8')); } catch { fail('前端产物缺少有效 production-build.json'); }
-  const isolated = env.INFOQ_CONFIG_SOURCE === 'isolated-test';
-  if (metadata.buildMode !== 'production' || metadata.deployable !== !isolated || (isolated && !allowIsolated) || (metadata.source === 'isolated-test') !== isolated) fail('前端产物来源不可发布；隔离fixture必须显式允许且不得用于Release');
-  if (metadata.rsa?.request !== expected.rsa.request || metadata.rsa?.response !== expected.rsa.response) fail('前端产物 RSA 指纹与目标受控配置不匹配');
-  validateContextPath(metadata.contextPath);
-  const material = rsaFields.map((name, index) => rsaKey(env, name, index === 1 || index === 2).export({format: 'der', type: index === 1 || index === 2 ? 'pkcs8' : 'spki'}).toString('base64'));
-  const requestPrivateFragment = material[1].slice(-160, -96);
-  const frontFragments = [material[0].slice(64, 112), material[2].slice(64, 112)];
+  if (metadata.buildMode !== 'production' || metadata.runtimeConfig !== true || !['/vue/', '/react/'].includes(metadata.contextPath)) fail('前端产物不是受支持的通用运行时构建');
+  if (!fs.existsSync(path.join(directory, 'index.html'))) fail('前端产物缺少入口');
+  if (fs.existsSync(path.join(directory, 'config.js'))) fail('通用镜像不得内置部署期 config.js');
   const sampleFragments = ['KoR8mX0rGKLqzcWmOzbfj64K8ZIgOdHnzkXSOVOZbFu', 'mc3CuPiGL/LcIIm7zryCEIbl1SPzBkr75E2VMtxegyZ1'];
-  const found = new Set();
   if (!fs.lstatSync(directory).isDirectory() || fs.lstatSync(directory).isSymbolicLink()) fail('前端产物根目录无效');
   let files = 0, bytes = 0;
   function inspect(dir) {
@@ -264,32 +231,39 @@ export function verifyFrontendArtifact(directory, env, {allowIsolated = false} =
         files += 1;
         bytes += fs.statSync(file).size;
         if (files > 10000 || bytes > 512 * 1024 * 1024) fail('前端产物超过静态检查上限');
-        const content = fs.readFileSync(file, 'utf8');
-        const normalized = content.replace(/\\[rn]|[\r\n]/gu, '');
-        if (normalized.includes(requestPrivateFragment)) fail('前端产物包含服务端请求解密私钥，禁止发布');
-        if (sampleFragments.some((fragment) => normalized.includes(fragment))) fail('前端产物包含仓库示例 RSA，禁止发布');
-        frontFragments.forEach((fragment, index) => { if (normalized.includes(fragment)) found.add(index); });
+        const content = fs.readFileSync(file, 'utf8').replace(/\\[rn]|[\r\n]/gu, '');
+        if (sampleFragments.some((fragment) => content.includes(fragment))) fail('前端产物包含仓库示例 RSA，禁止发布');
+        if (content.includes('BEGIN PRIVATE KEY')) fail('前端产物包含内置私钥，禁止发布');
       } else fail('前端产物必须只包含常规文件与目录');
     }
   }
   inspect(directory);
-  if (!fs.existsSync(path.join(directory, 'index.html')) || found.size !== 2) fail('前端产物缺少入口或未包含已校验的前端协议密钥');
-  return {status: 'passed', purpose: isolated ? 'isolated-test-only' : 'production-artifact', files, bytes, rsa: expected.rsa};
+  const index = fs.readFileSync(path.join(directory, 'index.html'), 'utf8');
+  if (!index.includes('config.js')) fail('前端入口未加载部署期 config.js');
+  return {status: 'passed', runtimeConfig: true, files, bytes, contextPath: metadata.contextPath};
 }
 
 function main(args) {
   if (args.length === 1 && ['--help', '-h'].includes(args[0])) {
-    console.log('生产配置预检（只读，不打印秘密）\n用法: node tools/production_config.mjs check --scope deploy|frontend|apple [--env-file <绝对私有dotenv路径>]\n缓存: node tools/production_config.mjs frontend-cache-key [--env-file <配置>]（只输出自动计算的浏览器输入 SHA256）\n产物: node tools/production_config.mjs check-artifact --dir <dist目录> [--env-file <配置>] [--allow-isolated]\n生产默认严格；仅显式 INFOQ_DEPLOY_MODE=development 使用隔离开发模式。前端四向 RSA 必须至少 2048 位；隔离产物不能发布。');
+    console.log('生产配置预检（只读，不打印秘密）\n用法: node tools/production_config.mjs check --scope deploy|frontend|apple [--env-file <绝对私有dotenv路径>]\n产物: node tools/production_config.mjs check-artifact --dir <dist目录>\n通用前端产物只检查运行时 config.js 入口与无内置密钥；目标 RSA 在部署期预检。');
     return;
   }
   const command = args.shift();
-  if (!['check', 'check-artifact', 'frontend-cache-key'].includes(command)) fail('必须指定 check、frontend-cache-key 或 check-artifact；使用 --help 查看参数');
+  if (!['check', 'check-artifact'].includes(command)) fail('必须指定 check 或 check-artifact；使用 --help 查看参数');
   const options = new Map();
+  if (command === 'check-artifact') {
+    while (args.length) {
+      const arg = args.shift();
+      if (arg !== '--dir' || options.has(arg) || !args[0] || args[0].startsWith('--')) fail('产物检查参数无效');
+      options.set(arg, args.shift());
+    }
+    if (!options.get('--dir')) fail('产物检查必须指定 --dir');
+    console.log(JSON.stringify(verifyFrontendArtifact(path.resolve(options.get('--dir')))));
+    return;
+  }
   while (args.length) {
     const arg = args.shift();
-    if (arg === '--allow-isolated' && command === 'check-artifact' && !options.has(arg)) { options.set(arg, true); continue; }
-    const allowed = command === 'check' ? ['--scope', '--env-file'] : command === 'check-artifact' ? ['--dir', '--env-file'] : ['--env-file'];
-    if (!allowed.includes(arg) || options.has(arg) || !args[0] || args[0].startsWith('--')) fail('未知、重复参数或缺少参数值');
+    if (!['--scope', '--env-file'].includes(arg) || options.has(arg) || !args[0] || args[0].startsWith('--')) fail('未知、重复参数或缺少参数值');
     options.set(arg, args.shift());
   }
   const file = options.get('--env-file') || process.env.INFOQ_PRODUCTION_CONFIG_FILE;
@@ -297,16 +271,7 @@ function main(args) {
   const fileValues = file ? readProductionConfig(file) : null;
   if (fileValues) runtimeConfigEntries(fileValues);
   const env = fileValues ? {...process.env, ...fileValues} : process.env;
-  if (command === 'frontend-cache-key') {
-    console.log(frontendBuildCacheKey(env, {source: file ? 'controlled-file' : 'managed-environment'}));
-    return;
-  }
-  if (command === 'check-artifact') {
-    if (!options.get('--dir')) fail('产物检查必须指定 --dir');
-    console.log(JSON.stringify(verifyFrontendArtifact(path.resolve(options.get('--dir')), env, {allowIsolated: options.has('--allow-isolated')})));
-    return;
-  }
-  if (file && (options.get('--scope') || 'deploy') === 'deploy' && env.INFOQ_DEPLOY_MODE !== 'development' && path.resolve(env.INFOQ_PRODUCTION_CONFIG_FILE || '') !== path.resolve(file)) fail('生产部署环境文件必须与 INFOQ_PRODUCTION_CONFIG_FILE 为同一路径，保证校验、运行与构建同源');
+  if (file && (options.get('--scope') || 'deploy') === 'deploy' && env.INFOQ_DEPLOY_MODE !== 'development' && path.resolve(env.INFOQ_PRODUCTION_CONFIG_FILE || '') !== path.resolve(file)) fail('生产部署环境文件必须与 INFOQ_PRODUCTION_CONFIG_FILE 为同一路径，保证校验与运行同源');
   const result = validateProductionConfig(env, {scope: options.get('--scope') || 'deploy', source: file ? 'controlled-file' : 'managed-environment'});
   console.log(JSON.stringify({...result, status: 'passed'}));
 }

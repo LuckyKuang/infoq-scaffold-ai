@@ -25,6 +25,8 @@
 </template>
 
 <script setup name="FileUpload" lang="ts">
+import { runtimeConfig } from '@/config/runtime';
+
 import { delOss, listByIds } from '@/api/system/oss';
 import modal from '@/plugins/modal';
 import { globalHeaders } from '@/utils/request';
@@ -69,7 +71,7 @@ const emit = defineEmits<{
 }>();
 
 const fileList = ref<OssUploadUserFile[]>([]);
-const uploadAction = computed(() => `${import.meta.env.VITE_APP_BASE_API}/resource/oss/upload`);
+const uploadAction = computed(() => `${runtimeConfig.apiBase}/resource/oss/upload`);
 const uploadHeaders = computed(() => globalHeaders());
 const normalizedFileTypes = computed(() => props.fileType.map((item) => item.replace(/^\./, '').toLowerCase()).filter(Boolean));
 const accept = computed(() => normalizedFileTypes.value.map((item) => `.${item}`).join(','));

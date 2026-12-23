@@ -65,7 +65,7 @@ Install, upgrade, rollback, stop, and data-retention boundaries are documented i
 
 ## 1. 前置条件
 
-部署产物说明：仓库不发布预构建应用镜像。Docker 路径在 `infoq-admin` 镜像的 builder 阶段编译 jar，并在前端镜像中构建 `dist`；Apple container 路径先在宿主机打包 jar，再复制到仅包含 MySQL、Redis 和后端 API 的运行时镜像。Release 产物是 `infoq-admin.jar` 与管理端 `dist` 压缩包，不是容器镜像。
+部署产物说明：正式 Release 推送后端、Vue、React 三组 `linux/amd64,linux/arm64` 通用镜像到 GHCR，并发布 `infoq-admin.jar`、`infoq-deploy-<version>.tar.gz`、`SHA256SUMS` 三件附件。前端镜像不在构建期保存目标环境配置，部署时挂载 `config.js`。本地 Docker 仍可从源码构建；Apple container 路径先在宿主机打包 jar，再复制到仅含 MySQL、Redis 和后端 API 的运行时镜像。
 
 ### 1.1 软件与版本基线
 
@@ -175,11 +175,11 @@ ${INFOQ_DEPLOY_ROOT}/react/logs      # INFOQ_FRONTEND_TARGET=react 或 all
 
 多节点部署前，至少逐项核对：所有节点 `SECURITY_TOKEN_SECRET` 完全一致；`api-decrypt.enabled` 与公私钥和前端加密配置匹配；所有节点连接同一组 MySQL、Redis/Redisson 与 OSS 配置，`redisson.keyPrefix` 不因节点隔离 token、缓存、Quartz marker、WebSocket/SSE 注册表；共享同一个 `DEPLOY_ID`。
 
-前端重点检查：`VITE_APP_CONTEXT_PATH`、`VITE_APP_BASE_API`、`VITE_APP_ENCRYPT`、RSA 公私钥、`VITE_APP_CLIENT_ID`。配置入口为 `frontend-vue/.env.production` 与 `frontend-react/.env.production`。
+构建期只从 `frontend-vue/.env.production`、`frontend-react/.env.production` 固定 `VITE_APP_CONTEXT_PATH`；`VITE_APP_BASE_API`、`VITE_APP_ENCRYPT`、RSA 材料与 `VITE_APP_CLIENT_ID` 必须检查部署期生成的 `/vue/config.js` 或 `/react/config.js`。
 
-生产必须从 `INFOQ_PRODUCTION_CONFIG_FILE` 提供与运行环境同源的独立凭据和两组至少 2048 位 RSA。BuildKit secret 注入前端构建，中央预检交叉核验；前端公钥对应后端请求私钥，前端私钥对应后端响应公钥。BuildKit secret 内容变化不会自动使缓存失效，因此前端部署入口每次自动计算浏览器构建输入的 `INFOQ_FRONTEND_CONFIG_DIGEST` 并在构建后复核，密钥轮换会重新生成浏览器包；无需手工维护摘要，直接 Docker 排障命令见 [DOCKER.md](DOCKER.md#11-直接使用-docker-compose-cli)。后端通过最后载入的 managed-security.yml 环境占位符使用受控值。浏览器协议私钥属于公开产物，公网必须 HTTPS。详见 [PRODUCTION.md](PRODUCTION.md)。
+生产从单一受控 `INFOQ_ENV_FILE` 提供独立凭据、两组至少 2048 位 RSA 与目标环境展示配置。Vue/React 生产镜像是通用的：构建阶段不读取 RSA/env，也不内置 `config.js`；安装或部署时 `deploy/bin/render-runtime-config.mjs` 校验配置并渲染 `/vue/config.js`、`/react/config.js`，Compose 以只读文件挂载。前端请求公钥匹配后端请求私钥，前端响应私钥匹配后端响应公钥；后端请求私钥不得进入浏览器或镜像。浏览器内协议材料不能替代 HTTPS。管理员用户名/密码独立保存在 `INFOQ_ADMIN_ENV_FILE`，首次安装随机生成；普通重装复用，旧数据目录缺少该文件或有明确轮换授权时必须传入 `--reset-admin`。详见 [PRODUCTION.md](PRODUCTION.md) 与 [RELEASING.md](../docs/RELEASING.md#51-通用镜像与部署期配置)。
 
-网关确认：`INFOQ_FRONTEND_TARGET=all` 时 `/vue/`、`/react/` 分别指向 Vue、React 静态资源；单目标时 `/` 指向被选中的前端；`/prod-api/` 反代到后端 `9090`；HTTPS 证书路径和域名配置正确。受控渲染真值见 [`deploy/bin/render-gateway.mjs`](bin/render-gateway.mjs)，运维示例见 `examples/nginx/` 与 `examples/systemd/`。
+网关确认：`INFOQ_FRONTEND_TARGET=all` 时 `/vue/`、`/react/` 分别指向 Vue、React 静态资源；单目标仍使用对应的 `/vue/` 或 `/react/`，不会改挂到根路径。`/prod-api/` 反代到后端 `9090`；HTTPS 证书路径和域名配置正确。受控渲染真值见 [`deploy/bin/render-gateway.mjs`](bin/render-gateway.mjs)，运维示例见 `examples/nginx/` 与 `examples/systemd/`。
 
 ### 1.5 数据初始化准备
 
@@ -190,7 +190,7 @@ ${INFOQ_DEPLOY_ROOT}/react/logs      # INFOQ_FRONTEND_TARGET=react 或 all
 
 ### 1.6 构建产物准备
 
-Compose / 脚本化部署不需要提前在宿主机准备 jar；`infoq-admin` 镜像会在 Docker builder 阶段执行 Maven prod 打包。手动部署时，构建后 jar 产物路径为 `backend/infoq-admin/target/infoq-admin.jar`。Vue 与 React 生产构建后产出各自工作区的 `dist/` 目录。
+Compose / 脚本化部署不需要提前在宿主机准备 jar；后端镜像在 Docker builder 阶段执行 Maven prod 打包。手动部署时，构建后 jar 产物路径为 `backend/infoq-admin/target/infoq-admin.jar`。Vue 与 React 的正式镜像包含固定 context path 的通用产物；部署期再生成并挂载 `config.js`。手工静态部署若直接使用 `dist/`，必须另行从受控环境渲染运行时配置，不能把目标环境密钥重新烘焙进产物。
 
 生产安装从已审阅 checkout 执行（所有生产输入在同一个 0600 受控文件，不向 shell 命令行传秘密）：
 
@@ -202,13 +202,13 @@ sudo env INFOQ_SOURCE_DIR="$(pwd)" INFOQ_ENV_FILE=/etc/infoq-scaffold-ai/deploy.
 
 ## 2. Linux Installer
 
-远程安装应固定已审核 tag，并在执行前审阅下载脚本（从仓库根目录运行，替换 `v3.0.0` 为实际目标 tag）：
+远程安装应固定已审核 tag，并在执行前审阅下载脚本（从仓库根目录运行，替换 `v3.1.0` 为实际目标 tag）：
 
 ```bash
 mkdir -p tmp/install
-curl -fSL https://raw.githubusercontent.com/LuckyKuang/infoq-scaffold-ai/v3.0.0/deploy/install.sh -o tmp/install/install.sh
+curl -fSL https://raw.githubusercontent.com/LuckyKuang/infoq-scaffold-ai/v3.1.0/deploy/install.sh -o tmp/install/install.sh
 # 审阅脚本并确认目标后执行
-sudo env INFOQ_VERSION=v3.0.0 INFOQ_FRONTEND_TARGET=all INFOQ_DEPLOY_MODE=development INFOQ_PUBLIC_BASE_URL=http://127.0.0.1 INFOQ_OSS_PUBLIC_ORIGIN=http://oss.localhost INFOQ_PRINT_SECRETS=0 bash tmp/install/install.sh
+sudo env INFOQ_VERSION=v3.1.0 INFOQ_FRONTEND_TARGET=all INFOQ_DEPLOY_MODE=development INFOQ_PUBLIC_BASE_URL=http://127.0.0.1 INFOQ_OSS_PUBLIC_ORIGIN=http://oss.localhost INFOQ_PRINT_SECRETS=0 bash tmp/install/install.sh
 ```
 
 From a local checkout:
@@ -243,7 +243,7 @@ cp deploy/.env.example deploy/docker/.env
 chmod 600 deploy/docker/.env
 ```
 
-编辑 `.env` 所有占位凭据、管理员密码、公共地址和部署根目录后，明确传给 shell helper。helper 不自动读取 `deploy/docker/.env`；必须先部署后端依赖，再部署前端：
+编辑 `.env` 中受控的数据库/Redis/MinIO/token/RSA/TLS、公共地址和部署根目录；管理员用户名/密码不要写入该文件，首次安装会生成独立的 `INFOQ_ADMIN_ENV_FILE`。helper 不自动读取 `deploy/docker/.env`；必须先部署后端依赖，再部署前端：
 
 ```bash
 export INFOQ_ENV_FILE="$(pwd)/deploy/docker/.env"
@@ -300,7 +300,7 @@ The `all` target exposes:
 - `/console-oss/` MinIO console；S3 使用 `INFOQ_OSS_PUBLIC_ORIGIN` 根路径
 - `INFOQ_OSS_PUBLIC_ORIGIN` 独立主机根路径的私有 S3 签名访问
 
-A single-target deploy mounts that admin at `/`.
+A single-target deploy still uses `/vue/` or `/react/` respectively.
 
 ## 7. Verification
 

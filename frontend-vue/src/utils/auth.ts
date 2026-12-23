@@ -1,3 +1,4 @@
+import { runtimeConfig } from '@/config/runtime';
 let accessToken: string | null = null;
 
 // 旧凭据只删除，不能读取后迁移到新的浏览器会话。
@@ -7,7 +8,7 @@ export const getToken = () => accessToken;
 export const setToken = (token: string) => (accessToken = token);
 export const removeToken = () => (accessToken = null);
 
-const sessionEventKey = `infoq-browser-session:vue:${import.meta.env.VITE_APP_CLIENT_ID}`;
+const sessionEventKey = `infoq-browser-session:vue:${runtimeConfig.clientId}`;
 type SessionAction = 'changed' | 'logout';
 
 export const notifySessionChange = (action: SessionAction) => {

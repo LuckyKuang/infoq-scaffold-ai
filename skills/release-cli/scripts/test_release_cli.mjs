@@ -60,7 +60,7 @@ assertNoWrites(run('release-cli', ['publish', '--version', '1.2.3', '--notes-fil
 const published = run('release-cli', ['publish', '--version', '1.2.3', '--execute']);
 assert.ok(published.calls.some(call => call.command === 'gh' && call.args[0] === 'release' && call.args[1] === 'create'));
 assert.ok(published.calls.find(call => call.command === 'gh' && call.args[1] === 'create').args.includes('--repo'));
-const stableAssets = ['infoq-admin.jar', 'vue-dist.tar.gz', 'react-dist.tar.gz'].map(name => ({name, size: 10}));
+const stableAssets = ['SHA256SUMS', 'infoq-admin.jar', 'infoq-deploy-1.2.3.tar.gz'].map(name => ({name, size: 10}));
 state.release = {tagName: 'v1.2.3', isDraft: false, isPrerelease: false, assets: stableAssets, url: 'https://example.invalid/release/v1.2.3'};
 assertNoWrites(run('release-cli', ['publish', '--version', '1.2.3', '--execute'], 1));
 assertNoWrites(run('release-cli', ['verify', '--version', '1.2.3']));

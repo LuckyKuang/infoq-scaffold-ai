@@ -1,3 +1,4 @@
+import { runtimeConfig } from '@/config/runtime';
 import { useEffect, useMemo, useState } from 'react';
 import { Avatar, Breadcrumb, Button, Dropdown, Layout, Menu, theme } from 'antd';
 import { CaretDownOutlined, MenuFoldOutlined, MenuUnfoldOutlined, UserOutlined } from '@ant-design/icons';
@@ -292,7 +293,7 @@ export default function MainLayout() {
               <img src={logo} alt="logo" className="sidebar-logo" />
               {sidebarOpened && (
                 <span className="sidebar-title" style={{ color: sidebarTextColor }}>
-                  {import.meta.env.VITE_APP_LOGO_TITLE || title}
+                  {runtimeConfig.logoTitle || title}
                 </span>
               )}
             </div>

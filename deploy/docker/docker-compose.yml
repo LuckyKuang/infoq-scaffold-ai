@@ -1,5 +1,4 @@
 x-infoq-sql-baseline: sql/infoq_scaffold_3.0.0.sql
-
 services:
   mysql:
     image: mysql:8.0.46
@@ -79,7 +78,7 @@ services:
     build:
       context: ../../backend
       dockerfile: infoq-admin/Dockerfile
-    image: infoq/infoq-admin:3.0.0
+    image: ${INFOQ_BACKEND_IMAGE:-ghcr.io/luckykuang/infoq-admin:${INFOQ_IMAGE_TAG:-3.1.0}}
     container_name: infoq-admin
     restart: unless-stopped
     stop_grace_period: 45s
@@ -129,14 +128,7 @@ services:
     build:
       context: ../..
       dockerfile: frontend-vue/Dockerfile
-      secrets:
-        - production_config
-      args:
-        VITE_APP_CONTEXT_PATH: ${INFOQ_VUE_CONTEXT_PATH:-/vue/}
-        INFOQ_FRONTEND_CONFIG_DIGEST: ${INFOQ_FRONTEND_CONFIG_DIGEST:-}
-        VITE_APP_BASE_API: /prod-api
-        VITE_APP_PORT: 9091
-    image: infoq/infoq-frontend-vue:3.0.0
+    image: ${INFOQ_VUE_IMAGE:-ghcr.io/luckykuang/infoq-frontend-vue:${INFOQ_IMAGE_TAG:-3.1.0}}
     container_name: infoq-frontend-vue
     restart: unless-stopped
     environment:
@@ -147,20 +139,14 @@ services:
         published: "9091"
         host_ip: ${INFOQ_INTERNAL_BIND_HOST:-127.0.0.1}
     volumes:
+      - ${INFOQ_DEPLOY_ROOT:-/infoq}/vue/config.js:/usr/share/nginx/html/vue/config.js:ro
       - ${INFOQ_DEPLOY_ROOT:-/infoq}/vue/logs:/var/log/nginx
 
   infoq-frontend-react:
     build:
       context: ../..
       dockerfile: frontend-react/Dockerfile
-      secrets:
-        - production_config
-      args:
-        VITE_APP_CONTEXT_PATH: ${INFOQ_REACT_CONTEXT_PATH:-/react/}
-        INFOQ_FRONTEND_CONFIG_DIGEST: ${INFOQ_FRONTEND_CONFIG_DIGEST:-}
-        VITE_APP_BASE_API: /prod-api
-        VITE_APP_PORT: 9092
-    image: infoq/infoq-frontend-react:3.0.0
+    image: ${INFOQ_REACT_IMAGE:-ghcr.io/luckykuang/infoq-frontend-react:${INFOQ_IMAGE_TAG:-3.1.0}}
     container_name: infoq-frontend-react
     restart: unless-stopped
     environment:
@@ -171,6 +157,7 @@ services:
         published: "9092"
         host_ip: ${INFOQ_INTERNAL_BIND_HOST:-127.0.0.1}
     volumes:
+      - ${INFOQ_DEPLOY_ROOT:-/infoq}/react/config.js:/usr/share/nginx/html/react/config.js:ro
       - ${INFOQ_DEPLOY_ROOT:-/infoq}/react/logs:/var/log/nginx
 
   nginx-web:
@@ -191,7 +178,3 @@ services:
       - minio
       - infoq-frontend-vue
       - infoq-frontend-react
-
-secrets:
-  production_config:
-    file: ${INFOQ_PRODUCTION_CONFIG_FILE:?Set INFOQ_PRODUCTION_CONFIG_FILE to a controlled config file}

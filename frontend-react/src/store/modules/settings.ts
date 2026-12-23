@@ -1,3 +1,4 @@
+import { runtimeConfig } from '@/config/runtime';
 import { create } from 'zustand';
 
 export type LayoutSetting = {
@@ -120,7 +121,7 @@ const createSettingsState = (current: Partial<SettingsState> = {}) => ({
 });
 
 export const useSettingsStore = create<SettingsState>((set) => ({
-  title: import.meta.env.VITE_APP_TITLE,
+  title: runtimeConfig.title,
   theme: createSettingsState().theme,
   sideTheme: createSettingsState().sideTheme,
   showSettings: true,

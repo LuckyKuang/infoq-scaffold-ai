@@ -1,3 +1,4 @@
+import { runtimeConfig } from '@/config/runtime';
 import { create } from 'zustand';
 import { exchangeOAuthTicket, getInfo as getUserInfo, login as loginApi, logout as logoutApi } from '@/api/login';
 import type { LoginData } from '@/api/types';
@@ -39,10 +40,10 @@ export type UserState = {
   setAvatar: (value: string) => void;
 };
 
-const getRealtimeSSEUrl = () => `${import.meta.env.VITE_APP_BASE_API}/resource/sse`;
+const getRealtimeSSEUrl = () => `${runtimeConfig.apiBase}/resource/sse`;
 
 const getRealtimeWebSocketUrl = () => {
-  const baseApi = import.meta.env.VITE_APP_BASE_API;
+  const baseApi = runtimeConfig.apiBase;
   if (typeof window === 'undefined' || !window.location?.host) {
     return `${baseApi}/resource/websocket`;
   }
@@ -56,7 +57,7 @@ let logoutRequest: Promise<void> | undefined;
 const notificationKey = 'infoq:browser-session:react';
 
 const notifySessionChange = (action: 'bound' | 'logout') => {
-  localStorage.setItem(notificationKey, JSON.stringify({ scope: 'react', clientId: import.meta.env.VITE_APP_CLIENT_ID, action }));
+  localStorage.setItem(notificationKey, JSON.stringify({ scope: 'react', clientId: runtimeConfig.clientId, action }));
   localStorage.removeItem(notificationKey);
 };
 
@@ -223,7 +224,7 @@ window.addEventListener('storage', (event) => {
   if (!change || typeof change !== 'object') return;
   if (
     change.scope === 'react' &&
-    change.clientId === import.meta.env.VITE_APP_CLIENT_ID &&
+    change.clientId === runtimeConfig.clientId &&
     (change.action === 'bound' || change.action === 'logout')
   ) {
     useUserStore.getState().invalidateSession();

@@ -28,12 +28,12 @@ for (const tag of ['v3.0.0', 'v3.0.0-rc1', 'v3.0.0-rc10']) {
   assert.deepEqual(policy, releasePolicy(tag));
   assert.equal(fs.readFileSync(output, 'utf8'), Object.entries(policy).map(([key, value]) => `${key}=${value}\n`).join(''));
   for (const verify of ['success', 'failure', 'cancelled', 'skipped']) {
-    for (const admin of ['success', 'failure', 'cancelled', 'skipped']) {
-      const allowed = verify === 'success' && admin === (policy.channel === 'rc' ? 'skipped' : 'success');
-      const args = ['gate', '--tag', tag, '--verify-result', verify, '--admin-result', admin];
+    for (const images of ['success', 'failure', 'cancelled', 'skipped']) {
+      const allowed = verify === 'success' && images === (policy.channel === 'rc' ? 'skipped' : 'success');
+      const args = ['gate', '--tag', tag, '--verify-result', verify, '--image-result', images];
       run(args, allowed ? 0 : 1);
-      if (allowed) assert.deepEqual(assertPublishAllowed(tag, verify, admin), policy);
-      else assert.throws(() => assertPublishAllowed(tag, verify, admin), /禁止发布/u);
+      if (allowed) assert.deepEqual(assertPublishAllowed(tag, verify, images), policy);
+      else assert.throws(() => assertPublishAllowed(tag, verify, images), /禁止发布/u);
     }
   }
 }
@@ -45,8 +45,8 @@ for (const args of [
   [], ['unknown'], ['classify'], ['classify', '--tag'], ['classify', '--tag', '--help'],
   ['classify', '--tag', 'v3.0.0', '--tag', 'v3.0.0'], ['classify', '--tag', 'v3.0.0', '--unknown', 'x'],
   ['classify', '--tag', 'v3.0.0', '--github-output'], ['gate', '--tag', 'v3.0.0'],
-  ['gate', '--tag', 'v3.0.0', '--verify-result', 'unknown', '--admin-result', 'success'],
-  ['gate', '--tag', 'v3.0.0', '--verify-result', 'success', '--admin-result', 'success', '--github-output', 'x']
+  ['gate', '--tag', 'v3.0.0', '--verify-result', 'unknown', '--image-result', 'success'],
+  ['gate', '--tag', 'v3.0.0', '--verify-result', 'success', '--image-result', 'success', '--github-output', 'x']
 ]) run(args, 1);
 run(['classify', '--tag', 'v3.0.0', '--github-output', path.join(fixture, 'missing', 'output')], 1);
 console.log(`[release-policy-test] PASS RC/stable classification, GitHub outputs, all upstream result combinations and invalid arguments; evidence: ${fixture}`);

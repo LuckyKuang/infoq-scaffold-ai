@@ -1,3 +1,4 @@
+import { runtimeConfig } from '@/config/runtime';
 import axios from 'axios';
 import type { LoginResult } from '@/api/types';
 
@@ -13,7 +14,7 @@ export class BrowserSessionError extends Error {
 }
 
 // 此实例不经过业务请求的 Bearer、重复提交缓存或 401 重登拦截器。
-const browserSessionRequest = axios.create({ baseURL: import.meta.env.VITE_APP_BASE_API, timeout: 15000, withXSRFToken: false });
+const browserSessionRequest = axios.create({ baseURL: runtimeConfig.apiBase, timeout: 15000, withXSRFToken: false });
 let csrfToken = '';
 let csrfRequest: Promise<string> | undefined;
 let sessionOperation: Promise<void> = Promise.resolve();
@@ -35,7 +36,7 @@ async function callSession(method: 'get' | 'post' | 'put' | 'delete', suffix = '
     throw new BrowserSessionError(0, '浏览器会话要求同源 API 代理前缀', method);
   }
   const headers: Record<string, string> = {
-    clientid: import.meta.env.VITE_APP_CLIENT_ID,
+    clientid: runtimeConfig.clientId,
     'X-InfoQ-Browser-Session': 'react'
   };
   if (method !== 'get') headers['X-XSRF-TOKEN'] = await getBrowserSessionCsrf();
@@ -101,7 +102,7 @@ export function restoreBrowserSession(): Promise<LoginResult> {
     if (
       typeof data?.access_token !== 'string' ||
       !data.access_token ||
-      data.client_id !== import.meta.env.VITE_APP_CLIENT_ID ||
+      data.client_id !== runtimeConfig.clientId ||
       !Number.isFinite(data.expire_in) ||
       data.expire_in <= 0
     ) {

@@ -79,6 +79,8 @@
 </template>
 
 <script setup lang="ts">
+import { runtimeConfig } from '@/config/runtime';
+
 import { getCodeImg, getOAuthProviders } from '@/api/login';
 import { useUserStore } from '@/store/modules/user';
 import { LoginData, OAuthProviderOption } from '@/api/types';
@@ -88,7 +90,7 @@ import { requireAppRedirect, toDeploymentRedirect } from '@/utils/auth-redirect'
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
-const title = import.meta.env.VITE_APP_TITLE;
+const title = runtimeConfig.title;
 const userStore = useUserStore();
 const router = useRouter();
 const { t } = useI18n();
@@ -184,11 +186,11 @@ const handleOAuthAuthorize = (provider: OAuthProviderOption) => {
   }
   redirectError.value = false;
   const params = new URLSearchParams({
-    clientId: import.meta.env.VITE_APP_CLIENT_ID,
+    clientId: runtimeConfig.clientId,
     redirect
   });
   oauthLoadingProvider.value = provider.providerCode;
-  window.location.assign(`${import.meta.env.VITE_APP_BASE_API}/auth/oauth/${provider.providerCode}/authorize?${params.toString()}`);
+  window.location.assign(`${runtimeConfig.apiBase}/auth/oauth/${provider.providerCode}/authorize?${params.toString()}`);
 };
 
 const resolveOAuthIcon = (providerCode: string) => {

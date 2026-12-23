@@ -36,7 +36,7 @@ Homebrew 的 Compose/Buildx 需要 Docker CLI 插件发现。在保留 `~/.docke
 
 执行证据必须包含 runner 状态、镜像 ID、实际 daemon UID/GID、HTTP/业务断言、备份完整性、恢复与回滚、容器/卷/网络清理。失败也要核 owned 清理，禁止全局 `prune`。Colima 自身配置/磁盘由外部工具管理，安装产物不要求放仓库 `tmp/`。
 
-2026-10-18 的 `colima-007` 已通过上述真实整栈检查，四种前端产物另通过 24 项路由/Provider 替身流程；`bind-first-003` 在 ext4 上直接首装并通过权限、读写、重启后 SQL/对象/登录持久性，两轮 cleanup 均为 `verified`。双端 A/B/B-warm 实际构建确认密钥轮换使缓存失效、相同输入命中缓存。另导出两端 builder/final 四镜像，核 OCI descriptor 与解压 layer 摘要，扫描全部 53 层、config/history 和 attestation，未发现本轮后端请求私钥（DER/Base64/PEM）及六类服务端 fixture 凭据。导出与原始配置保留在 VM 的受控 `tmp/`，宿主只取脱敏结果和截图。以上结论的环境、测试输入和生产边界保持独立。
+2026-10-18 的 `colima-007` 已通过真实整栈检查，Vue/React 固定子路径产物另通过 24 项路由/Provider 替身流程；`bind-first-003` 在 ext4 上直接首装并通过权限、读写、重启后 SQL/对象/登录持久性，两轮 cleanup 均为 `verified`。上述证据属于旧“构建期配置/根+子路径”架构，不能证明当前通用镜像与部署期 `config.js` 方案；必须用新 tag 重新执行 Linux Docker 全栈、固定 `/vue/`+`/react/` DOM、管理员安装和密钥轮换。导出与原始配置保留在 VM 的受控 `tmp/`，宿主只取脱敏结果和截图。
 
 固定客户端工具已改为官方固定 Release 二进制/SHA-256 的自建镜像，入口见 [生产配置](PRODUCTION.md)。额外实际执行 `download/upload/public` 三类 bucket 的 plan→migrate private→restore 原权限，对象 hash 保持，备份 `0600`，预览不改策略/不写备份。回读仅按已证实无序的 `Action` 集合比较，原始备份 checksum 与资源身份仍严格核验。
 

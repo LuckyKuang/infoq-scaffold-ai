@@ -41,6 +41,38 @@ try {
     assert.throws(() => assertOwnedContainers([container, container], target), /归属/u);
     assert.throws(() => assertOwnedContainers([container], {...target, complete: true}), /七个/u);
   });
+  await test('admin sync failure keeps database-committed credentials', () => {
+    const install = fs.readFileSync(path.join(repo, 'deploy/install.sh'), 'utf8');
+    const backend = fs.readFileSync(path.join(repo, 'deploy/bin/infoq.sh'), 'utf8');
+    const attemptedAt = backend.indexOf("printf '%s\\n' attempted");
+    const databaseAt = backend.indexOf('compose run --rm --no-deps -T --entrypoint java infoq-admin', attemptedAt);
+    const synchronizedAt = backend.indexOf("printf '%s\\n' synchronized", databaseAt);
+    assert.ok(attemptedAt >= 0 && attemptedAt < databaseAt && databaseAt < synchronizedAt, 'attempted marker must precede the database call and synchronized must follow it');
+    assert.match(install, /if admin_sync_committed; then[\s\S]*commit_admin_file[\s\S]*elif admin_sync_started; then[\s\S]*preserve_admin_file[\s\S]*else[\s\S]*restore_admin_file/u);
+    assert.match(install, /管理员凭据已写入数据库；后端后续启动失败，保留新的管理员凭据文件/u);
+    assert.match(install, /管理员同步状态不确定；[\s\S]*保留新凭据/u);
+    assert.match(install, /SOURCE_REF="\$\(normalize_source_ref "\$\{INFOQ_VERSION\}"\)"[\s\S]*download_source/u);
+    assert.match(install, /archive\/refs\/tags\/\$\{SOURCE_REF\}/u);
+    assert.match(install, /INFOQ_VERSION.*x\.y\.z/u);
+  });
+  await test('pinned source versions normalize to release tags before download', () => {
+    const install = fs.readFileSync(path.join(repo, 'deploy/install.sh'), 'utf8');
+    const start = install.indexOf('normalize_source_ref() {');
+    const end = install.indexOf('\n}', start) + 2;
+    assert.ok(start >= 0 && end > start, 'normalize_source_ref must remain testable');
+    const script = `fail(){ echo "$*" >&2; return 1; }\n${install.slice(start, end)}\n` +
+      "[[ \"$(normalize_source_ref '3.1.0')\" == 'v3.1.0' ]]\n" +
+      "[[ \"$(normalize_source_ref 'v3.1.0')\" == 'v3.1.0' ]]\n" +
+      "[[ \"$(normalize_source_ref '3.1.0-rc1')\" == 'v3.1.0-rc1' ]]\n" +
+      "[[ \"$(normalize_source_ref 'main')\" == 'main' ]]\n" +
+      "! normalize_source_ref 'v3.1.0-extra' >/dev/null 2>&1\n";
+    const result = spawnSync('bash', [], {encoding: 'utf8', input: script});
+    assert.equal(result.status, 0, result.stderr);
+  });
+  if (process.platform === 'win32') {
+    for (const name of ['real shell output redaction', 'installer failure propagation', 'timeout and interrupt cleanup']) tests.push({name, status: 'skipped', reason: 'POSIX shell process-group semantics are not available in native Windows Node'});
+    console.log('SKIP 3 POSIX shell process-group scenarios on native Windows');
+  } else {
   await test('real shell output is redacted across chunks and arguments reach the script', async () => {
     const file = script('success', 'printf "%s" "${TEST_SECRET:0:5}"\nsleep 0.05\nprintf "%s\\n" "${TEST_SECRET:5}"\nprintf "中文 %s\\n" "$1"\n');
     const log = path.join(root, 'success.log'), secret = 'independent-secret-value'; let pid;
@@ -63,6 +95,8 @@ try {
     const abort = new AbortController(); abort.abort(); const log = path.join(root, 'not-started.log');
     await assert.rejects(runInstallShell(file, {env: process.env, logFile: log, signal: abort.signal}), /未启动/u); assert.ok(!fs.existsSync(log));
   });
-  fs.writeFileSync(path.join(evidence, 'results.json'), JSON.stringify({platform: process.platform, node: process.version, tests, passed: tests.length, failed: 0, realLinuxInstall: 'not executed by this fixture suite', cleanup: 'fixture shell groups verified stopped; fixture directory removed'}, null, 2) + '\n');
+  }
+  fs.writeFileSync(path.join(evidence, 'results.json'), JSON.stringify({platform: process.platform, node: process.version, tests, passed: tests.length, failed: 0, realLinuxInstall: 'not executed by this fixture suite', cleanup: process.platform === 'win32' ? 'POSIX shell scenarios skipped; fixture directory removed' : 'fixture shell groups verified stopped; fixture directory removed'}, null, 2) + '\n');
 } finally { fs.rmSync(root, {recursive: true, force: true}); }
-console.log(`${tests.length} first-install acceptance safety scenarios passed; real Docker/install not executed`);
+const passed = tests.filter(item => item.status === 'passed').length, skipped = tests.filter(item => item.status === 'skipped').length;
+console.log(`${passed} first-install acceptance safety scenarios passed; ${skipped} skipped; real Docker/install not executed`);

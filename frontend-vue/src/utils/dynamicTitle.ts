@@ -1,3 +1,4 @@
+import { runtimeConfig } from '@/config/runtime';
 import defaultSettings from '@/settings';
 import { useSettingsStore } from '@/store/modules/settings';
 
@@ -6,7 +7,7 @@ import { useSettingsStore } from '@/store/modules/settings';
  */
 export const useDynamicTitle = () => {
   const settingsStore = useSettingsStore();
-  const appTitle = import.meta.env.VITE_APP_TITLE || '';
+  const appTitle = runtimeConfig.title || '';
   if (settingsStore.dynamicTitle) {
     document.title = appTitle ? settingsStore.title + ' - ' + appTitle : settingsStore.title;
   } else {

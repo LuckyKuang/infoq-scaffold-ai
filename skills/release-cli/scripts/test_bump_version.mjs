@@ -84,9 +84,9 @@ assertContains('README.md', 'Version-9.9.9-');
 assertContains('README_CN.md', 'Version-9.9.9-');
 assertContains('README_JA.md', 'Version-9.9.9-');
 assertContains('README_ZH_TW.md', 'Version-9.9.9-');
-assertContains('deploy/docker/docker-compose.yml', 'image: infoq/infoq-admin:9.9.9');
-assertContains('deploy/docker/docker-compose.yml', 'image: infoq/infoq-frontend-vue:9.9.9');
-assertContains('deploy/docker/docker-compose.yml', 'image: infoq/infoq-frontend-react:9.9.9');
+assertContains('deploy/docker/docker-compose.yml', '${INFOQ_BACKEND_IMAGE:-ghcr.io/luckykuang/infoq-admin:${INFOQ_IMAGE_TAG:-9.9.9}}');
+assertContains('deploy/docker/docker-compose.yml', '${INFOQ_VUE_IMAGE:-ghcr.io/luckykuang/infoq-frontend-vue:${INFOQ_IMAGE_TAG:-9.9.9}}');
+assertContains('deploy/docker/docker-compose.yml', '${INFOQ_REACT_IMAGE:-ghcr.io/luckykuang/infoq-frontend-react:${INFOQ_IMAGE_TAG:-9.9.9}}');
 assertContains('README.md', initSqlRelPath);
 assertContains('README_CN.md', initSqlRelPath);
 assertContains('deploy/DOCKER.md', initSqlRelPath);
@@ -149,7 +149,7 @@ for (const invalidArgs of [
 }
 for (const [file, from, to] of [
   ['README.md', 'Version-3.0.0-', 'Version-3.0.0-rc1-'],
-  ['deploy/docker/docker-compose.yml', 'image: infoq/infoq-admin:3.0.0', 'image: infoq/infoq-admin:3.0.0-rc1-extra']
+  ['deploy/docker/docker-compose.yml', '${INFOQ_IMAGE_TAG:-3.0.0}}', '${INFOQ_IMAGE_TAG:-3.0.0-rc1-extra}}']
 ]) {
   const absolute = path.join(fixtureRoot, file);
   const original = fs.readFileSync(absolute, 'utf8');

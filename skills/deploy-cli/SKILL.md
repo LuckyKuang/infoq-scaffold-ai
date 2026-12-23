@@ -35,7 +35,7 @@ Node 入口按操作系统选择运行时：macOS 固定为 Apple，Linux 固定
    Apple 路径先确认 `container --version` 与 `container system status`。
 3. 预检：确认 Node 26.15.1、Python 3/openssl（Apple）、JDK 25/Maven 3.10.x（Apple 构建需要）、Docker/Compose（Docker 路径）、
    运行环境文件与 `sql/infoq_scaffold_3.0.0.sql` 存在。Apple 默认使用 `deploy/.env`，可通过 `INFOQ_ENV_FILE` 覆盖；
-   Docker 使用 `INFOQ_ENV_FILE`（默认 `/etc/infoq-scaffold-ai/deploy.env`）；生产缺失时显式失败。Docker 使用 `tools/production_config.mjs` 的纯数据解析器，并合并 `INFOQ_PRODUCTION_CONFIG_FILE` 受控来源，不执行 shell 表达式；Unix 文件权限为 owner-only。Apple env 按未加引号的字面量读取。生产部署先检查独立凭据、两组独立 RSA、TLS 双域证书与路径；前端构建使用 `production_config` BuildKit secret，内部端口默认 loopback。
+   Docker 使用 `INFOQ_ENV_FILE`（默认 `/etc/infoq-scaffold-ai/deploy.env`）；生产缺失时显式失败。Docker 使用 `tools/production_config.mjs` 的纯数据解析器，不执行 shell 表达式；Unix 文件权限为 owner-only。生产部署先检查独立凭据、两组独立 RSA、TLS 双域证书与路径；前端镜像保持通用，部署时从受控配置渲染 `config.js`，内部端口默认 loopback。管理员凭据由首次安装生成到独立 `admin.env`，普通升级复用，只有显式重置才轮换。
 4. 执行：Apple 按 `init -> up -> smoke`（`up` 默认构建；已单独构建则 `up --no-build`）；Docker 按 `install.sh -> status/smoke` 或 `up --execute`；失败记录日志，不能假设自动恢复旧容器或自动停栈。
 5. 验证：Apple 检查 readiness、liveness、验证码接口；Docker 检查本机 API、nginx 反代与所选前端入口。生产验收还需 `deploy/VERIFICATION.md` 的数据库、Redis、OSS 与登录验证。
 6. 收口：`up/status/smoke` 的探针通过后写 `tmp/deploy-cli/state.json` 为 `passed`；停止/销毁写 `stopped`；

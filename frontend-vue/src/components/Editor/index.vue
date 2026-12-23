@@ -27,6 +27,8 @@
 </template>
 
 <script setup lang="ts">
+import { runtimeConfig } from '@/config/runtime';
+
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 
 import { QuillEditor, Quill } from '@vueup/vue-quill';
@@ -54,7 +56,7 @@ const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
 const upload = reactive<UploadOption>({
   headers: globalHeaders(),
-  url: import.meta.env.VITE_APP_BASE_API + '/resource/oss/upload'
+  url: runtimeConfig.apiBase + '/resource/oss/upload'
 });
 const quillEditorRef = ref<QuillEditorInstance>();
 const uploadRef = ref<HTMLDivElement>();

@@ -22,6 +22,8 @@
 </template>
 
 <script setup lang="ts">
+import { runtimeConfig } from '@/config/runtime';
+
 import SideBar from './components/Sidebar/index.vue';
 import { AppMain, Navbar, Settings, TagsView } from './components';
 import { useAppStore } from '@/store/modules/app';
@@ -64,8 +66,8 @@ const settingRef = ref<InstanceType<typeof Settings>>();
 onMounted(() => {
   if (useUserStore().bootstrapState !== 'authenticated' || !useUserStore().profileLoaded) return;
   const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
-  initWebSocket(protocol + window.location.host + import.meta.env.VITE_APP_BASE_API + '/resource/websocket');
-  initSSE(import.meta.env.VITE_APP_BASE_API + '/resource/sse');
+  initWebSocket(protocol + window.location.host + runtimeConfig.apiBase + '/resource/websocket');
+  initSSE(runtimeConfig.apiBase + '/resource/sse');
 });
 
 onUnmounted(() => {

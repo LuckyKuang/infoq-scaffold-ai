@@ -75,20 +75,12 @@ test('开发会话仅显式HTTP loopback，区分Vite /dev-api与Compose /prod-a
   assert.throws(() => validateBrowserSessionConfig(vite), /COOKIE_PATH/u);
   for (const origin of ['http://remote.test', 'http://localhost.evil.test', 'http://evil-localhost', 'http://*.localhost', 'null', 'http://localhost/path', 'http://user@localhost', 'http://localhost?query', 'http://localhost:5173,', 'http://localhost:5173, https://localhost:5174']) assert.throws(() => validateBrowserSessionConfig({...development, INFOQ_BROWSER_SESSION_ORIGINS: origin}), /Origin|origin|URL|VALUE/u);
 });
-for (const name of ['MYSQL_ROOT_PASSWORD', 'INFOQ_DB_PASSWORD', 'REDIS_PASSWORD', 'MINIO_ROOT_PASSWORD', 'SECURITY_TOKEN_SECRET', 'INFOQ_ADMIN_PASSWORD']) {
+for (const name of ['MYSQL_ROOT_PASSWORD', 'INFOQ_DB_PASSWORD', 'REDIS_PASSWORD', 'MINIO_ROOT_PASSWORD', 'SECURITY_TOKEN_SECRET']) {
   test(`拒绝缺少/示例凭据 ${name}`, () => { rejects({[name]: ''}, new RegExp(name)); rejects({[name]: 'change-me-unsafe-secret12345'}, new RegExp(name)); });
 }
-test('拒绝重复凭据/默认用户名/控制字符', () => {
+test('拒绝重复凭据与控制字符', () => {
   rejects({INFOQ_DB_PASSWORD: env.REDIS_PASSWORD}, /相互独立/u);
-  rejects({INFOQ_ADMIN_USERNAME: 'admin'}, /INFOQ_ADMIN_USERNAME/u);
   rejects({INFOQ_DB_PASSWORD: 'Sensitive\nSecret12345678'}, /INFOQ_DB_PASSWORD/u);
-});
-test('管理员凭据符合实际密码登录最大30字符边界', () => {
-  assert.ok(env.INFOQ_ADMIN_PASSWORD.length >= 16 && env.INFOQ_ADMIN_PASSWORD.length <= 30);
-  assert.ok(env.INFOQ_ADMIN_USERNAME.length <= 30);
-  assert.equal(validateProductionConfig({...env, INFOQ_ADMIN_USERNAME: 'a'.repeat(30), INFOQ_ADMIN_PASSWORD: 'Ab12@Cd34#'.repeat(3)}).mode, 'production');
-  rejects({INFOQ_ADMIN_USERNAME: 'a'.repeat(31)}, /INFOQ_ADMIN_USERNAME.*30/u);
-  rejects({INFOQ_ADMIN_PASSWORD: 'Ab12@Cd34#'.repeat(3) + 'X'}, /INFOQ_ADMIN_PASSWORD.*30/u);
 });
 for (const name of ['VITE_APP_RSA_PUBLIC_KEY', 'INFOQ_API_REQUEST_PRIVATE_KEY', 'VITE_APP_RSA_PRIVATE_KEY', 'INFOQ_API_RESPONSE_PUBLIC_KEY']) {
   test(`缺失或损坏的 RSA ${name}`, () => { rejects({[name]: ''}, new RegExp(name), 'frontend'); rejects({[name]: 'invalid-sensitive-material'}, new RegExp(name), 'frontend'); });
@@ -115,7 +107,7 @@ test('公开/私有字段只接受单行 DER；所有PEM和转义PEM拒绝', () 
   const privatePem = '-----BEGIN PRIVATE KEY-----\n' + der.match(/.{1,64}/gu).join('\n') + '\n-----END PRIVATE KEY-----';
   rejects({VITE_APP_RSA_PUBLIC_KEY: privatePem}, /VITE_APP_RSA_PUBLIC_KEY/u, 'frontend');
   const processEnv = {...env, INFOQ_CONFIG_SOURCE: 'managed-environment', INFOQ_PRODUCTION_CONFIG_FILE: '', VITE_APP_RSA_PUBLIC_KEY: privatePem};
-  assert.throws(() => frontendBuildConfig({command: 'build', mode: 'production', env: {}, processEnv}), /VITE_APP_RSA_PUBLIC_KEY/u);
+  assert.throws(() => validateProductionConfig(processEnv, {scope: 'frontend'}), /VITE_APP_RSA_PUBLIC_KEY/u);
 });
 test('生产HTTPS、独立域名、TLS域名/key/路径均预先核验', () => {
   rejects({INFOQ_PUBLIC_BASE_URL: 'http://app.infoq.test'}, /HTTPS/u);
@@ -154,19 +146,14 @@ test('UTF-8损坏、BOM、进程控制变量和链接越界均拒绝', () => {
     const hard = path.join(run, 'config-hardlink.env'); fs.linkSync(file, hard); assert.throws(() => readProductionConfig(hard), /硬链接/u);
   }
 });
-test('Vite在production实际构建前校验；dev/test不误触发，fixture保持加密且不可发布', () => {
-  const processEnv = {INFOQ_PRODUCTION_CONFIG_FILE: fixture.configFile};
-  const result = frontendBuildConfig({command: 'build', mode: 'production', env: {VITE_APP_CONTEXT_PATH: '/react/'}, processEnv});
-  assert.equal(result.contextPath, '/react/'); assert.equal(result.metadata.deployable, false); assert.equal(processEnv.VITE_APP_ENCRYPT, 'true');
-  assert.equal(processEnv.VITE_APP_RSA_PRIVATE_KEY, env.VITE_APP_RSA_PRIVATE_KEY);
-  assert.equal(processEnv.INFOQ_API_REQUEST_PRIVATE_KEY, undefined);
-  assert.throws(() => frontendBuildConfig({command: 'build', mode: 'production', env: {}, processEnv: {}}), /INFOQ_PRODUCTION_CONFIG_FILE/u);
-  assert.throws(() => frontendBuildConfig({command: 'build', mode: 'production', env: {}, processEnv: {...processEnv, INFOQ_BUILD_MODE: 'validation'}}), /不关闭加密/u);
-  for (const baseApi of ['https://evil.test/api', '//evil.test/api', '/dev-api', '/other-api', '']) assert.throws(() => frontendBuildConfig({command: 'build', mode: 'production', env: {VITE_APP_BASE_API: baseApi}, processEnv}), /VITE_APP_BASE_API/u);
+test('Vite production只生成固定子路径的运行时构建元数据', () => {
+  const result = frontendBuildConfig({command: 'build', mode: 'production', env: {VITE_APP_CONTEXT_PATH: '/react/'}});
+  assert.deepEqual(result, {contextPath: '/react/', metadata: {buildMode: 'production', runtimeConfig: true, contextPath: '/react/'}});
+  assert.throws(() => frontendBuildConfig({command: 'build', mode: 'production', env: {VITE_APP_CONTEXT_PATH: '/'}}), /固定/u);
   assert.equal(frontendBuildConfig({command: 'serve', mode: 'development', env: {}}).metadata, null);
   assert.equal(frontendBuildConfig({command: 'serve', mode: 'test', env: {}}).metadata, null);
 });
-test('CLI成功只输出指纹；失败不输出秘密且非零退出', () => {
+test('CLI成功只输出状态；失败不输出秘密且非零退出', () => {
   const good = command(['check', '--scope', 'deploy', '--env-file', fixture.configFile]); assert.equal(good.status, 0, good.stderr);
   const secret = 'change-me-SECRET-DO-NOT-LOG123456';
   const badFile = path.join(run, 'bad.env');
@@ -184,26 +171,26 @@ test('模拟Docker COPY的工具依赖闭合', () => {
   assert.equal(check.status, 0, check.stderr);
   for (const client of ['react', 'vue']) {
     const dockerfile = fs.readFileSync(path.join(root, `frontend-${client}/Dockerfile`), 'utf8');
-    assert.match(dockerfile, /--mount=type=secret,id=production_config,required=true/u);
+    assert.doesNotMatch(dockerfile, /--mount=type=secret,id=production_config/u);
     assert.doesNotMatch(dockerfile, /(?:ARG|ENV)\s+(?:INFOQ_API_REQUEST_PRIVATE_KEY|VITE_APP_RSA_PRIVATE_KEY)/u);
   }
 });
-test('产物检查拒绝样例、服务端私钥、错指纹和fixture发布', () => {
+test('通用产物检查只拒绝内置config.js、示例RSA和私钥', () => {
   const dir = path.join(run, 'artifact'); fs.mkdirSync(dir);
-  const metadata = frontendBuildConfig({command: 'build', mode: 'production', env: {}, processEnv: {INFOQ_PRODUCTION_CONFIG_FILE: fixture.configFile}}).metadata;
-  fs.writeFileSync(path.join(dir, 'index.html'), '<div>fixture</div>', 'utf8');
+  const metadata = frontendBuildConfig({command: 'build', mode: 'production', env: {VITE_APP_CONTEXT_PATH: '/react/'}}).metadata;
+  fs.writeFileSync(path.join(dir, 'index.html'), '<script src="/react/config.js"></script>', 'utf8');
   fs.writeFileSync(path.join(dir, 'production-build.json'), JSON.stringify(metadata), 'utf8');
-  const js = path.join(dir, 'index.js'); fs.writeFileSync(js, `${env.VITE_APP_RSA_PUBLIC_KEY};${env.VITE_APP_RSA_PRIVATE_KEY}`, 'utf8');
-  assert.equal(verifyFrontendArtifact(dir, env, {allowIsolated: true}).purpose, 'isolated-test-only');
-  assert.throws(() => verifyFrontendArtifact(dir, env), /不可发布/u);
-  fs.appendFileSync(js, env.INFOQ_API_REQUEST_PRIVATE_KEY, 'utf8'); assert.throws(() => verifyFrontendArtifact(dir, env, {allowIsolated: true}), /服务端请求解密私钥/u);
-  fs.writeFileSync(js, `${env.VITE_APP_RSA_PUBLIC_KEY};${env.VITE_APP_RSA_PRIVATE_KEY}`, 'utf8');
+  const js = path.join(dir, 'index.js'); fs.writeFileSync(js, 'console.log("fixture")', 'utf8');
+  assert.equal(verifyFrontendArtifact(dir).contextPath, '/react/');
+  fs.writeFileSync(path.join(dir, 'config.js'), 'window.__INFOQ_CONFIG__={}', 'utf8');
+  assert.throws(() => verifyFrontendArtifact(dir), /不得内置/u);
+  fs.unlinkSync(path.join(dir, 'config.js'));
   const pem = path.join(dir, 'leak.pem');
-  fs.writeFileSync(pem, `-----BEGIN PRIVATE KEY-----\n${env.INFOQ_API_REQUEST_PRIVATE_KEY}\n-----END PRIVATE KEY-----\n`, 'utf8');
-  assert.throws(() => verifyFrontendArtifact(dir, env, {allowIsolated: true}), /服务端请求解密私钥/u);
+  fs.writeFileSync(pem, '-----BEGIN PRIVATE KEY-----\nfixture\n-----END PRIVATE KEY-----\n', 'utf8');
+  assert.throws(() => verifyFrontendArtifact(dir), /内置私钥/u);
   fs.unlinkSync(pem);
-  fs.writeFileSync(js, `${env.VITE_APP_RSA_PUBLIC_KEY};${env.VITE_APP_RSA_PRIVATE_KEY};KoR8mX0rGKLqzcWmOzbfj64K8ZIgOdHnzkXSOVOZbFu`, 'utf8');
-  assert.throws(() => verifyFrontendArtifact(dir, env, {allowIsolated: true}), /仓库示例/u);
+  fs.writeFileSync(js, 'KoR8mX0rGKLqzcWmOzbfj64K8ZIgOdHnzkXSOVOZbFu', 'utf8');
+  assert.throws(() => verifyFrontendArtifact(dir), /仓库示例/u);
 });
 if (process.platform !== 'win32') test('部署shell显式记录实际版本，macOS固定/bin/bash 3.2', () => {
   const result = spawnSync(installShell, ['--version'], {encoding: 'utf8', timeout: 10000});
@@ -225,7 +212,7 @@ if (process.platform !== 'win32') test('install生产缺配置/坏TLS在下载da
 if (process.platform !== 'win32') test('显式development安装生成独立RSA且helper使用同一受控配置，不打印秘密', () => {
   const target = path.join(run, 'development-install');
   const source = path.join(target, 'source'), bin = path.join(target, 'bin'); fs.mkdirSync(bin, {recursive: true});
-  for (const file of ['tools/production_config.mjs', 'deploy/bin/render-gateway.mjs']) { fs.mkdirSync(path.dirname(path.join(source, file)), {recursive: true}); fs.copyFileSync(path.join(root, file), path.join(source, file)); }
+  for (const file of ['tools/production_config.mjs', 'deploy/bin/render-gateway.mjs', 'deploy/bin/load-runtime-env.mjs']) { fs.mkdirSync(path.dirname(path.join(source, file)), {recursive: true}); fs.copyFileSync(path.join(root, file), path.join(source, file)); }
   fs.writeFileSync(path.join(bin, 'docker'), '#!/bin/sh\nexit 0\n', {encoding: 'utf8', mode: 0o700});
   const fakeHelper = `#!/bin/sh\nexec '${process.execPath.replaceAll("'", "'\\''")}' tools/production_config.mjs check --scope frontend --env-file "$INFOQ_ENV_FILE"\n`;
   for (const file of ['infoq.sh', 'deploy-frontend.sh']) fs.writeFileSync(path.join(source, 'deploy/bin', file), fakeHelper, {encoding: 'utf8', mode: 0o700});
@@ -239,7 +226,9 @@ if (process.platform !== 'win32') test('显式development安装生成独立RSA�
   assert.equal(generated.INFOQ_BROWSER_SESSION_SECURE, 'false');
   assert.equal(validateProductionConfig(generated).browserSession.ttlSeconds, 2592000);
   validateRsaConfiguration(generated);
-  for (const name of ['INFOQ_API_REQUEST_PRIVATE_KEY', 'VITE_APP_RSA_PRIVATE_KEY', 'INFOQ_ADMIN_PASSWORD', 'REDIS_PASSWORD']) assert.ok(!(result.stdout + result.stderr).includes(generated[name]), `logs must not contain ${name}`);
+  const admin = readProductionConfig(path.join(target, 'config/admin.env'));
+  for (const name of ['INFOQ_API_REQUEST_PRIVATE_KEY', 'VITE_APP_RSA_PRIVATE_KEY', 'REDIS_PASSWORD']) assert.ok(!(result.stdout + result.stderr).includes(generated[name]), `logs must not contain ${name}`);
+  for (const name of ['INFOQ_ADMIN_USERNAME', 'INFOQ_ADMIN_PASSWORD']) assert.ok(!(result.stdout + result.stderr).includes(admin[name]), `logs must not contain ${name}`);
   assert.match(result.stdout, /OSS:.*http:\/\/oss\.localhost/u);
 });
 if (process.platform !== 'win32') test('进程替换缺少NUL完成标记必须失败，已有RSA字段不能伪装成功', () => {

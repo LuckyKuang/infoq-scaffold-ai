@@ -1,3 +1,4 @@
+import { runtimeConfig } from '@/config/runtime';
 import axios, { AxiosError, AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import FileSaver from 'file-saver';
 import { HttpStatus } from '@/enums/RespEnum';
@@ -68,14 +69,14 @@ type RequestInstance = {
 
 export const globalHeaders = () => ({
   Authorization: `Bearer ${getToken()}`,
-  clientid: import.meta.env.VITE_APP_CLIENT_ID
+  clientid: runtimeConfig.clientId
 });
 
 const service = axios.create({
-  baseURL: import.meta.env.VITE_APP_BASE_API,
+  baseURL: runtimeConfig.apiBase,
   timeout: 50000,
   headers: {
-    clientid: import.meta.env.VITE_APP_CLIENT_ID,
+    clientid: runtimeConfig.clientId,
     // 加密后的 body 是字符串，axios 默认会推断成 form-urlencoded，导致后端 @RequestBody 拒绝
     'Content-Type': 'application/json;charset=utf-8'
   },
@@ -101,9 +102,7 @@ service.interceptors.request.use(
     if (getToken() && !isToken) {
       config.headers.Authorization = `Bearer ${getToken()}`;
     }
-    if (!config.headers.clientid) {
-      config.headers.clientid = import.meta.env.VITE_APP_CLIENT_ID;
-    }
+    config.headers.clientid = runtimeConfig.clientId;
 
     if (config.method === 'get' && config.params) {
       let url = `${config.url}?${tansParams(config.params)}`;
@@ -131,7 +130,7 @@ service.interceptors.request.use(
       lastSubmit = requestObj;
     }
 
-    if (import.meta.env.VITE_APP_ENCRYPT === 'true' && isEncrypt && (config.method === 'post' || config.method === 'put')) {
+    if (runtimeConfig.encrypt && isEncrypt && (config.method === 'post' || config.method === 'put')) {
       const aesKey = generateAesKey();
       config.headers[encryptHeader] = encrypt(encryptBase64(aesKey));
       config.data = typeof config.data === 'object' ? encryptWithAes(JSON.stringify(config.data), aesKey) : encryptWithAes(config.data, aesKey);
@@ -148,7 +147,7 @@ service.interceptors.request.use(
 
 service.interceptors.response.use(
   (res: AxiosResponse) => {
-    if (import.meta.env.VITE_APP_ENCRYPT === 'true') {
+    if (runtimeConfig.encrypt) {
       const keyStr = res.headers[encryptHeader];
       if (keyStr) {
         const base64Str = decrypt(keyStr);

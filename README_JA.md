@@ -5,7 +5,7 @@
 # InfoQ-Scaffold-AI
 
 [![CI](https://github.com/LuckyKuang/infoq-scaffold-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/LuckyKuang/infoq-scaffold-ai/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/Version-3.0.0-f66a39)
+![Version](https://img.shields.io/badge/Version-3.1.0-f66a39)
 ![JDK](https://img.shields.io/badge/JDK-25-1677FF)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.1-6DB33F)
 ![Vue](https://img.shields.io/badge/Vue-3.5.48-42B883)
@@ -130,14 +130,7 @@ node skills/deploy-cli/scripts/deploy_cli.mjs status
 | macOS | いいえ、バックエンドのみ | Apple container |
 | macOS | いいえ、バックエンド + 管理コンソール dev server | Apple container + `pnpm run dev` |
 
-イメージはターゲットホスト上でソースからビルドされます。リポジトリはビルド済みの
-アプリケーションイメージを公開していません。Docker パスではイメージ内でバックエンド
-jar と管理コンソールの成果物をビルドし、Apple container パスではホスト上で jar を
-作成してから、MySQL、Redis、バックエンド API のみを含むスタックを起動します
-（Vue/React と Nginx ゲートウェイは含みません）。RC はソースアーカイブのみを
-Pre-release として公開し、Latest には設定しません。対象環境の管理された設定を
-使ってソースからビルドしてください。正式版は[管理されたビルド方針](docs/RELEASING.md)
-に従って jar と管理コンソールの `dist` アーカイブを提供し、コンテナイメージは含みません。
+正式版はバックエンド、Vue、React の `linux/amd64,linux/arm64` マルチアーキテクチャイメージを GHCR に公開し、`infoq-admin.jar`、デプロイバンドル、`SHA256SUMS` を添付します。フロントエンドイメージは環境非依存で、実行時に `/vue/config.js` または `/react/config.js` をマウントします。インストールスクリプトは対象ホストでのソースビルドも継続して利用できます。Apple container パスはバックエンドのみです。RC はソースアーカイブだけを Pre-release として提供し、Latest には設定しません。
 
 ```bash
 # Linux / WSL2：確認済みの対象 release tag のソースからデプロイ
