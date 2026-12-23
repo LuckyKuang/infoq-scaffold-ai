@@ -20,6 +20,8 @@ overrides:
   minimatch: 11.0.11
   # shortcut: 仅在 frontend-vue 开发依赖强制 css-what 8.1.0 修复 GHSA-4x64-245j-54h4；svgo/css-select 上游支持 >=8.1.0 时移除。
   css-what: 8.1.0
+  # shortcut: css-select 6 只声明 domutils ^3.2.2，但 4.1.0 是首个安全版本；svgo/css-select 支持 >=4.1.0 时移除。
+  domutils: 4.1.0
   # @vueup/vue-quill accepts "2.0.2 || >=2.0.4 <3"; 2.0.3 is excluded upstream.
   quill: 2.0.2
   typescript-eslint: 8.75.0
