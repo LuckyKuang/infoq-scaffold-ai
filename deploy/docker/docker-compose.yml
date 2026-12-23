@@ -78,7 +78,7 @@ services:
     build:
       context: ../../backend
       dockerfile: infoq-admin/Dockerfile
-    image: ${INFOQ_BACKEND_IMAGE:-ghcr.io/luckykuang/infoq-admin:${INFOQ_IMAGE_TAG:-3.1.0}}
+    image: ${INFOQ_BACKEND_IMAGE:-ghcr.io/luckykuang/infoq-admin:${INFOQ_IMAGE_TAG:-3.1.1}}
     container_name: infoq-admin
     restart: unless-stopped
     stop_grace_period: 45s
@@ -128,7 +128,7 @@ services:
     build:
       context: ../..
       dockerfile: frontend-vue/Dockerfile
-    image: ${INFOQ_VUE_IMAGE:-ghcr.io/luckykuang/infoq-frontend-vue:${INFOQ_IMAGE_TAG:-3.1.0}}
+    image: ${INFOQ_VUE_IMAGE:-ghcr.io/luckykuang/infoq-frontend-vue:${INFOQ_IMAGE_TAG:-3.1.1}}
     container_name: infoq-frontend-vue
     restart: unless-stopped
     environment:
@@ -146,7 +146,7 @@ services:
     build:
       context: ../..
       dockerfile: frontend-react/Dockerfile
-    image: ${INFOQ_REACT_IMAGE:-ghcr.io/luckykuang/infoq-frontend-react:${INFOQ_IMAGE_TAG:-3.1.0}}
+    image: ${INFOQ_REACT_IMAGE:-ghcr.io/luckykuang/infoq-frontend-react:${INFOQ_IMAGE_TAG:-3.1.1}}
     container_name: infoq-frontend-react
     restart: unless-stopped
     environment:

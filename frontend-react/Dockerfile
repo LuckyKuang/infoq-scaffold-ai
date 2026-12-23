@@ -20,6 +20,8 @@ ENV VITE_APP_CONTEXT_PATH=${VITE_APP_CONTEXT_PATH} \
     NODE_OPTIONS=--max-old-space-size=1280 \
     VITE_BUILD_COMPRESS=none
 
+COPY tools/production_config.mjs /infoq/tools/production_config.mjs
+COPY deploy/bin/render-gateway.mjs /infoq/deploy/bin/render-gateway.mjs
 COPY frontend-react/ ./
 
 RUN pnpm run build:prod

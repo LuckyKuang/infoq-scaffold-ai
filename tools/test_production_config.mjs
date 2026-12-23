@@ -173,6 +173,9 @@ test('模拟Docker COPY的工具依赖闭合', () => {
     const dockerfile = fs.readFileSync(path.join(root, `frontend-${client}/Dockerfile`), 'utf8');
     assert.doesNotMatch(dockerfile, /--mount=type=secret,id=production_config/u);
     assert.doesNotMatch(dockerfile, /(?:ARG|ENV)\s+(?:INFOQ_API_REQUEST_PRIVATE_KEY|VITE_APP_RSA_PRIVATE_KEY)/u);
+    for (const file of ['tools/production_config.mjs', 'deploy/bin/render-gateway.mjs']) {
+      assert.ok(dockerfile.includes(`COPY ${file} /infoq/${file}`), `${client} Dockerfile must copy ${file}`);
+    }
   }
 });
 test('通用产物检查只拒绝内置config.js、示例RSA和私钥', () => {
