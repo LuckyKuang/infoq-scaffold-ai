@@ -49,4 +49,14 @@ for (const args of [
   ['gate', '--tag', 'v3.0.0', '--verify-result', 'success', '--image-result', 'success', '--github-output', 'x']
 ]) run(args, 1);
 run(['classify', '--tag', 'v3.0.0', '--github-output', path.join(fixture, 'missing', 'output')], 1);
+const releaseWorkflow = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
+const imageTargets = [...releaseWorkflow.matchAll(/- image: ([^\r\n]+)\r?\n\s+context: ([^\r\n]+)\r?\n\s+file: ([^\r\n]+)/gu)];
+assert.deepEqual(imageTargets.map((match) => match[1].trim()), ['infoq-admin', 'infoq-frontend-vue', 'infoq-frontend-react']);
+for (const match of imageTargets) {
+  const context = path.resolve(root, match[2].trim());
+  const file = path.resolve(root, match[3].trim());
+  assert.ok(fs.statSync(context).isDirectory(), `missing image context: ${context}`);
+  assert.ok(fs.statSync(file).isFile(), `missing Dockerfile: ${file}`);
+  assert.ok(!path.relative(context, file).startsWith('..'), `Dockerfile outside context: ${file}`);
+}
 console.log(`[release-policy-test] PASS RC/stable classification, GitHub outputs, all upstream result combinations and invalid arguments; evidence: ${fixture}`);

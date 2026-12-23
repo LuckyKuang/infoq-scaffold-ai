@@ -83,7 +83,7 @@ jobs:
         include:
           - image: infoq-admin
             context: backend
-            file: infoq-admin/Dockerfile
+            file: backend/infoq-admin/Dockerfile
           - image: infoq-frontend-vue
             context: .
             file: frontend-vue/Dockerfile
