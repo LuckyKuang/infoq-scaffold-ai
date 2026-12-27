@@ -273,8 +273,8 @@ importers:
         specifier: 7.1.0
         version: 7.1.0(vue@3.5.48(typescript@6.0.3))
       vxe-table:
-        specifier: 4.24.10
-        version: 4.24.10
+        specifier: 4.24.17
+        version: 4.24.17
     devDependencies:
       '@iconify-json/ep':
         specifier: ^1.2.4
@@ -2977,8 +2977,8 @@ packages:
       typescript:
         optional: true
 
-  vxe-table@4.24.10:
-    resolution: {integrity: sha512-ksEwNuRBqPPga6BtSyDPJHNz9IZnbhQU0y2q51go4FUcqhU4hKU6wscC0vRrmvg2xElO7rZ5Cjft4dCeGa1SJw==}
+  vxe-table@4.24.17:
+    resolution: {integrity: sha512-i0+N8E3iW6kxmUGRVBR8SK2xVY7GguNrXxynGy1DZIgdroQNtBZydguWj41SmS41NDpzGK0Osh6/oHqyKcEupg==}
 
   w3c-xmlserializer@6.0.0:
     resolution: {integrity: sha512-4Nsy8K5Tr6SPDH9jhKJOHf7ChDrc1zufZTVSF7x72hwuEXBqxqk9G6cK+K2NRUtB3iELRJqjXb4JPDMBjMTl2Q==}
@@ -5673,7 +5673,7 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
-  vxe-table@4.24.10: {}
+  vxe-table@4.24.17: {}
 
   w3c-xmlserializer@6.0.0:
     dependencies:
