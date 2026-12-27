@@ -72,7 +72,7 @@
     "typescript-eslint": "8.75.0",
     "unocss": "66.13.0",
     "unplugin-auto-import": "21.1.0",
-    "unplugin-icons": "24.0.0",
+    "unplugin-icons": "24.0.1",
     "unplugin-vue-components": "32.1.0",
     "unplugin-vue-setup-extend-plus": "1.0.1",
     "vite": "8.4.5",

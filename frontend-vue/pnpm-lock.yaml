@@ -346,8 +346,8 @@ importers:
         specifier: 21.1.0
         version: 21.1.0(@vueuse/core@15.1.0(vue@3.5.48(typescript@6.0.3)))(oxc-parser@0.153.0)(rolldown@1.5.1)(vite@8.4.5(@types/node@26.6.11)(jiti@2.7.0)(sass@1.108.2))
       unplugin-icons:
-        specifier: 24.0.0
-        version: 24.0.0(@vue/compiler-sfc@3.5.48)(rolldown@1.5.1)(vite@8.4.5(@types/node@26.6.11)(jiti@2.7.0)(sass@1.108.2))
+        specifier: 24.0.1
+        version: 24.0.1(@vue/compiler-sfc@3.5.48)(rolldown@1.5.1)(vite@8.4.5(@types/node@26.6.11)(jiti@2.7.0)(sass@1.108.2))
       unplugin-vue-components:
         specifier: 32.1.0
         version: 32.1.0(rolldown@1.5.1)(vite@8.4.5(@types/node@26.6.11)(jiti@2.7.0)(sass@1.108.2))(vue@3.5.48(typescript@6.0.3))
@@ -2699,8 +2699,8 @@ packages:
       '@vueuse/core':
         optional: true
 
-  unplugin-icons@24.0.0:
-    resolution: {integrity: sha512-wV6c7I0PtiIP8KIU7Z1Ukyc2uzgY9ind3RXNu7j63L9qTWDn7CzLnW9FD57DKbfGpWKQv3qyV2PCtBG8Y5Llcg==}
+  unplugin-icons@24.0.1:
+    resolution: {integrity: sha512-ytmJ1odUqKQ0ED2EdwfQ+wTRsKrqZZczrHbMTZnu+0pD6+2Qwea5R2vGVnsiDEbCYARu9wsKoppgSNoK3Dg2SQ==}
     peerDependencies:
       '@svgr/core': '>=7.0.0'
       '@svgx/core': ^1.0.1
@@ -5409,7 +5409,7 @@ snapshots:
       - vite
       - webpack
 
-  unplugin-icons@24.0.0(@vue/compiler-sfc@3.5.48)(rolldown@1.5.1)(vite@8.4.5(@types/node@26.6.11)(jiti@2.7.0)(sass@1.108.2)):
+  unplugin-icons@24.0.1(@vue/compiler-sfc@3.5.48)(rolldown@1.5.1)(vite@8.4.5(@types/node@26.6.11)(jiti@2.7.0)(sass@1.108.2)):
     dependencies:
       '@antfu/install-pkg': 1.1.0
       '@iconify/utils': 3.1.7
