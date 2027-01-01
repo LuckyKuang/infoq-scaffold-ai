@@ -145,4 +145,30 @@ class HealthControllerTest {
         when(provider.getIfAvailable()).thenReturn(value);
         return provider;
     }
+
+    @Test
+    @DisplayName("readiness: dependencies that answer unexpectedly are down, even if closing the connection fails")
+    void readinessShouldRejectUnexpectedAnswers() {
+        for (Integer answer : new Integer[]{null, 0}) {
+            JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+            RedisConnectionFactory redisConnectionFactory = mock(RedisConnectionFactory.class);
+            RedisConnection redisConnection = mock(RedisConnection.class);
+            when(jdbcTemplate.queryForObject("SELECT 1", Integer.class)).thenReturn(answer);
+            when(redisConnectionFactory.getConnection()).thenReturn(redisConnection);
+            when(redisConnection.ping()).thenReturn(answer == null ? null : "LOADING");
+            org.mockito.Mockito.doThrow(new RedisConnectionFailureException("already closed")).when(redisConnection).close();
+
+            ResponseEntity<HealthController.HealthReport> response = controller(jdbcTemplate, redisConnectionFactory).readiness();
+
+            assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
+            assertEquals(new HealthController.DependencyHealth("DOWN", "unexpected-result"), response.getBody().dependencies().get("database"));
+            assertEquals(new HealthController.DependencyHealth("DOWN", "unexpected-result"), response.getBody().dependencies().get("redis"));
+        }
+    }
+
+    @Test
+    @DisplayName("optional: middleware that is not installed is left out")
+    void optionalShouldOmitMissingMiddleware() {
+        assertEquals(Map.of(), controller(mock(JdbcTemplate.class), mock(RedisConnectionFactory.class)).optional().dependencies());
+    }
 }

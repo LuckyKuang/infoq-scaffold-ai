@@ -2,6 +2,7 @@ package cc.infoq.system.support.plugin;
 
 import cc.infoq.common.exception.ServiceException;
 import cc.infoq.common.utils.SpringUtils;
+import cc.infoq.common.utils.StringUtils;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,14 +38,15 @@ public class OptionalMailHelper {
         } catch (ClassNotFoundException e) {
             throw new ServiceException("未引入邮件插件，无法发送邮件验证码");
         } catch (InvocationTargetException e) {
-            Throwable target = e.getTargetException();
-            throw new ServiceException(target == null ? e.getMessage() : target.getMessage());
-        } catch (LinkageError e) {
-            log.error("发送邮件初始化异常", e);
-            throw new ServiceException(e.getMessage());
-        } catch (Exception e) {
-            log.error("发送邮件异常", e);
-            throw new ServiceException(e.getMessage());
+            throw failure(e.getTargetException());
+        } catch (Exception | LinkageError e) {
+            throw failure(e);
         }
+    }
+
+    private static ServiceException failure(Throwable cause) {
+        log.error("发送邮件异常", cause);
+        // 组件初始化失败时异常本身没有消息，必须给出可读提示
+        return new ServiceException(StringUtils.blankToDefault(cause.getMessage(), "邮件发送失败，请检查邮件配置或联系管理员"));
     }
 }

@@ -80,7 +80,7 @@ public class BrowserSessionController {
     public ApiResult<Void> failure(RuntimeException exception, HttpServletRequest request, HttpServletResponse response) {
         int status = exception instanceof BrowserSessionException failure ? failure.status() : 503;
         String category = exception instanceof BrowserSessionException ? exception.getMessage() : "dependency_unavailable";
-        if (status == 401 || "DELETE".equals(request.getMethod()) && status == 503) {
+        if (status == 401 || "DELETE".equals(request.getMethod())) {
             clear(request, response);
         }
         response.setStatus(status);

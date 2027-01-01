@@ -47,7 +47,7 @@ class PageAndTableDataInfoTest {
         query.setOrderByColumn("id,createTime");
         query.setIsAsc("asc,desc,asc");
 
-        assertThrows(ServiceException.class, query::build);
+        assertEquals("排序参数有误", assertThrows(ServiceException.class, query::build).getMessage());
     }
 
     @Test

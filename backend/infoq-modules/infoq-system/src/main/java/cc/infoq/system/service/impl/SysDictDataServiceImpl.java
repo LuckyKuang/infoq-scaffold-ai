@@ -77,11 +77,11 @@ public class SysDictDataServiceImpl implements SysDictDataService {
      */
     @Override
     public String selectDictLabel(String dictType, String dictValue) {
-        return sysDictDataMapper.selectOne(new LambdaQueryWrapper<SysDictData>()
-                .select(SysDictData::getDictLabel)
-                .eq(SysDictData::getDictType, dictType)
-                .eq(SysDictData::getDictValue, dictValue))
-            .getDictLabel();
+        SysDictData data = sysDictDataMapper.selectOne(new LambdaQueryWrapper<SysDictData>()
+            .select(SysDictData::getDictLabel)
+            .eq(SysDictData::getDictType, dictType)
+            .eq(SysDictData::getDictValue, dictValue));
+        return ObjectUtil.isNull(data) ? StringUtils.EMPTY : data.getDictLabel();
     }
 
     /**
@@ -134,8 +134,12 @@ public class SysDictDataServiceImpl implements SysDictDataService {
     @Override
     public List<SysDictDataVo> updateDictData(SysDictDataBo bo) {
         SysDictData data = MapstructUtils.convert(bo, SysDictData.class);
+        SysDictData oldData = sysDictDataMapper.selectById(bo.getDictCode());
         int row = sysDictDataMapper.updateById(data);
         if (row > 0) {
+            if (!StringUtils.equals(oldData.getDictType(), data.getDictType())) {
+                CacheUtils.evict(CacheNames.SYS_DICT, oldData.getDictType());
+            }
             return sysDictDataMapper.selectDictDataByType(data.getDictType());
         }
         throw new ServiceException("操作失败");

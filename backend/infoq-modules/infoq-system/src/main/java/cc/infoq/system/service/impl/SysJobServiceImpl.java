@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -107,13 +108,13 @@ public class SysJobServiceImpl implements SysJobService, ManagedQuartzJobExecuto
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean deleteByIds(Long[] jobIds) {
-        boolean deleted = false;
+        int deleted = 0;
         for (Long jobId : jobIds) {
             SysJob entity = requiredEntity(jobId);
-            deleted = sysJobMapper.deleteById(jobId) > 0 || deleted;
+            deleted += sysJobMapper.deleteById(jobId);
             deleteQuartzJob(entity.getJobId(), entity.getJobGroup());
         }
-        return deleted;
+        return deleted > 0;
     }
 
     @Override
@@ -121,9 +122,7 @@ public class SysJobServiceImpl implements SysJobService, ManagedQuartzJobExecuto
     public boolean changeStatus(SysJobBo bo) {
         SysJob entity = requiredEntity(bo.getJobId());
         String targetStatus = bo.getStatus();
-        if (!SystemConstants.NORMAL.equals(targetStatus) && !SystemConstants.DISABLE.equals(targetStatus)) {
-            throw new ServiceException("不支持的任务状态: {}", targetStatus);
-        }
+        validateStatus(targetStatus);
         if (StringUtils.equals(entity.getStatus(), targetStatus)) {
             throw new ServiceException("任务状态未变化，无需重复操作");
         }
@@ -135,7 +134,12 @@ public class SysJobServiceImpl implements SysJobService, ManagedQuartzJobExecuto
         JobKey jobKey = keyBuilder.jobKey(entity.getJobId(), entity.getJobGroup());
         try {
             if (SystemConstants.NORMAL.equals(targetStatus)) {
-                scheduler.resumeJob(jobKey);
+                if (scheduler.checkExists(jobKey)) {
+                    scheduler.resumeJob(jobKey);
+                } else {
+                    // 任务未同步到 Quartz（例如启动恢复被跳过或失败）时，启用必须真正建立调度
+                    createOrReplaceSchedule(entity);
+                }
             } else {
                 scheduler.pauseJob(jobKey);
             }
@@ -174,8 +178,8 @@ public class SysJobServiceImpl implements SysJobService, ManagedQuartzJobExecuto
     @Override
     public void init() {
         List<SysJob> jobs = sysJobMapper.selectList(new LambdaQueryWrapper<SysJob>().orderByAsc(SysJob::getJobId));
-        jobs.forEach(this::safeReconcileSchedule);
-        log.info("托管定时任务恢复完成, count={}", jobs.size());
+        long restored = jobs.stream().filter(this::safeReconcileSchedule).count();
+        log.info("托管定时任务恢复完成, count={}, failed={}", restored, jobs.size() - restored);
     }
 
     @Override
@@ -196,12 +200,19 @@ public class SysJobServiceImpl implements SysJobService, ManagedQuartzJobExecuto
         }
     }
 
-    private void safeReconcileSchedule(SysJob entity) {
+    /**
+     * 单个任务定义失效（处理器已下线、一次性任务已过期等）不能阻止应用启动和其他任务恢复
+     *
+     * @return 是否恢复成功
+     */
+    private boolean safeReconcileSchedule(SysJob entity) {
         try {
             deleteQuartzJob(entity.getJobId(), entity.getJobGroup());
             createOrReplaceSchedule(entity);
+            return true;
         } catch (Exception e) {
-            throw new ServiceException("恢复托管定时任务失败, jobId={}, message={}", entity.getJobId(), e.getMessage());
+            log.error("恢复托管定时任务失败, jobId={}, jobName={}", entity.getJobId(), entity.getJobName(), e);
+            return false;
         }
     }
 
@@ -248,10 +259,20 @@ public class SysJobServiceImpl implements SysJobService, ManagedQuartzJobExecuto
         if (StringUtils.isBlank(bo.getCronExpression()) || !CronExpressionValidator.isValid(bo.getCronExpression())) {
             throw new ServiceException("Cron表达式不合法");
         }
+        if (!CronExpressionValidator.hasNextFireTime(bo.getCronExpression())) {
+            throw new ServiceException("Cron表达式没有后续执行时间");
+        }
+        validateStatus(bo.getStatus());
         if (!taskDispatcher.supports(bo.getHandlerKey())) {
             throw new ServiceException("未注册的处理器标识: {}", bo.getHandlerKey());
         }
         parseHandlerParams(bo.getHandlerParams());
+    }
+
+    private void validateStatus(String status) {
+        if (!SystemConstants.NORMAL.equals(status) && !SystemConstants.DISABLE.equals(status)) {
+            throw new ServiceException("不支持的任务状态: {}", status);
+        }
     }
 
     private void validateJobEntity(SysJob entity) {
@@ -307,11 +328,16 @@ public class SysJobServiceImpl implements SysJobService, ManagedQuartzJobExecuto
         if (StringUtils.isBlank(handlerParams)) {
             return Collections.emptyMap();
         }
+        Map<String, Object> params;
         try {
-            return JsonUtils.parseObject(handlerParams, new TypeReference<Map<String, Object>>() {});
+            params = JsonUtils.parseObject(handlerParams, new TypeReference<Map<String, Object>>() {});
         } catch (RuntimeException e) {
             throw new ServiceException("处理器参数必须为JSON对象");
         }
+        if (params == null) {
+            throw new ServiceException("处理器参数必须为JSON对象");
+        }
+        return params;
     }
 
     private String normalizeHandlerParams(String handlerParams) {
@@ -345,6 +371,10 @@ public class SysJobServiceImpl implements SysJobService, ManagedQuartzJobExecuto
     private static final class CronExpressionValidator {
         private static boolean isValid(String cronExpression) {
             return org.quartz.CronExpression.isValidExpression(cronExpression);
+        }
+
+        private static boolean hasNextFireTime(String cronExpression) {
+            return CronScheduleBuilder.cronSchedule(cronExpression).build().getFireTimeAfter(new Date()) != null;
         }
     }
 }

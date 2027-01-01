@@ -139,4 +139,25 @@ class AdminBootstrapServiceTest {
             assertThrows(IllegalStateException.class, () -> service.resetAdminCredentials("admin_new", "Aa1@strong-pass"));
         }
     }
+
+    @Test
+    void resetShouldFailWhenStaleNamesCannotBeEvicted() {
+        SysUser current = new SysUser(1L);
+        current.setUserName("admin");
+        when(sysUserMapper.selectOne(any())).thenReturn(current);
+        when(sysUserMapper.exists(any())).thenReturn(false);
+        when(sysUserMapper.update(any(), any())).thenReturn(1);
+        AdminBootstrapService service = new AdminBootstrapService(sysUserMapper, cacheManager, securityTokenService);
+
+        try (MockedStatic<DataPermissionHelper> dataPermission = mockStatic(DataPermissionHelper.class);
+             MockedStatic<RedisUtils> redis = mockStatic(RedisUtils.class)) {
+            dataPermission.when(() -> DataPermissionHelper.ignore(any(Supplier.class)))
+                .thenAnswer(invocation -> ((Supplier<?>) invocation.getArgument(0)).get());
+            assertEquals("管理员用户名缓存不可用", assertThrows(ServiceException.class,
+                () -> service.resetAdminCredentials("admin_new", "Aa1@strong-pass")).getMessage());
+            when(cacheManager.getCache(CacheNames.SYS_USER_NAME)).thenReturn(userNameCache);
+            assertEquals("管理员昵称缓存不可用", assertThrows(ServiceException.class,
+                () -> service.resetAdminCredentials("admin_new", "Aa1@strong-pass")).getMessage());
+        }
+    }
 }

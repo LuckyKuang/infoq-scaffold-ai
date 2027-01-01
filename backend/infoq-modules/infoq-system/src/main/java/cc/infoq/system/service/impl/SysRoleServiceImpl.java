@@ -5,6 +5,7 @@ import cc.infoq.common.constant.SystemConstants;
 import cc.infoq.common.exception.ServiceException;
 import cc.infoq.common.mybatis.core.page.PageQuery;
 import cc.infoq.common.mybatis.core.page.TableDataInfo;
+import cc.infoq.common.mybatis.enums.DataScopeType;
 import cc.infoq.common.security.auth.LoginUserContext;
 import cc.infoq.common.security.auth.SecurityTokenService;
 import cc.infoq.common.service.RoleService;
@@ -24,6 +25,7 @@ import cc.infoq.system.mapper.SysUserRoleMapper;
 import cc.infoq.system.service.SysRoleService;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -132,9 +134,7 @@ public class SysRoleServiceImpl implements SysRoleService, RoleService {
         List<SysRoleVo> perms = sysRoleMapper.selectRolesByUserId(userId);
         Set<String> permsSet = new HashSet<>();
         for (SysRoleVo perm : perms) {
-            if (ObjectUtil.isNotNull(perm)) {
-                permsSet.addAll(StringUtils.splitList(perm.getRoleKey().trim()));
-            }
+            permsSet.addAll(StringUtils.splitList(perm.getRoleKey().trim()));
         }
         return permsSet;
     }
@@ -232,6 +232,9 @@ public class SysRoleServiceImpl implements SysRoleService, RoleService {
         // 修改不允许修改 管理员标识符
         if (ObjectUtil.isNotNull(role.getRoleId())) {
             SysRole sysRole = sysRoleMapper.selectById(role.getRoleId());
+            if (ObjectUtil.isNull(sysRole)) {
+                throw new ServiceException("角色不存在");
+            }
             // 如果标识符不相等 判断为修改了管理员标识符
             if (!StringUtils.equals(sysRole.getRoleKey(), role.getRoleKey())) {
                 if (StringUtils.equalsAny(sysRole.getRoleKey(), keys)) {
@@ -292,6 +295,10 @@ public class SysRoleServiceImpl implements SysRoleService, RoleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int insertRole(SysRoleBo bo) {
+        if (StringUtils.isBlank(bo.getStatus())) {
+            throw new ServiceException("角色状态不能为空");
+        }
+        checkDataScopeOption(bo.getDataScope());
         SysRole role = MapstructUtils.convert(bo, SysRole.class);
         // 新增角色信息
         sysRoleMapper.insert(role);
@@ -313,8 +320,13 @@ public class SysRoleServiceImpl implements SysRoleService, RoleService {
         if (SystemConstants.DISABLE.equals(role.getStatus()) && this.countUserRoleByRoleId(role.getRoleId()) > 0) {
             throw new ServiceException("角色已分配，不能禁用!");
         }
+        checkDataScopeOption(bo.getDataScope());
         // 修改角色信息
-        sysRoleMapper.updateById(role);
+        int rows = sysRoleMapper.updateById(role);
+        if (rows < 1 || bo.getMenuIds() == null) {
+            // 角色已不存在时不再写入菜单授权；未提交菜单时保留原有菜单授权，避免误清空
+            return rows;
+        }
         // 删除角色与菜单关联
         sysRoleMenuMapper.delete(new LambdaQueryWrapper<SysRoleMenu>().eq(SysRoleMenu::getRoleId, role.getRoleId()));
         return insertRoleMenu(bo);
@@ -348,6 +360,7 @@ public class SysRoleServiceImpl implements SysRoleService, RoleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int authDataScope(SysRoleBo bo) {
+        checkDataScopeOption(bo.getDataScope());
         SysRole role = MapstructUtils.convert(bo, SysRole.class);
         // 修改角色信息
         if (sysRoleMapper.updateById(role) < 1) {
@@ -365,6 +378,15 @@ public class SysRoleServiceImpl implements SysRoleService, RoleService {
     }
 
     /**
+     * 未知的数据范围会让持有该角色的用户所有带数据权限的查询失败，必须在保存前拦截
+     */
+    private void checkDataScopeOption(String dataScope) {
+        if (ObjectUtil.isNotNull(dataScope) && ObjectUtil.isNull(DataScopeType.findCode(dataScope))) {
+            throw new ServiceException("数据范围不合法");
+        }
+    }
+
+    /**
      * 新增角色菜单信息
      *
      * @param role 角色对象
@@ -373,7 +395,7 @@ public class SysRoleServiceImpl implements SysRoleService, RoleService {
         int rows = 1;
         // 新增用户与角色管理
         List<SysRoleMenu> list = new ArrayList<>();
-        for (Long menuId : role.getMenuIds()) {
+        for (Long menuId : ArrayUtil.defaultIfEmpty(role.getMenuIds(), new Long[0])) {
             SysRoleMenu rm = new SysRoleMenu();
             rm.setRoleId(role.getRoleId());
             rm.setMenuId(menuId);
@@ -394,7 +416,7 @@ public class SysRoleServiceImpl implements SysRoleService, RoleService {
         int rows = 1;
         // 新增角色与部门（数据权限）管理
         List<SysRoleDept> list = new ArrayList<>();
-        for (Long deptId : role.getDeptIds()) {
+        for (Long deptId : ArrayUtil.defaultIfEmpty(role.getDeptIds(), new Long[0])) {
             SysRoleDept rd = new SysRoleDept();
             rd.setRoleId(role.getRoleId());
             rd.setDeptId(deptId);

@@ -186,7 +186,7 @@ public class SysUserServiceImpl implements SysUserService, UserService {
     }
 
     private void fillUserDeptName(SysUserVo user) {
-        if (ObjectUtil.isNull(user) || ObjectUtil.isNull(user.getDeptId()) || StringUtils.isNotBlank(user.getDeptName())) {
+        if (ObjectUtil.isNull(user) || ObjectUtil.isNull(user.getDeptId())) {
             return;
         }
         SysDeptVo dept = sysDeptMapper.selectVoById(user.getDeptId());
@@ -393,10 +393,11 @@ public class SysUserServiceImpl implements SysUserService, UserService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void insertUserAuth(Long userId, Long[] roleIds) {
-        insertUserRole(userId, roleIds, true);
-        if (ArrayUtil.isNotEmpty(roleIds)) {
-            securityTokenService.revokeByUserId(userId);
+        if (ArrayUtil.isEmpty(roleIds)) {
+            throw new ServiceException("用户角色不能为空");
         }
+        insertUserRole(userId, roleIds, true);
+        securityTokenService.revokeByUserId(userId);
     }
 
     /**
@@ -592,9 +593,7 @@ public class SysUserServiceImpl implements SysUserService, UserService {
         Set<Long> scopedUserIds = new HashSet<>();
         for (Long userId : userIds) {
             checkUserAllowed(userId);
-            if (ObjectUtil.isNotNull(userId)) {
-                scopedUserIds.add(userId);
-            }
+            scopedUserIds.add(userId);
         }
         List<Long> ids = List.of(userIds);
         if (CollUtil.isNotEmpty(scopedUserIds) && !LoginUserContext.isSuperAdmin()) {

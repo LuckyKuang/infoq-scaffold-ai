@@ -123,7 +123,7 @@ public class DataSourceMonitorServiceImpl implements DataSourceMonitorService {
     }
 
     private Double resolveUsagePercent(Integer activeConnections, Integer maximumPoolSize) {
-        if (activeConnections == null || maximumPoolSize == null || maximumPoolSize <= 0) {
+        if (activeConnections == null || maximumPoolSize <= 0) {
             return null;
         }
         return scale(activeConnections * 100D / maximumPoolSize, 2);

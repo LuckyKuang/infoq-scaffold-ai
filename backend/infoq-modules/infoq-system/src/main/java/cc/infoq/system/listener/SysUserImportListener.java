@@ -6,11 +6,13 @@ import cc.infoq.common.exception.ServiceException;
 import cc.infoq.common.security.auth.LoginUserContext;
 import cc.infoq.common.utils.SpringUtils;
 import cc.infoq.common.utils.StreamUtils;
+import cc.infoq.common.utils.StringUtils;
 import cc.infoq.common.utils.ValidatorUtils;
 import cc.infoq.system.domain.bo.SysUserBo;
 import cc.infoq.system.domain.vo.SysUserImportVo;
 import cc.infoq.system.domain.vo.SysUserVo;
 import cc.infoq.system.service.SysConfigService;
+import cc.infoq.system.service.SysDeptService;
 import cc.infoq.system.service.SysUserService;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -34,6 +36,8 @@ public class SysUserImportListener extends AnalysisEventListener<SysUserImportVo
 
     private final SysUserService userService;
 
+    private final SysDeptService deptService;
+
     private final String password;
 
     private final Boolean isUpdateSupport;
@@ -48,6 +52,7 @@ public class SysUserImportListener extends AnalysisEventListener<SysUserImportVo
     public SysUserImportListener(Boolean isUpdateSupport) {
         String initPassword = SpringUtils.getBean(SysConfigService.class).selectConfigByKey("sys.user.initPassword");
         this.userService = SpringUtils.getBean(SysUserService.class);
+        this.deptService = SpringUtils.getBean(SysDeptService.class);
         this.password = BCrypt.hashpw(initPassword);
         this.isUpdateSupport = isUpdateSupport;
         this.operUserId = LoginUserContext.getUserId();
@@ -61,6 +66,7 @@ public class SysUserImportListener extends AnalysisEventListener<SysUserImportVo
             if (ObjectUtil.isNull(sysUser)) {
                 SysUserBo user = BeanUtil.toBean(userVo, SysUserBo.class);
                 ValidatorUtils.validate(user);
+                checkAssignable(user);
                 user.setPassword(password);
                 user.setCreateBy(operUserId);
                 userService.insertUser(user);
@@ -73,6 +79,7 @@ public class SysUserImportListener extends AnalysisEventListener<SysUserImportVo
                 ValidatorUtils.validate(user);
                 userService.checkUserAllowed(user.getUserId());
                 userService.checkUserDataScope(user.getUserId());
+                checkAssignable(user);
                 user.setUpdateBy(operUserId);
                 userService.updateUser(user);
                 successNum++;
@@ -90,6 +97,19 @@ public class SysUserImportListener extends AnalysisEventListener<SysUserImportVo
             }
             failureMsg.append(msg).append(message);
             log.error(msg, e);
+        }
+    }
+
+    /**
+     * 导入与手工新增、修改用户遵守相同的部门数据权限和手机号、邮箱唯一性规则
+     */
+    private void checkAssignable(SysUserBo user) {
+        deptService.checkDeptDataScope(user.getDeptId());
+        if (StringUtils.isNotEmpty(user.getPhonenumber()) && !userService.checkPhoneUnique(user)) {
+            throw new ServiceException("手机号码已存在");
+        }
+        if (StringUtils.isNotEmpty(user.getEmail()) && !userService.checkEmailUnique(user)) {
+            throw new ServiceException("邮箱账号已存在");
         }
     }
 

@@ -158,13 +158,8 @@ public class SysConfigServiceImpl implements SysConfigService, ConfigService {
             .orderByAsc(SysConfig::getGroupKey)
             .orderByAsc(SysConfig::getDisplayOrder)
             .orderByAsc(SysConfig::getConfigId));
-        Map<String, SysConfigPanelGroupVo> groups = ConfigGroupEnum.orderedValues().stream()
-            .collect(Collectors.toMap(
-                ConfigGroupEnum::getKey,
-                this::toPanelGroup,
-                (left, right) -> left,
-                LinkedHashMap::new
-            ));
+        Map<String, SysConfigPanelGroupVo> groups = new LinkedHashMap<>();
+        ConfigGroupEnum.orderedValues().forEach(group -> groups.put(group.getKey(), toPanelGroup(group)));
         configs.stream()
             .map(this::toPanelItem)
             .sorted(Comparator
@@ -482,9 +477,6 @@ public class SysConfigServiceImpl implements SysConfigService, ConfigService {
     }
 
     private boolean isReadonly(Map<String, Object> uiProps) {
-        if (uiProps == null) {
-            return false;
-        }
         return Convert.toBool(uiProps.get("readonly"), false);
     }
 
@@ -532,6 +524,9 @@ public class SysConfigServiceImpl implements SysConfigService, ConfigService {
         if (StringUtils.isNotBlank(config.getGroupKey()) && !ConfigGroupEnum.isKnown(config.getGroupKey())) {
             throw new ServiceException("配置分组不存在: {}", config.getGroupKey());
         }
+        // 配置中心会解析全部配置项，格式错误的 JSON 一旦入库会导致整个面板不可用
+        parseOptions(config.getOptionsJson());
+        parseUiProps(config.getUiPropsJson());
         if (VALUE_TYPE_SWITCH.equals(config.getValueType())) {
             validateBooleanValue(config.getConfigValue(), "参数键值");
             validateBooleanValue(config.getDefaultValue(), "默认值");
@@ -567,13 +562,9 @@ public class SysConfigServiceImpl implements SysConfigService, ConfigService {
         }
     }
 
-    private SysConfig mergeExistingConfig(SysConfig config) {
-        return mergeExistingConfig(config, null);
-    }
-
     private SysConfig mergeExistingConfig(SysConfig config, SysConfig existing) {
         if (existing == null) {
-            existing = config.getConfigId() != null ? sysConfigMapper.selectById(config.getConfigId()) : selectEntityByKey(config.getConfigKey());
+            existing = selectEntityByKey(config.getConfigKey());
         }
         if (existing == null) {
             return config;

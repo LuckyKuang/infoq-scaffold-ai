@@ -7,7 +7,6 @@ import cc.infoq.common.exception.ServiceException;
 import cc.infoq.common.mybatis.core.page.PageQuery;
 import cc.infoq.common.mybatis.core.page.TableDataInfo;
 import cc.infoq.common.mybatis.helper.DataBaseHelper;
-import cc.infoq.common.redis.utils.CacheUtils;
 import cc.infoq.common.security.auth.LoginUserContext;
 import cc.infoq.common.service.DeptService;
 import cc.infoq.common.utils.*;
@@ -147,7 +146,10 @@ public class SysDeptServiceImpl implements SysDeptService, DeptService {
     @Override
     public List<Long> selectDeptListByRoleId(Long roleId) {
         SysRole role = sysRoleMapper.selectById(roleId);
-        return sysDeptMapper.selectDeptListByRoleId(roleId, role.getDeptCheckStrictly());
+        if (ObjectUtil.isNull(role)) {
+            throw new ServiceException("角色不存在");
+        }
+        return sysDeptMapper.selectDeptListByRoleId(roleId, Boolean.TRUE.equals(role.getDeptCheckStrictly()));
     }
 
     /**
@@ -217,7 +219,7 @@ public class SysDeptServiceImpl implements SysDeptService, DeptService {
     @Override
     public Long selectDeptLeaderById(Long deptId) {
         SysDeptVo vo = SpringUtils.getAopProxy(this).selectDeptById(deptId);
-        return vo.getLeader();
+        return ObjectUtils.notNullGetter(vo, SysDeptVo::getLeader);
     }
 
     /**
@@ -334,7 +336,8 @@ public class SysDeptServiceImpl implements SysDeptService, DeptService {
      * @return 结果
      */
     @Caching(evict = {
-        @CacheEvict(cacheNames = CacheNames.SYS_DEPT, key = "#bo.deptId"),
+        // 修改会影响下级的祖级列表、下级缓存的上级名称，以及被联动启用的上级状态，因此清空全部部门缓存
+        @CacheEvict(cacheNames = CacheNames.SYS_DEPT, allEntries = true),
         @CacheEvict(cacheNames = CacheNames.SYS_DEPT_AND_CHILD, allEntries = true)
     })
     @Override
@@ -365,6 +368,10 @@ public class SysDeptServiceImpl implements SysDeptService, DeptService {
             dept.setAncestors(oldDept.getAncestors());
         }
         int result = sysDeptMapper.updateById(dept);
+        if (result < 1) {
+            // 抛出异常以回滚已修改的下级部门层级
+            throw new ServiceException("修改部门失败，请刷新后重试");
+        }
         // 如果部门状态为启用，且部门祖级列表不为空，且部门祖级列表不等于根部门祖级列表（如果部门祖级列表不等于根部门祖级列表，则说明存在上级部门）
         if (SystemConstants.NORMAL.equals(dept.getStatus())
             && StringUtils.isNotEmpty(dept.getAncestors())
@@ -406,9 +413,7 @@ public class SysDeptServiceImpl implements SysDeptService, DeptService {
             list.add(dept);
         }
         if (CollUtil.isNotEmpty(list)) {
-            if (sysDeptMapper.updateBatchById(list)) {
-                list.forEach(dept -> CacheUtils.evict(CacheNames.SYS_DEPT, dept.getDeptId()));
-            }
+            sysDeptMapper.updateBatchById(list);
         }
     }
 

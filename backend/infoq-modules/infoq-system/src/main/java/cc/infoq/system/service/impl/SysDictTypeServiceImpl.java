@@ -34,6 +34,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -184,6 +185,8 @@ public class SysDictTypeServiceImpl implements SysDictTypeService, DictService {
         SysDictType dict = MapstructUtils.convert(bo, SysDictType.class);
         int row = sysDictTypeMapper.insert(dict);
         if (row > 0) {
+            // 新增前可能已经缓存过“该类型不存在”的空结果
+            CacheUtils.evict(CacheNames.SYS_DICT_TYPE, dict.getDictType());
             // 新增 type 下无 data 数据 返回空防止缓存穿透
             return new ArrayList<>();
         }
@@ -202,6 +205,9 @@ public class SysDictTypeServiceImpl implements SysDictTypeService, DictService {
     public List<SysDictDataVo> updateDictType(SysDictTypeBo bo) {
         SysDictType dict = MapstructUtils.convert(bo, SysDictType.class);
         SysDictType oldDict = sysDictTypeMapper.selectById(dict.getDictId());
+        if (ObjectUtil.isNull(oldDict)) {
+            throw new ServiceException("字典类型不存在");
+        }
         sysDictDataMapper.update(null, new LambdaUpdateWrapper<SysDictData>()
             .set(SysDictData::getDictType, dict.getDictType())
             .eq(SysDictData::getDictType, oldDict.getDictType()));
@@ -209,6 +215,7 @@ public class SysDictTypeServiceImpl implements SysDictTypeService, DictService {
         if (row > 0) {
             CacheUtils.evict(CacheNames.SYS_DICT, oldDict.getDictType());
             CacheUtils.evict(CacheNames.SYS_DICT_TYPE, oldDict.getDictType());
+            CacheUtils.evict(CacheNames.SYS_DICT_TYPE, dict.getDictType());
             return sysDictDataMapper.selectDictDataByType(dict.getDictType());
         }
         throw new ServiceException("操作失败");
@@ -241,7 +248,7 @@ public class SysDictTypeServiceImpl implements SysDictTypeService, DictService {
         List<SysDictDataVo> datas = SpringUtils.getAopProxy(this).selectDictDataByType(dictType);
         Map<String, String> map = StreamUtils.toMap(datas, SysDictDataVo::getDictValue, SysDictDataVo::getDictLabel);
         if (StringUtils.containsAny(dictValue, separator)) {
-            return Arrays.stream(dictValue.split(separator))
+            return Arrays.stream(dictValue.split(Pattern.quote(separator)))
                 .map(v -> map.getOrDefault(v, StringUtils.EMPTY))
                 .collect(Collectors.joining(separator));
         } else {
@@ -262,7 +269,7 @@ public class SysDictTypeServiceImpl implements SysDictTypeService, DictService {
         List<SysDictDataVo> datas = SpringUtils.getAopProxy(this).selectDictDataByType(dictType);
         Map<String, String> map = StreamUtils.toMap(datas, SysDictDataVo::getDictLabel, SysDictDataVo::getDictValue);
         if (StringUtils.containsAny(dictLabel, separator)) {
-            return Arrays.stream(dictLabel.split(separator))
+            return Arrays.stream(dictLabel.split(Pattern.quote(separator)))
                 .map(l -> map.getOrDefault(l, StringUtils.EMPTY))
                 .collect(Collectors.joining(separator));
         } else {
@@ -312,7 +319,7 @@ public class SysDictTypeServiceImpl implements SysDictTypeService, DictService {
     @Override
     public List<DictDataDTO> getDictData(String dictType) {
         List<SysDictDataVo> list = SpringUtils.getAopProxy(this).selectDictDataByType(dictType);
-        return BeanUtil.copyToList(list, DictDataDTO.class);
+        return CollUtil.isEmpty(list) ? List.of() : BeanUtil.copyToList(list, DictDataDTO.class);
     }
 
 }

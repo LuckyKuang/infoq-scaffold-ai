@@ -4,10 +4,8 @@ import cc.infoq.common.constant.SystemConstants;
 import cc.infoq.common.enums.UserType;
 import cc.infoq.common.exception.ServiceException;
 import cc.infoq.common.exception.user.UserException;
-import cc.infoq.common.json.utils.JsonUtils;
 import cc.infoq.common.mybatis.helper.DataPermissionHelper;
 import cc.infoq.common.oauth.domain.OAuthIdentityProfile;
-import cc.infoq.common.utils.DateUtils;
 import cc.infoq.common.utils.MessageUtils;
 import cc.infoq.common.utils.StringUtils;
 import cc.infoq.system.domain.bo.SysUserBo;
@@ -40,6 +38,11 @@ import java.util.concurrent.TimeUnit;
 public class SysOauthAutoRegistrationServiceImpl implements SysOauthAutoRegistrationService {
 
     private static final String AUTO_REGISTER_EMAIL_DOMAIN = "oauth-connect.invalid";
+    /**
+     * 与 sys_user.nick_name、email 列长一致。
+     */
+    private static final int NICKNAME_MAX_LENGTH = 30;
+    private static final int EMAIL_MAX_LENGTH = 50;
     private static final String BIND_LOCK_PREFIX = "oauth:bind:";
 
     private final SysOauthIdentityMapper identityMapper;
@@ -66,7 +69,7 @@ public class SysOauthAutoRegistrationServiceImpl implements SysOauthAutoRegistra
             if (!userService.checkUserNameUnique(user)) {
                 throw new UserException("user.register.save.error", user.getUserName());
             }
-            if (StringUtils.isNotBlank(user.getEmail()) && !userService.checkEmailUnique(user)) {
+            if (!userService.checkEmailUnique(user)) {
                 throw new UserException("user.email.already.exists", user.getEmail());
             }
             boolean saved = DataPermissionHelper.ignore(() -> userService.registerUser(user));
@@ -91,9 +94,9 @@ public class SysOauthAutoRegistrationServiceImpl implements SysOauthAutoRegistra
         SysUserBo user = new SysUserBo();
         String username = buildUsername(profile);
         user.setUserName(username);
-        user.setNickName(StringUtils.blankToDefault(profile.getNickname(), username));
+        user.setNickName(StringUtils.left(StringUtils.blankToDefault(profile.getNickname(), username), NICKNAME_MAX_LENGTH));
         user.setPassword(BCrypt.hashpw(SecureUtil.md5(profile.getProviderCode() + ":" + profile.getSubject() + ":" + System.nanoTime())));
-        user.setEmail(resolveRegisterEmail(profile));
+        user.setEmail(resolveRegisterEmail(profile, username));
         user.setUserType(UserType.SYS_USER.getUserType());
         user.setDeptId(SystemConstants.REGISTER_DEFAULT_DEPT_ID);
         user.setCreateDept(SystemConstants.REGISTER_DEFAULT_DEPT_ID);
@@ -108,11 +111,12 @@ public class SysOauthAutoRegistrationServiceImpl implements SysOauthAutoRegistra
         return "oauth_" + digest.substring(0, 14);
     }
 
-    private String resolveRegisterEmail(OAuthIdentityProfile profile) {
-        if (StringUtils.isNotBlank(profile.getEmail())) {
+    private String resolveRegisterEmail(OAuthIdentityProfile profile, String username) {
+        // 平台未提供邮箱或邮箱超出本地账号列长时使用占位邮箱；平台原始邮箱仍保存在身份记录中
+        if (StringUtils.isNotBlank(profile.getEmail()) && profile.getEmail().length() <= EMAIL_MAX_LENGTH) {
             return profile.getEmail();
         }
-        return profile.getProviderCode() + "-" + profile.getSubject() + "@" + AUTO_REGISTER_EMAIL_DOMAIN;
+        return username + "@" + AUTO_REGISTER_EMAIL_DOMAIN;
     }
 
     private Long resolveDefaultRoleId() {
@@ -120,7 +124,7 @@ public class SysOauthAutoRegistrationServiceImpl implements SysOauthAutoRegistra
             .select(SysRole::getRoleId)
             .eq(SysRole::getRoleKey, SystemConstants.REGISTER_DEFAULT_ROLE_KEY)
             .last("limit 1")));
-        if (role == null || role.getRoleId() == null) {
+        if (role == null) {
             throw new ServiceException(MessageUtils.message("auth.oauth.default.role.missing"));
         }
         return role.getRoleId();
@@ -136,7 +140,7 @@ public class SysOauthAutoRegistrationServiceImpl implements SysOauthAutoRegistra
             .select(SysPost::getPostId)
             .eq(SysPost::getPostCode, SystemConstants.REGISTER_DEFAULT_POST_CODE)
             .last("limit 1")));
-        if (post == null || post.getPostId() == null) {
+        if (post == null) {
             throw new ServiceException(MessageUtils.message("auth.oauth.default.post.missing"));
         }
         return post.getPostId();
@@ -150,22 +154,7 @@ public class SysOauthAutoRegistrationServiceImpl implements SysOauthAutoRegistra
     }
 
     private void insertIdentity(Long userId, OAuthIdentityProfile profile) {
-        SysOauthIdentity identity = new SysOauthIdentity();
-        identity.setUserId(userId);
-        identity.setProviderCode(profile.getProviderCode());
-        identity.setProviderKey(profile.getProviderKey());
-        identity.setProviderSubject(profile.getSubject());
-        identity.setUnionId(profile.getUnionId());
-        identity.setOpenId(profile.getOpenId());
-        identity.setProviderUsername(profile.getUsername());
-        identity.setProviderNickname(profile.getNickname());
-        identity.setProviderEmail(profile.getEmail());
-        identity.setProviderAvatar(profile.getAvatar());
-        identity.setEmailVerified(Boolean.TRUE.equals(profile.getEmailVerified()) ? SystemConstants.YES : SystemConstants.NO);
-        identity.setMetadataJson(JsonUtils.toJsonString(profile.getRawAttributes()));
-        identity.setStatus(SystemConstants.NORMAL);
-        identity.setLastLoginTime(DateUtils.getNowDate());
-        identity.setDelFlag(SystemConstants.NORMAL);
+        SysOauthIdentity identity = OAuthIdentityFactory.create(userId, profile);
         try {
             identityMapper.insert(identity);
         } catch (DuplicateKeyException e) {

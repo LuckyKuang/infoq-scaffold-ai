@@ -3,9 +3,7 @@ package cc.infoq.system.service.impl.oauth;
 import cc.infoq.common.constant.Constants;
 import cc.infoq.common.constant.SystemConstants;
 import cc.infoq.common.exception.ServiceException;
-import cc.infoq.common.json.utils.JsonUtils;
 import cc.infoq.common.oauth.domain.OAuthIdentityProfile;
-import cc.infoq.common.utils.DateUtils;
 import cc.infoq.common.utils.MessageUtils;
 import cc.infoq.common.utils.StringUtils;
 import cc.infoq.system.domain.bo.SysOauthIdentityUnbindBo;
@@ -136,7 +134,7 @@ public class SysOauthIdentityServiceImpl implements SysOauthIdentityService {
                 throw new ServiceException(MessageUtils.message("auth.oauth.identity.last.password.invalid"));
             }
         }
-        if (identityMapper.deleteById(identityId) != 1) {
+        if (identityMapper.deleteByIdPhysically(identityId) != 1) {
             throw new ServiceException(MessageUtils.message("auth.oauth.identity.not.found"));
         }
         log.info("OAuth identity unbound, userId:{}, provider:{}, subjectHash:{}",
@@ -178,22 +176,7 @@ public class SysOauthIdentityServiceImpl implements SysOauthIdentityService {
     }
 
     private void insertIdentity(Long userId, OAuthIdentityProfile profile) {
-        SysOauthIdentity identity = new SysOauthIdentity();
-        identity.setUserId(userId);
-        identity.setProviderCode(profile.getProviderCode());
-        identity.setProviderKey(profile.getProviderKey());
-        identity.setProviderSubject(profile.getSubject());
-        identity.setUnionId(profile.getUnionId());
-        identity.setOpenId(profile.getOpenId());
-        identity.setProviderUsername(profile.getUsername());
-        identity.setProviderNickname(profile.getNickname());
-        identity.setProviderEmail(profile.getEmail());
-        identity.setProviderAvatar(profile.getAvatar());
-        identity.setEmailVerified(Boolean.TRUE.equals(profile.getEmailVerified()) ? SystemConstants.YES : SystemConstants.NO);
-        identity.setMetadataJson(JsonUtils.toJsonString(profile.getRawAttributes()));
-        identity.setStatus(SystemConstants.NORMAL);
-        identity.setLastLoginTime(DateUtils.getNowDate());
-        identity.setDelFlag(SystemConstants.NORMAL);
+        SysOauthIdentity identity = OAuthIdentityFactory.create(userId, profile);
         try {
             identityMapper.insert(identity);
         } catch (DuplicateKeyException e) {

@@ -42,8 +42,8 @@ public class UserActionListener {
         UserAgent userAgent = request != null ? UserAgentUtil.parse(request.getHeader("User-Agent")) : null;
         String ip = request != null ? ServletUtils.getClientIP() : StringUtils.EMPTY;
         String loginLocation = AddressUtils.getRealAddressByIP(ip);
-        String browser = userAgent != null && userAgent.getBrowser() != null ? userAgent.getBrowser().getName() : StringUtils.EMPTY;
-        String os = userAgent != null && userAgent.getOs() != null ? userAgent.getOs().getName() : StringUtils.EMPTY;
+        String browser = userAgent != null ? userAgent.getBrowser().getName() : StringUtils.EMPTY;
+        String os = userAgent != null ? userAgent.getOs().getName() : StringUtils.EMPTY;
         String resolvedClientId = resolveHeaderOrDefault(request, CLIENT_KEY_HEADER,
             StringUtils.blankToDefault(clientId, requiredLoginUser.getClientKey()));
         String resolvedDeviceType = resolveHeaderOrDefault(request, DEVICE_TYPE_HEADER,

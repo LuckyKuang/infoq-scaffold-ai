@@ -55,15 +55,13 @@ public class QuartzBootstrapCoordinator {
 
         try {
             String markerKey = markerKey();
-            if (bootstrap.isMarkerEnabled() && markerStore.hasMarker(markerKey)) {
+            if (markerStore.hasMarker(markerKey)) {
                 log.info("跳过 Quartz bootstrap reconcile: marker exists, markerKey={}", markerKey);
                 return false;
             }
             task.run();
-            if (bootstrap.isMarkerEnabled()) {
-                markerStore.markApplied(markerKey);
-                log.info("写入 Quartz bootstrap marker 成功, markerKey={}", markerKey);
-            }
+            markerStore.markApplied(markerKey);
+            log.info("写入 Quartz bootstrap marker 成功, markerKey={}", markerKey);
             return true;
         } finally {
             lockTemplate.releaseLock(lockInfo);

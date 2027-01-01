@@ -31,7 +31,10 @@ import java.util.Properties;
 @Service
 public class ServerMonitorServiceImpl implements ServerMonitorService {
 
-    private static final long CPU_SAMPLE_DELAY_MS = 200L;
+    /**
+     * 采样间隔必须大于 OSHI 默认 300ms 的指标缓存时间，否则两次读到同一份数据，CPU 使用率恒为 0。
+     */
+    private static final long CPU_SAMPLE_DELAY_MS = 500L;
 
     @Override
     public ServerMonitorVo getMonitorInfo() {

@@ -26,15 +26,20 @@ import cc.infoq.system.service.SysOauthIdentityService;
 import cc.infoq.system.service.SysOauthProviderService;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.time.Duration;
 
 /**
  * 微信小程序 code 认证策略。
@@ -48,7 +53,7 @@ public class WechatMiniAppAuthStrategy implements AuthStrategy, InitializingBean
     private static final String PROVIDER_CODE = "wechat_miniapp";
 
     private final WechatMiniAppProperties properties;
-    private final RestClient.Builder restClientBuilder;
+    private final RestClient restClient = createRestClient();
     private final SysOauthProviderService providerService;
     private final SysOauthIdentityService identityService;
     private final SysUserMapper userMapper;
@@ -75,7 +80,7 @@ public class WechatMiniAppAuthStrategy implements AuthStrategy, InitializingBean
         profile.setSubject(response.getOpenid());
         profile.setOpenId(response.getOpenid());
         profile.setUnionId(response.getUnionid());
-        SysOauthProviderVo provider = providerService.requireLoginProvider(PROVIDER_CODE);
+        SysOauthProviderVo provider = providerService.requireEnabledLoginProvider(PROVIDER_CODE);
         Long userId = identityService.resolveLoginUser(provider, profile,
             properties.isAutoRegisterEnabled(), properties.isRequireInviteWhenInviteRegisterEnabled());
         SysUserVo user = loadUserById(userId);
@@ -94,19 +99,26 @@ public class WechatMiniAppAuthStrategy implements AuthStrategy, InitializingBean
         return new AuthStrategy.LoginResult(loginVo, loginUser.getUserId());
     }
 
+    private static RestClient createRestClient() {
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
+            HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
+        requestFactory.setReadTimeout(Duration.ofSeconds(10));
+        return RestClient.builder().requestFactory(requestFactory).build();
+    }
+
     private WechatSessionResponse requestSession(String code) {
-        String uri = UriComponentsBuilder.fromUriString(properties.getSessionEndpoint())
-            .queryParam("appid", properties.getAppId())
-            .queryParam("secret", properties.getSecret())
-            .queryParam("js_code", code)
+        URI uri = UriComponentsBuilder.fromUriString(properties.getSessionEndpoint())
+            .queryParam("appid", "{appid}")
+            .queryParam("secret", "{secret}")
+            .queryParam("js_code", "{code}")
             .queryParam("grant_type", "authorization_code")
-            .build(true)
-            .toUriString();
+            .encode()
+            .buildAndExpand(properties.getAppId(), properties.getSecret(), code)
+            .toUri();
         try {
-            return restClientBuilder.build().get().uri(uri)
-                .accept(MediaType.APPLICATION_JSON)
-                .retrieve()
-                .body(WechatSessionResponse.class);
+            // 微信以 text/plain 返回 JSON 正文，不能依赖 Content-Type 选择 JSON 转换器
+            byte[] response = restClient.get().uri(uri).retrieve().body(byte[].class);
+            return JsonUtils.parseObject(response, WechatSessionResponse.class);
         } catch (RuntimeException e) {
             log.warn("Wechat miniapp session request failed, type:{}", e.getClass().getSimpleName());
             throw new ServiceException(MessageUtils.message("auth.wechat.miniapp.unavailable"));
@@ -137,6 +149,7 @@ public class WechatMiniAppAuthStrategy implements AuthStrategy, InitializingBean
     }
 
     @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class WechatSessionResponse {
 
         private String openid;

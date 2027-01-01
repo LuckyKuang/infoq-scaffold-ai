@@ -45,6 +45,10 @@ public class SysLoginInfoServiceImpl implements SysLoginInfoService {
 
     private static final String CLIENT_KEY_HEADER = "x-client-key";
     private static final String DEVICE_TYPE_HEADER = "x-device-type";
+    /**
+     * 与 sys_login_info.client_key、device_type 列长一致；请求头由客户端控制，超长时截断，避免审计记录写入失败。
+     */
+    private static final int HEADER_MAX_LENGTH = 32;
 
     private final SysLoginInfoMapper sysLoginInfoMapper;
 
@@ -63,8 +67,8 @@ public class SysLoginInfoServiceImpl implements SysLoginInfoService {
         final String ip = request != null ? ServletUtils.getClientIP(request) : StringUtils.EMPTY;
         // 客户端信息
         String clientId = request != null ? request.getHeader(SecurityAuthNames.CLIENT_ID) : StringUtils.EMPTY;
-        String runtimeClientKey = request != null ? request.getHeader(CLIENT_KEY_HEADER) : StringUtils.EMPTY;
-        String runtimeDeviceType = request != null ? request.getHeader(DEVICE_TYPE_HEADER) : StringUtils.EMPTY;
+        String runtimeClientKey = request != null ? StringUtils.left(request.getHeader(CLIENT_KEY_HEADER), HEADER_MAX_LENGTH) : StringUtils.EMPTY;
+        String runtimeDeviceType = request != null ? StringUtils.left(request.getHeader(DEVICE_TYPE_HEADER), HEADER_MAX_LENGTH) : StringUtils.EMPTY;
         SysClientVo client = null;
         if (StringUtils.isNotBlank(clientId)) {
             client = sysClientService.queryByClientId(clientId);
@@ -80,9 +84,9 @@ public class SysLoginInfoServiceImpl implements SysLoginInfoService {
         // 打印信息到日志
         log.info(sb.toString(), loginInfoEvent.getArgs());
         // 获取客户端操作系统
-        String os = userAgent != null && userAgent.getOs() != null ? userAgent.getOs().getName() : StringUtils.EMPTY;
+        String os = userAgent != null ? userAgent.getOs().getName() : StringUtils.EMPTY;
         // 获取客户端浏览器
-        String browser = userAgent != null && userAgent.getBrowser() != null ? userAgent.getBrowser().getName() : StringUtils.EMPTY;
+        String browser = userAgent != null ? userAgent.getBrowser().getName() : StringUtils.EMPTY;
         // 封装对象
         SysLoginInfoBo loginInfo = new SysLoginInfoBo();
         loginInfo.setUserName(loginInfoEvent.getUsername());
@@ -101,7 +105,7 @@ public class SysLoginInfoServiceImpl implements SysLoginInfoService {
         // 日志状态
         if (StringUtils.equalsAny(loginInfoEvent.getStatus(), Constants.LOGIN_SUCCESS, Constants.LOGOUT, Constants.REGISTER)) {
             loginInfo.setStatus(Constants.SUCCESS);
-        } else if (Constants.LOGIN_FAIL.equals(loginInfoEvent.getStatus())) {
+        } else {
             loginInfo.setStatus(Constants.FAIL);
         }
         // 插入数据

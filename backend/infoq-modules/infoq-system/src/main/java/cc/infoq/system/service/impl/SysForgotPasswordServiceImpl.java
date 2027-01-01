@@ -17,6 +17,7 @@ import cn.hutool.crypto.digest.BCrypt;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 未登录态忘记密码服务实现
@@ -33,6 +34,7 @@ public class SysForgotPasswordServiceImpl implements SysForgotPasswordService {
     private final SysLoginService sysLoginService;
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void resetPassword(ForgotPasswordBody body) {
         SysUserVo user = userMapper.selectVoOne(new LambdaQueryWrapper<SysUser>()
             .eq(SysUser::getEmail, body.getEmail()));

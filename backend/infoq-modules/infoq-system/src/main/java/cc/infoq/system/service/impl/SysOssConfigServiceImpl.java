@@ -86,6 +86,8 @@ public class SysOssConfigServiceImpl implements SysOssConfigService {
     public Boolean insertByBo(SysOssConfigBo bo) {
         SysOssConfig config = MapstructUtils.convert(bo, SysOssConfig.class);
         validEntityBeforeSave(config);
+        // 默认配置只能通过 updateOssConfigStatus 切换，避免同时存在多个默认配置
+        config.setStatus(SystemConstants.DISABLE);
         boolean flag = sysOssConfigMapper.insert(config) > 0;
         if (flag) {
             // 从数据库查询完整的数据做缓存
@@ -99,6 +101,12 @@ public class SysOssConfigServiceImpl implements SysOssConfigService {
     public Boolean updateByBo(SysOssConfigBo bo) {
         SysOssConfig config = MapstructUtils.convert(bo, SysOssConfig.class);
         validEntityBeforeSave(config);
+        SysOssConfig existing = sysOssConfigMapper.selectById(config.getOssConfigId());
+        if (ObjectUtil.isNull(existing)) {
+            throw new ServiceException("OSS配置不存在");
+        }
+        // 默认配置只能通过 updateOssConfigStatus 切换，编辑时保持原状态
+        config.setStatus(existing.getStatus());
         LambdaUpdateWrapper<SysOssConfig> luw = new LambdaUpdateWrapper<>();
         luw.set(ObjectUtil.isNull(config.getPrefix()), SysOssConfig::getPrefix, "");
         luw.set(ObjectUtil.isNull(config.getRegion()), SysOssConfig::getRegion, "");
@@ -107,6 +115,12 @@ public class SysOssConfigServiceImpl implements SysOssConfigService {
         luw.eq(SysOssConfig::getOssConfigId, config.getOssConfigId());
         boolean flag = sysOssConfigMapper.update(config, luw) > 0;
         if (flag) {
+            if (!StringUtils.equals(existing.getConfigKey(), config.getConfigKey())) {
+                CacheUtils.evict(CacheNames.SYS_OSS_CONFIG, existing.getConfigKey());
+                if (SystemConstants.NORMAL.equals(existing.getStatus())) {
+                    RedisUtils.setCacheObject(OssConstant.DEFAULT_CONFIG_KEY, config.getConfigKey());
+                }
+            }
             // 从数据库查询完整的数据做缓存
             config = sysOssConfigMapper.selectById(config.getOssConfigId());
             putConfigCache(config);
@@ -132,6 +146,9 @@ public class SysOssConfigServiceImpl implements SysOssConfigService {
             }
         }
         List<SysOssConfig> list = sysOssConfigMapper.selectByIds(ids);
+        if (list.stream().anyMatch(config -> SystemConstants.NORMAL.equals(config.getStatus()))) {
+            throw new ServiceException("默认OSS配置不可删除，请先启用其他配置");
+        }
         boolean flag = sysOssConfigMapper.deleteByIds(ids) > 0;
         if (flag) {
             list.forEach(sysOssConfig ->
@@ -164,10 +181,16 @@ public class SysOssConfigServiceImpl implements SysOssConfigService {
         if (!SystemConstants.NORMAL.equals(bo.getStatus())) {
             throw new ServiceException("不能直接停用默认OSS配置，请启用其他配置以切换默认");
         }
-        SysOssConfig sysOssConfig = MapstructUtils.convert(bo, SysOssConfig.class);
+        SysOssConfig sysOssConfig = sysOssConfigMapper.selectById(bo.getOssConfigId());
+        if (ObjectUtil.isNull(sysOssConfig)) {
+            throw new ServiceException("OSS配置不存在");
+        }
         int row = sysOssConfigMapper.update(null, new LambdaUpdateWrapper<SysOssConfig>()
-            .set(SysOssConfig::getStatus, "1"));
-        row += sysOssConfigMapper.updateById(sysOssConfig);
+            .set(SysOssConfig::getStatus, SystemConstants.DISABLE)
+            .ne(SysOssConfig::getOssConfigId, sysOssConfig.getOssConfigId()));
+        row += sysOssConfigMapper.update(null, new LambdaUpdateWrapper<SysOssConfig>()
+            .set(SysOssConfig::getStatus, SystemConstants.NORMAL)
+            .eq(SysOssConfig::getOssConfigId, sysOssConfig.getOssConfigId()));
         if (row > 0) {
             RedisUtils.setCacheObject(OssConstant.DEFAULT_CONFIG_KEY, sysOssConfig.getConfigKey());
         }

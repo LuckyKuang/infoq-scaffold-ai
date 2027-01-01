@@ -212,6 +212,30 @@ class QuartzBootstrapCoordinatorTest {
         assertFalse(coordinator.isProdProfileActive());
     }
 
+    @Test
+    @DisplayName("lockKey: should separate environments by the first active profile in name order")
+    void lockKeyShouldDistinguishEnvironments() {
+        QuartzBootstrapCoordinator coordinator = new QuartzBootstrapCoordinator(properties(true, true, true), lockTemplate, environment, markerStore);
+        when(environment.acceptsProfiles(Profiles.of("prod"))).thenReturn(false);
+        when(environment.getActiveProfiles()).thenReturn(new String[0], new String[]{"test", " ", null, "dev"}, new String[]{" "});
+
+        assertEquals("infoq:quartz:bootstrap-reconcile:default", coordinator.lockKey());
+        assertEquals("infoq:quartz:bootstrap-reconcile:dev", coordinator.lockKey());
+        assertEquals("infoq:quartz:bootstrap-reconcile:default", coordinator.lockKey());
+    }
+
+    @Test
+    @DisplayName("reconcile: should fail in prod when no deploy id is configured at all")
+    void reconcileShouldFailWithoutAnyDeployId() {
+        QuartzManagedProperties properties = properties(true, true, true);
+        properties.getBootstrap().setDeployId(null);
+        QuartzBootstrapCoordinator coordinator = new QuartzBootstrapCoordinator(properties, lockTemplate, environment, markerStore);
+        when(environment.acceptsProfiles(Profiles.of("prod"))).thenReturn(true);
+
+        assertEquals("生产环境 Quartz bootstrap reconcile 必须提供 deployId",
+            assertThrows(IllegalStateException.class, () -> coordinator.reconcile(() -> { throw new AssertionError("must not run"); })).getMessage());
+    }
+
     private static QuartzManagedProperties properties(boolean reconcileEnabled, boolean productionGuardEnabled, boolean markerEnabled) {
         QuartzManagedProperties properties = new QuartzManagedProperties();
         properties.getBootstrap().setReconcileEnabled(reconcileEnabled);

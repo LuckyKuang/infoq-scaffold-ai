@@ -77,10 +77,10 @@ public class OAuthController {
         try {
             return new RedirectView(oauthLoginService.handleCallback(provider, callbackRequest, OAuthBrowserBinding.resolve(request)), false);
         } catch (ServiceException e) {
-            log.info("OAuth callback failed, provider:{}, type:{}", provider, e.getClass().getSimpleName());
+            log.info("OAuth callback failed, provider:{}, reason:{}", provider, e.getMessage());
             return new RedirectView(oauthLoginService.buildErrorRedirect(MessageUtils.message("auth.oauth.callback.failed")), false);
         } catch (RuntimeException e) {
-            log.warn("OAuth callback failed unexpectedly, provider:{}, type:{}", provider, e.getClass().getSimpleName());
+            log.error("OAuth callback failed unexpectedly, provider:{}", provider, e);
             return new RedirectView(oauthLoginService.buildErrorRedirect(MessageUtils.message("auth.oauth.callback.failed")), false);
         }
     }
@@ -117,9 +117,6 @@ public class OAuthController {
     }
 
     private void scheduleWelcome(Long userId) {
-        if (ObjectUtil.isNull(userId)) {
-            throw new ServiceException("Login user id is required");
-        }
         scheduledExecutorService.schedule(() -> {
             String message = DateUtils.getTodayHour(new Date()) + "好，欢迎登录 infoq-scaffold-backend 后台管理系统";
             OptionalSseHelper.publishToUsers(List.of(userId), message);

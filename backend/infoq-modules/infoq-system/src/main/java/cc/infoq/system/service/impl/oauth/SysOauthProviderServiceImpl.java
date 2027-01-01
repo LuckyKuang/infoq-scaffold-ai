@@ -52,6 +52,15 @@ public class SysOauthProviderServiceImpl implements SysOauthProviderService {
 
     @Override
     public SysOauthProviderVo requireLoginProvider(String providerCode) {
+        SysOauthProviderVo provider = requireEnabledLoginProvider(providerCode);
+        if (!oAuthFlowService.isProviderConfigured(providerCode)) {
+            throw new ServiceException(MessageUtils.message("auth.oauth.provider.not.configured"));
+        }
+        return provider;
+    }
+
+    @Override
+    public SysOauthProviderVo requireEnabledLoginProvider(String providerCode) {
         if (StringUtils.isBlank(providerCode)) {
             throw new ServiceException(MessageUtils.message("auth.oauth.provider.unsupported"));
         }
@@ -61,9 +70,6 @@ public class SysOauthProviderServiceImpl implements SysOauthProviderService {
             || !SystemConstants.NORMAL.equals(provider.getEnabled())
             || !SystemConstants.NORMAL.equals(provider.getAllowLogin())) {
             throw new ServiceException(MessageUtils.message("auth.oauth.provider.disabled"));
-        }
-        if (!oAuthFlowService.isProviderConfigured(providerCode)) {
-            throw new ServiceException(MessageUtils.message("auth.oauth.provider.not.configured"));
         }
         return provider;
     }

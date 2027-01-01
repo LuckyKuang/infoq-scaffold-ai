@@ -93,6 +93,9 @@ public class SysDeptController extends BaseController {
     public ApiResult<Void> edit(@Validated @RequestBody SysDeptBo dept) {
         Long deptId = dept.getDeptId();
         sysDeptService.checkDeptDataScope(deptId);
+        if (dept.getParentId() == null) {
+            return ApiResult.fail("修改部门'" + dept.getDeptName() + "'失败，上级部门不能为空");
+        }
         if (!sysDeptService.checkDeptNameUnique(dept)) {
             return ApiResult.fail("修改部门'" + dept.getDeptName() + "'失败，部门名称已存在");
         } else if (dept.getParentId().equals(deptId)) {

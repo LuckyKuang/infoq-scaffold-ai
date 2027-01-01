@@ -6,6 +6,7 @@ import cc.infoq.common.domain.model.LoginUser;
 import cc.infoq.common.encrypt.annotation.ApiEncrypt;
 import cc.infoq.common.excel.core.ExcelResult;
 import cc.infoq.common.excel.utils.ExcelUtil;
+import cc.infoq.common.exception.ServiceException;
 import cc.infoq.common.log.annotation.Log;
 import cc.infoq.common.log.enums.BusinessType;
 import cc.infoq.common.mybatis.core.page.PageQuery;
@@ -134,7 +135,7 @@ public class SysUserController extends BaseController {
         SysUserInfoVo userInfoVo = new SysUserInfoVo();
         if (ObjectUtil.isNotNull(userId)) {
             sysUserService.checkUserDataScope(userId);
-            SysUserVo sysUser = sysUserService.selectUserById(userId);
+            SysUserVo sysUser = requireUser(userId);
             userInfoVo.setUser(sysUser);
             userInfoVo.setRoleIds(sysRoleService.selectRoleListByUserId(userId));
             Long deptId = sysUser.getDeptId();
@@ -258,7 +259,7 @@ public class SysUserController extends BaseController {
     @GetMapping("/authRole/{userId}")
     public ApiResult<SysUserInfoVo> authRole(@PathVariable Long userId) {
         sysUserService.checkUserDataScope(userId);
-        SysUserVo user = sysUserService.selectUserById(userId);
+        SysUserVo user = requireUser(userId);
         List<SysRoleVo> roles = sysRoleService.selectRolesAuthByUserId(userId);
         SysUserInfoVo userInfoVo = new SysUserInfoVo();
         userInfoVo.setUser(user);
@@ -277,6 +278,9 @@ public class SysUserController extends BaseController {
     @RepeatSubmit()
     @PutMapping("/authRole")
     public ApiResult<Void> insertAuthRole(Long userId, Long[] roleIds) {
+        if (!LoginUserContext.isSuperAdmin()) {
+            sysUserService.checkUserAllowed(userId);
+        }
         sysUserService.checkUserDataScope(userId);
         sysUserService.insertUserAuth(userId, roleIds);
         return ApiResult.ok();
@@ -298,6 +302,14 @@ public class SysUserController extends BaseController {
     @GetMapping("/list/dept/{deptId}")
     public ApiResult<List<SysUserVo>> listByDept(@PathVariable @NotNull Long deptId) {
         return ApiResult.ok(sysUserService.selectUserListByDept(deptId));
+    }
+
+    private SysUserVo requireUser(Long userId) {
+        SysUserVo user = sysUserService.selectUserById(userId);
+        if (ObjectUtil.isNull(user)) {
+            throw new ServiceException("用户不存在");
+        }
+        return user;
     }
 
 }

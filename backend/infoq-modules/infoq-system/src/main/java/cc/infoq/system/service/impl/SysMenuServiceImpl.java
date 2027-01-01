@@ -2,6 +2,7 @@ package cc.infoq.system.service.impl;
 
 import cc.infoq.common.constant.Constants;
 import cc.infoq.common.constant.SystemConstants;
+import cc.infoq.common.exception.ServiceException;
 import cc.infoq.common.security.auth.LoginUserContext;
 import cc.infoq.common.utils.MapstructUtils;
 import cc.infoq.common.utils.StreamUtils;
@@ -28,6 +29,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
@@ -144,7 +146,10 @@ public class SysMenuServiceImpl implements SysMenuService {
     @Override
     public List<Long> selectMenuListByRoleId(Long roleId) {
         SysRole role = sysRoleMapper.selectById(roleId);
-        return sysMenuMapper.selectMenuListByRoleId(roleId, role.getMenuCheckStrictly());
+        if (ObjectUtil.isNull(role)) {
+            throw new ServiceException("角色不存在");
+        }
+        return sysMenuMapper.selectMenuListByRoleId(roleId, Boolean.TRUE.equals(role.getMenuCheckStrictly()));
     }
 
     /**
@@ -289,6 +294,7 @@ public class SysMenuServiceImpl implements SysMenuService {
      */
     @Override
     public int updateMenu(SysMenuBo bo) {
+        checkParentIsNotDescendant(bo);
         SysMenu menu = MapstructUtils.convert(bo, SysMenu.class);
         return sysMenuMapper.updateById(menu);
     }
@@ -343,13 +349,14 @@ public class SysMenuServiceImpl implements SysMenuService {
         String menuType = menuBo.getMenuType();
         Long parentId = menuBo.getParentId();
         String path = menuBo.getPath();
+        // 按钮没有路由，不参与路由唯一性校验，也不要求填写路由地址
+        if (SystemConstants.TYPE_BUTTON.equals(menuType)) {
+            return true;
+        }
         if (ObjectUtil.isNull(menuType) || ObjectUtil.isNull(parentId) || StringUtils.isBlank(path)) {
             log.warn("[路由配置校验失败] 菜单基础信息缺失 menuId={}, parentId={}, path={}, menuType={}",
                 menuBo.getMenuId(), parentId, path, menuType);
             return false;
-        }
-        if (SystemConstants.TYPE_BUTTON.equals(menuType)) {
-            return true;
         }
         long menuId = ObjectUtil.isNull(menuBo.getMenuId()) ? -1L : menuBo.getMenuId();
         SysMenu menu = new SysMenu();
@@ -368,24 +375,27 @@ public class SysMenuServiceImpl implements SysMenuService {
                     .eq(SysMenu::getPath, routeName)));
         for (SysMenu sysMenu : sysMenuList) {
             if (sysMenu.getMenuId() != menuId) {
-                Long dbParentId = sysMenu.getParentId();
-                String dbPath = sysMenu.getPath();
-                String dbRouteName = StringUtils.isEmpty(sysMenu.getRouteName()) ? dbPath : sysMenu.getRouteName();
-                if (StringUtils.equalsAnyIgnoreCase(path, dbPath) && parentId.longValue() == dbParentId.longValue()) {
-                    log.warn("[同级路由冲突] 同级下已存在相同路由路径 '{}'，冲突菜单：{}", dbPath, sysMenu.getMenuName());
-                    return false;
-                } else if (StringUtils.equalsAnyIgnoreCase(path, dbPath)
-                    && parentId.longValue() == Constants.TOP_PARENT_ID
-                    && dbParentId.longValue() == Constants.TOP_PARENT_ID) {
-                    log.warn("[根目录路由冲突] 根目录下路由 '{}' 必须唯一，已被菜单 '{}' 占用", path, sysMenu.getMenuName());
-                    return false;
-                } else if (StringUtils.equalsAnyIgnoreCase(routeName, dbRouteName)) {
-                    log.warn("[路由名称冲突] 路由名称 '{}' 需全局唯一，已被菜单 '{}' 使用", routeName, sysMenu.getMenuName());
-                    return false;
-                }
+                // 路由名称由路由地址首字母大写得到且需全局唯一，因此相同地址在任何层级都冲突
+                log.warn("[路由冲突] 路由地址 '{}' 已被菜单 '{}' 使用", path, sysMenu.getMenuName());
+                return false;
             }
         }
         return true;
+    }
+
+    /**
+     * 上级菜单不能是自己的下级，否则整棵子树会脱离根节点，在菜单管理和动态路由中全部消失
+     */
+    private void checkParentIsNotDescendant(SysMenuBo bo) {
+        Set<Long> visited = new HashSet<>();
+        Long parentId = bo.getParentId();
+        while (ObjectUtil.isNotNull(parentId) && !Constants.TOP_PARENT_ID.equals(parentId) && visited.add(parentId)) {
+            if (parentId.equals(bo.getMenuId())) {
+                throw new ServiceException("上级菜单不能选择自己或自己的下级菜单");
+            }
+            SysMenu parent = sysMenuMapper.selectById(parentId);
+            parentId = ObjectUtil.isNull(parent) ? null : parent.getParentId();
+        }
     }
 
     /**

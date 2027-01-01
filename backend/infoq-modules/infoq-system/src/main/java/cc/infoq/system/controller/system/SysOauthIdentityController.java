@@ -42,7 +42,7 @@ public class SysOauthIdentityController {
                                            HttpServletRequest request) {
         OAuthAuthorizationResult result = oauthLoginService.createBindAuthorization(LoginUserContext.getUserId(), provider, redirect,
             OAuthBrowserBinding.resolve(request));
-        return ApiResult.ok(result.getAuthorizationUri().toString());
+        return ApiResult.ok("操作成功", result.getAuthorizationUri().toString());
     }
 
     @ApiEncrypt

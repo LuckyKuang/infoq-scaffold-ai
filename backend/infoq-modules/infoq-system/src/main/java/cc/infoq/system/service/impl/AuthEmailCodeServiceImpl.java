@@ -35,8 +35,8 @@ public class AuthEmailCodeServiceImpl implements AuthEmailCodeService {
                 StringUtils.format(scene.getTemplate(), code, Constants.CAPTCHA_EXPIRATION)
             );
         } catch (RuntimeException e) {
-            log.error("邮件验证码发送异常 => {}", e.getMessage());
-            throw new ServiceException(e.getMessage());
+            log.error("邮件验证码发送异常", e);
+            throw new ServiceException("邮件验证码发送失败，请稍后重试");
         }
     }
 

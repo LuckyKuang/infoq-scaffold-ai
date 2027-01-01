@@ -22,6 +22,8 @@ import cc.infoq.system.service.SysRoleService;
 import cc.infoq.system.service.SysUserService;
 import cn.hutool.core.lang.tree.Tree;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -192,6 +194,7 @@ public class SysRoleController extends BaseController {
     @RepeatSubmit()
     @PutMapping("/authUser/cancel")
     public ApiResult<Void> cancelAuthUser(@Validated(GrantGroup.class) @RequestBody SysUserRole userRole) {
+        sysRoleService.checkRoleDataScope(userRole.getRoleId());
         return toAjax(sysRoleService.deleteAuthUser(userRole));
     }
 
@@ -205,7 +208,9 @@ public class SysRoleController extends BaseController {
     @Log(title = "角色管理", businessType = BusinessType.GRANT)
     @RepeatSubmit()
     @PutMapping("/authUser/cancelAll")
-    public ApiResult<Void> cancelAuthUserAll(Long roleId, Long[] userIds) {
+    public ApiResult<Void> cancelAuthUserAll(@NotNull(message = "角色ID不能为空") Long roleId,
+                                             @NotEmpty(message = "用户ID不能为空") Long[] userIds) {
+        sysRoleService.checkRoleDataScope(roleId);
         return toAjax(sysRoleService.deleteAuthUsers(roleId, userIds));
     }
 
@@ -219,7 +224,8 @@ public class SysRoleController extends BaseController {
     @Log(title = "角色管理", businessType = BusinessType.GRANT)
     @RepeatSubmit()
     @PutMapping("/authUser/selectAll")
-    public ApiResult<Void> selectAuthUserAll(Long roleId, Long[] userIds) {
+    public ApiResult<Void> selectAuthUserAll(@NotNull(message = "角色ID不能为空") Long roleId,
+                                             @NotEmpty(message = "用户ID不能为空") Long[] userIds) {
         sysRoleService.checkRoleDataScope(roleId);
         return toAjax(sysRoleService.insertAuthUsers(roleId, userIds));
     }

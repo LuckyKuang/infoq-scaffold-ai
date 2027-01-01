@@ -56,6 +56,9 @@ import java.util.stream.Collectors;
 @Service
 public class SysOssServiceImpl implements SysOssService, OssService {
 
+    private static final int MAX_FILE_NAME_LENGTH = 255;
+    private static final int MAX_FILE_SUFFIX_LENGTH = 10;
+
     private final SysOssMapper sysOssMapper;
 
     /**
@@ -202,7 +205,7 @@ public class SysOssServiceImpl implements SysOssService, OssService {
         if (ObjectUtil.isNull(originalFileName)) {
             throw new ServiceException("文件名不能为空");
         }
-        String suffix = StringUtils.substring(originalFileName, originalFileName.lastIndexOf("."), originalFileName.length());
+        String suffix = resolveSuffix(originalFileName);
         OssClient storage = OssFactory.instance();
         UploadResult uploadResult;
         try {
@@ -229,7 +232,7 @@ public class SysOssServiceImpl implements SysOssService, OssService {
             throw new ServiceException("上传文件不能为空");
         }
         String originalFileName = file.getName();
-        String suffix = StringUtils.substring(originalFileName, originalFileName.lastIndexOf("."), originalFileName.length());
+        String suffix = resolveSuffix(originalFileName);
         OssClient storage = OssFactory.instance();
         long length = file.length();
         UploadResult uploadResult = storage.uploadSuffix(file, suffix);
@@ -237,6 +240,22 @@ public class SysOssServiceImpl implements SysOssService, OssService {
         ext1.setFileSize(length);
         // 保存文件信息
         return buildResultEntity(originalFileName, suffix, storage.getConfigKey(), uploadResult, ext1);
+    }
+
+    /**
+     * 取文件名的扩展名（含点号）；没有扩展名时返回空串，不能把文件名末尾字符当成扩展名
+     */
+    private static String resolveSuffix(String fileName) {
+        int index = fileName.lastIndexOf('.');
+        String suffix = index < 0 ? StringUtils.EMPTY : fileName.substring(index);
+        // 与 sys_oss 的列长一致；必须在上传之前拦截，否则对象已写入存储却没有数据库记录
+        if (fileName.length() > MAX_FILE_NAME_LENGTH) {
+            throw new ServiceException("文件名长度不能超过" + MAX_FILE_NAME_LENGTH + "个字符");
+        }
+        if (suffix.length() > MAX_FILE_SUFFIX_LENGTH) {
+            throw new ServiceException("文件扩展名长度不能超过" + (MAX_FILE_SUFFIX_LENGTH - 1) + "个字符");
+        }
+        return suffix;
     }
 
     private SysOssVo buildResultEntity(String originalFileName, String suffix, String configKey, UploadResult uploadResult, SysOssExt ext1) {

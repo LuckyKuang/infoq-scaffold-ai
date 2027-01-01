@@ -66,7 +66,7 @@ public class SysDataScopeServiceImpl implements SysDataScopeService {
             return "-1";
         }
         List<Long> deptIds = sysDeptMapper.selectDeptAndChildById(deptId);
-        return CollUtil.isNotEmpty(deptIds) ? StreamUtils.join(deptIds, Convert::toStr) : "-1";
+        return StreamUtils.join(deptIds, Convert::toStr);
     }
 
 }

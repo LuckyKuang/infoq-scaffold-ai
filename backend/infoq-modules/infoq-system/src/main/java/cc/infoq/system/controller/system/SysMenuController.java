@@ -117,6 +117,9 @@ public class SysMenuController extends BaseController {
     @RepeatSubmit()
     @PutMapping
     public ApiResult<Void> edit(@Validated @RequestBody SysMenuBo menu) {
+        if (menu.getMenuId() == null) {
+            return ApiResult.fail("修改菜单'" + menu.getMenuName() + "'失败，菜单ID不能为空");
+        }
         if (!sysMenuService.checkMenuNameUnique(menu)) {
             return ApiResult.fail("修改菜单'" + menu.getMenuName() + "'失败，菜单名称已存在");
         } else if (SystemConstants.YES_FRAME.equals(menu.getIsFrame()) && !StringUtils.ishttp(menu.getPath())) {

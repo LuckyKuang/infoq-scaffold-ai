@@ -96,7 +96,7 @@ public class SysRegisterServiceImpl implements SysRegisterService {
             .select(SysRole::getRoleId)
             .eq(SysRole::getRoleKey, SystemConstants.REGISTER_DEFAULT_ROLE_KEY)
             .last("limit 1")));
-        if (role == null || role.getRoleId() == null) {
+        if (role == null) {
             throw new ServiceException("未找到默认注册角色 " + SystemConstants.REGISTER_DEFAULT_ROLE_KEY);
         }
         return role.getRoleId();
@@ -111,7 +111,7 @@ public class SysRegisterServiceImpl implements SysRegisterService {
             .select(SysPost::getPostId)
             .eq(SysPost::getPostCode, SystemConstants.REGISTER_DEFAULT_POST_CODE)
             .last("limit 1")));
-        if (post == null || post.getPostId() == null) {
+        if (post == null) {
             throw new ServiceException("未找到默认注册岗位 " + SystemConstants.REGISTER_DEFAULT_POST_CODE);
         }
         return post.getPostId();

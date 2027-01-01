@@ -50,4 +50,19 @@ class CacheControllerTest {
         assertEquals("get", result.getData().commandStats().get(0).get("name"));
         assertEquals("2", result.getData().commandStats().get(0).get("value"));
     }
+
+    @Test
+    @DisplayName("getInfo: should work when command statistics are unavailable and always return the connection")
+    void getInfoShouldTolerateMissingCommandStats() throws Exception {
+        when(connectionFactory.getConnection()).thenReturn(redisConnection);
+        when(redisConnection.commands()).thenReturn(commands);
+        when(commands.info("commandstats")).thenReturn(null);
+        when(commands.dbSize()).thenReturn(0L);
+
+        ApiResult<CacheController.CacheListInfoVo> result = new CacheController(connectionFactory).getInfo();
+
+        assertEquals(0, result.getData().commandStats().size());
+        assertEquals(0L, result.getData().dbSize());
+        org.mockito.Mockito.verify(redisConnection).close();
+    }
 }
