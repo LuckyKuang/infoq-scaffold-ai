@@ -338,13 +338,16 @@ public class DateUtils extends org.apache.commons.lang3.time.DateUtils {
      * @return 格式化后的时间描述
      */
     public static String formatFriendlyTime(Date date) {
+        return formatFriendlyTime(date, DateUtil.date());
+    }
+
+    static String formatFriendlyTime(Date date, Date now) {
         if (date == null) {
             return "";
         }
-        Date now = DateUtil.date();
 
-        // 未来时间或非今年
-        if (date.after(now) || DateUtil.year(date) != DateUtil.year(now)) {
+        // 未来时间
+        if (date.after(now)) {
             return parseDateToStr(FormatsType.YYYY_MM_DD_HH_MM, date);
         }
 
@@ -361,7 +364,7 @@ public class DateUtils extends org.apache.commons.lang3.time.DateUtils {
         }
 
         // 昨天
-        if (DateUtil.isSameDay(date, DateUtil.yesterday())) {
+        if (DateUtil.isSameDay(date, DateUtil.offsetDay(now, -1))) {
             return "昨天 " + DateUtil.format(date, "HH:mm");
         }
 
@@ -369,6 +372,11 @@ public class DateUtils extends org.apache.commons.lang3.time.DateUtils {
         if (DateUtil.isSameWeek(date, now, true)) {
             return DateUtil.dayOfWeekEnum(date).toChinese("周")
                 + " " + DateUtil.format(date, "HH:mm");
+        }
+
+        // 非今年：须在昨天、本周之后判断，否则跨年时会误判
+        if (DateUtil.year(date) != DateUtil.year(now)) {
+            return parseDateToStr(FormatsType.YYYY_MM_DD_HH_MM, date);
         }
 
         // 今年内其它时间

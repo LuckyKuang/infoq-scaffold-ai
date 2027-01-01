@@ -119,6 +119,25 @@ class DateUtilsTest {
         assertTrue(DateUtils.formatFriendlyTime(oldYear).startsWith("2020-01-01"));
     }
 
+    @Test
+    @DisplayName("formatFriendlyTime: should keep yesterday/week labels across new year")
+    void formatFriendlyTimeShouldKeepRelativeLabelsAcrossNewYear() {
+        // 2027-01-01 为周五，所在周从 2026-12-28（周一）开始
+        Date newYearDay = asDate(LocalDate.of(2027, 1, 1), 10, 0);
+
+        assertEquals("昨天 22:15", DateUtils.formatFriendlyTime(asDate(LocalDate.of(2026, 12, 31), 22, 15), newYearDay));
+        assertEquals("周二 09:05", DateUtils.formatFriendlyTime(asDate(LocalDate.of(2026, 12, 29), 9, 5), newYearDay));
+        assertEquals("2026-12-27 09:05", DateUtils.formatFriendlyTime(asDate(LocalDate.of(2026, 12, 27), 9, 5), newYearDay));
+    }
+
+    @Test
+    @DisplayName("formatFriendlyTime: should omit year for earlier dates of the current year")
+    void formatFriendlyTimeShouldOmitYearWithinCurrentYear() {
+        Date now = asDate(LocalDate.of(2027, 3, 10), 10, 0);
+
+        assertEquals("01-05 08:00", DateUtils.formatFriendlyTime(asDate(LocalDate.of(2027, 1, 5), 8, 0), now));
+    }
+
     private static Date asDate(LocalDate date, int hour, int minute) {
         return Date.from(date.atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant());
     }
