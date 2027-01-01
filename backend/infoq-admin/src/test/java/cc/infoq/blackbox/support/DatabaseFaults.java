@@ -1,0 +1,42 @@
+package cc.infoq.blackbox.support;
+
+import org.apache.ibatis.executor.Executor;
+import org.apache.ibatis.mapping.MappedStatement;
+import org.apache.ibatis.plugin.Interceptor;
+import org.apache.ibatis.plugin.Intercepts;
+import org.apache.ibatis.plugin.Invocation;
+import org.apache.ibatis.plugin.Signature;
+
+import java.sql.SQLException;
+
+/** 在数据库边界模拟写入异常：指定语句影响 0 行，或直接失败。业务代码照常执行。 */
+@Intercepts(@Signature(type = Executor.class, method = "update", args = {MappedStatement.class, Object.class}))
+public final class DatabaseFaults implements Interceptor {
+
+    private volatile String ignored;
+    private volatile String failing;
+
+    /** 名称以 {@code statement} 开头的写语句不执行并返回 0 行，例如 {@code SysRoleMapper.updateById}。 */
+    public void affectNothing(String statement) {
+        ignored = statement;
+    }
+
+    public void fail(String statement) {
+        failing = statement;
+    }
+
+    public void reset() {
+        ignored = null;
+        failing = null;
+    }
+
+    @Override
+    public Object intercept(Invocation invocation) throws Throwable {
+        String id = ((MappedStatement) invocation.getArgs()[0]).getId();
+        String name = id.substring(id.lastIndexOf('.', id.lastIndexOf('.') - 1) + 1);
+        if (failing != null && name.startsWith(failing)) {
+            throw new SQLException("simulated failure of " + name);
+        }
+        return ignored != null && name.startsWith(ignored) ? 0 : invocation.proceed();
+    }
+}

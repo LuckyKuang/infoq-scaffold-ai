@@ -27,25 +27,15 @@ public class SysAdminApplication {
 
     public static void main(String[] args) {
         if (args.length == 1 && BCRYPT_HASH_STDIN_ARG.equals(args[0])) {
-            String password;
-            try {
-                password = readStdIn();
-            } catch (IOException e) {
-                System.err.println("Failed to read password from stdin: " + e.getMessage());
-                System.exit(1);
-                return;
+            int exitCode = printPasswordHash();
+            if (exitCode != 0) {
+                System.exit(exitCode);
             }
-            if (password.isBlank()) {
-                System.err.println("Password input must not be blank");
-                System.exit(1);
-                return;
-            }
-            System.out.print(BCrypt.hashpw(password));
             return;
         }
 
         if (hasArg(args, RESET_ADMIN_STDIN_ARG)) {
-            runAdminBootstrap(args);
+            System.exit(runAdminBootstrap(args));
             return;
         }
 
@@ -53,15 +43,40 @@ public class SysAdminApplication {
         log.info("infoq-scaffold-backend started successfully");
     }
 
-    private static void runAdminBootstrap(String[] args) {
+    /**
+     * 从标准输入读取密码并输出 BCrypt 摘要。
+     *
+     * @return 进程退出码
+     */
+    static int printPasswordHash() {
+        String password;
+        try {
+            password = readStdIn();
+        } catch (IOException e) {
+            System.err.println("Failed to read password from stdin: " + e.getMessage());
+            return 1;
+        }
+        if (password.isBlank()) {
+            System.err.println("Password input must not be blank");
+            return 1;
+        }
+        System.out.print(BCrypt.hashpw(password));
+        return 0;
+    }
+
+    /**
+     * 从标准输入读取密码并重置管理员账号。
+     *
+     * @return 进程退出码
+     */
+    static int runAdminBootstrap(String[] args) {
         ConfigurableApplicationContext context = SpringApplication.run(SysAdminApplication.class, args);
-        int exitCode = 1;
         try {
             String password = readStdIn();
             String username = findArgValue(args, ADMIN_USERNAME_ARG);
             int rows = context.getBean(AdminBootstrapService.class).resetAdminCredentials(username, password);
             System.out.println("[admin-bootstrap] user_id=1 rows=" + rows);
-            exitCode = 0;
+            return 0;
         } catch (IOException e) {
             System.err.println("[admin-bootstrap] failed: unable to read password from stdin");
         } catch (RuntimeException e) {
@@ -69,7 +84,7 @@ public class SysAdminApplication {
         } finally {
             context.close();
         }
-        System.exit(exitCode);
+        return 1;
     }
 
     private static String readStdIn() throws IOException {
