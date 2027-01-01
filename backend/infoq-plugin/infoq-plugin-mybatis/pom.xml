@@ -15,6 +15,11 @@
         infoq-plugin-mybatis 数据库服务
     </description>
 
+    <properties>
+        <mutation.skip>false</mutation.skip>
+        <mutation.classes>cc.infoq.common.mybatis.*</mutation.classes>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>cc.infoq</groupId>

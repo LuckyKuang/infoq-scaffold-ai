@@ -10,6 +10,7 @@
 | `.github/workflows/ci.yml` | push / PR / 手动 | UTF-8、README 同步、版本一致性、文档链接、后端构建与单测、双管理端 lint/test/build |
 | `.github/workflows/linux-docker-acceptance.yml` | 手动 | 全新 owned project 的真实受控构建、TLS/鉴权/浏览器/私有对象、备份恢复、应用回滚与清理 |
 | `.github/workflows/security-scan.yml` | push `master`/`main` / PR / 每周 / 手动 | CodeQL（Java、JavaScript/TypeScript）与依赖审查 |
+| `.github/workflows/backend-mutation.yml` | 每周 / 手动 | 逐处改坏后端核心模块，确认单测至少发现 90% |
 | `.github/workflows/release.yml` | `v*` tag | 版本门禁、后端验证；RC 源码预览 / 正式双管理端受控产物与 GitHub Release |
 
 ## 2. 维护检查
@@ -24,11 +25,31 @@
 后端 job：
 
 ```bash
-node tools/backend_mvn.mjs -- -B -ntp -DskipTests=false clean package -P dev
+node tools/backend_mvn.mjs -- -B -ntp -DskipTests=false clean verify -P dev,coverage
 node tools/backend_mvn.mjs -- -B -ntp -DskipTests=false clean package -P prod
 ```
 
 Surefire groups 跟随 Maven profile：`dev` 执行完整业务单测，`prod` 执行真实生产过滤配置的日志回归。两轮必须分别通过，不能把 `prod` 组的配置测试当作完整业务测试；精确安全/Push logger 的 INFO 须在真实 Logback 中有效，其余业务仍保持 WARN。测试日志统一写入 `tmp/`。
+
+黑盒测试按类名首字母分三组依次运行，每组 4 个进程；任何一组接近 60 秒上限时继续拆分，不得提高超时。用 `-Dtest` 指定测试时不分组。
+
+`coverage` profile 在 `infoq-admin` 的 `verify` 阶段合并全部模块的 JaCoCo 执行数据并检查门槛；黑盒测试在 `infoq-admin` 运行却覆盖其他模块，单模块报告不能代表真实覆盖。门槛只能提高，不能为通过而降低或增加排除项：
+
+| 范围 | 行 | 分支 | 粒度 |
+| --- | --- | --- | --- |
+| 核心：`infoq-system`、`infoq-core-data` 的 Mapper、`infoq-plugin-security`/`oauth`/`quartz`/`mybatis` | 100% | 100% | 逐类 |
+| 其余后端模块 | 95% | 90% | 合计 |
+
+自动生成的转换类与 `domain` 下的纯数据对象不计入。未达标时构建失败并列出类名，明细见 `backend/infoq-admin/target/site/coverage/`。门槛需要全部模块的单测数据，不能与 `-pl`、`-Dtest`、`-DskipTests` 组合使用。
+
+覆盖率只说明代码被执行过。`backend-mutation.yml` 每周用 PIT 逐处改坏核心模块（范围同上表第一行），确认至少 90% 的改动会让某个单测失败；耗时较长，不阻断 PR。本地执行：
+
+```bash
+node tools/backend_mvn.mjs -- -B -ntp clean test -P dev,mutation
+node tools/check_mutation_report.mjs --min 90 --survivors
+```
+
+同一处改动可能由模块单测或 `infoq-admin` 的黑盒测试发现，因此各模块分别运行，再由 `check_mutation_report.mjs` 合并判断；缺少任一模块报告即失败。只核对部分类时加 `-Dmutation.classes=cc.infoq.system.service.impl.SysUser*`。修改该脚本时先运行 `node tools/test_mutation_report.mjs`。存活的改动要么补业务断言，要么确认与原代码等价（例如条件已由逻辑删除或数据库约束保证），不得降低门槛。
 
 CI 与 Release 的 backend job 在 JDK 25 setup 后运行 `node tools/setup_ci_maven.mjs`，从 Apache Maven Central 下载固定 Maven `3.10.3` 并核验仓库内固定 SHA-512；解压产物只放在 `tmp/ci-maven/`，实际执行版本验证成功后才写入 Actions 的 `GITHUB_ENV`/`GITHUB_PATH`。任何网络、校验、解压、权限或版本错误均阻止后续构建，不使用 runner 浮动默认 Maven；`backend_mvn.mjs` 的 JDK 25 与 Maven 3.10.x 检查保持有效。安全扫描 `build-mode: none` 不运行 Maven，故无需安装。
 
@@ -55,7 +76,7 @@ CI 通过 `pnpm/action-setup` 的 `package_json_file` 直接读取该字段。
 | README 结构 | `node tools/check_readme_sync.mjs` |
 | 版本一致性 | `node tools/check_release_version.mjs` |
 | 文档链接 | `node tools/check_doc_links.mjs` |
-| 后端构建与单测 | 依次运行 `node tools/backend_mvn.mjs -- -B -ntp -DskipTests=false clean package -P dev` 与同命令的 `-P prod` |
+| 后端构建与单测 | 依次运行 `node tools/backend_mvn.mjs -- -B -ntp -DskipTests=false clean verify -P dev,coverage` 与 `node tools/backend_mvn.mjs -- -B -ntp -DskipTests=false clean package -P prod` |
 | Vue | `pnpm --dir frontend-vue run test:unit && pnpm --dir frontend-vue run lint:eslint && pnpm --dir frontend-vue run build:prod` |
 | React | `pnpm --dir frontend-react run test && pnpm --dir frontend-react run lint && pnpm --dir frontend-react run build:prod` |
 

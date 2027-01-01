@@ -52,6 +52,12 @@
         <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <flatten-maven-plugin.version>1.10.2</flatten-maven-plugin.version>
+        <pitest-maven.version>1.31.1</pitest-maven.version>
+        <pitest-junit5-plugin.version>1.2.3</pitest-junit5-plugin.version>
+        <!-- 变异检查只针对核心模块：在模块 pom 中关闭 skip 并声明 mutation.classes -->
+        <mutation.skip>true</mutation.skip>
+        <mutation.classes>cc.infoq.*</mutation.classes>
+        <mutation.threads>3</mutation.threads>
         <backend.unit.test.timeout.seconds>60</backend.unit.test.timeout.seconds>
         <surefireArgLine/>
         <!-- 默认执行测试，必要时通过命令行显式覆盖 -->
@@ -85,6 +91,72 @@
                 <profiles.active>prod</profiles.active>
                 <logging.level>warn</logging.level>
             </properties>
+        </profile>
+        <!--
+            变异检查：逐处改坏核心代码，确认单测能发现。耗时较长，由独立工作流定期执行；用法见 docs/CI_VALIDATION.md。
+            同一处代码可能由模块单测或 infoq-admin 的黑盒测试发现，门槛由 tools/check_mutation_report.mjs 合并各模块结果后判断。
+        -->
+        <profile>
+            <id>mutation</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-maven</artifactId>
+                        <version>${pitest-maven.version}</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.pitest</groupId>
+                                <artifactId>pitest-junit5-plugin</artifactId>
+                                <version>${pitest-junit5-plugin.version}</version>
+                            </dependency>
+                        </dependencies>
+                        <executions>
+                            <execution>
+                                <id>mutation-check</id>
+                                <!-- 必须早于 package：打包后依赖模块的类目录和 jar 会同时出现在类路径上，SQL 映射会重复加载 -->
+                                <phase>test</phase>
+                                <goals>
+                                    <goal>mutationCoverage</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                        <configuration>
+                            <skip>${mutation.skip}</skip>
+                            <crossModule>true</crossModule>
+                            <targetClasses>${mutation.classes}</targetClasses>
+                            <!-- 用 -Dmutation.classes 缩小范围时，其余模块没有可改动的代码属于正常情况 -->
+                            <failWhenNoMutations>false</failWhenNoMutations>
+                            <excludedClasses>
+                                <param>cc.infoq.*.domain.*</param>
+                                <param>*MapperImpl*</param>
+                                <param>*ConvertMapper*</param>
+                            </excludedClasses>
+                            <targetTests>
+                                <param>cc.infoq.*Test</param>
+                            </targetTests>
+                            <excludedTestClasses>
+                                <param>*DockerIntegrationTest</param>
+                            </excludedTestClasses>
+                            <includedGroups>
+                                <param>dev</param>
+                            </includedGroups>
+                            <threads>${mutation.threads}</threads>
+                            <timeoutConstant>10000</timeoutConstant>
+                            <jvmArgs>
+                                <jvmArg>-Xmx1g</jvmArg>
+                                <jvmArg>-Dfile.encoding=UTF-8</jvmArg>
+                                <jvmArg>-XX:+EnableDynamicAgentLoading</jvmArg>
+                                <jvmArg>-Djdk.attach.allowAttachSelf=true</jvmArg>
+                            </jvmArgs>
+                            <outputFormats>
+                                <param>HTML</param>
+                                <param>XML</param>
+                            </outputFormats>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
         </profile>
     </profiles>
 

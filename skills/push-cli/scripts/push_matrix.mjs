@@ -34,7 +34,7 @@ const backendCi = [
   {
     name: 'backend-package',
     command: 'node',
-    args: ['tools/backend_mvn.mjs', '--', '-B', '-ntp', '-DskipTests=false', 'clean', 'package', '-P', 'dev']
+    args: ['tools/backend_mvn.mjs', '--', '-B', '-ntp', '-DskipTests=false', 'clean', 'verify', '-P', 'dev,coverage']
   },
   {
     name: 'backend-prod-package',

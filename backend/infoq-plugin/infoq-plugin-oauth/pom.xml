@@ -15,6 +15,11 @@
         infoq-plugin-oauth OAuth 登录协议模块
     </description>
 
+    <properties>
+        <mutation.skip>false</mutation.skip>
+        <mutation.classes>cc.infoq.common.oauth.*</mutation.classes>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>cc.infoq</groupId>

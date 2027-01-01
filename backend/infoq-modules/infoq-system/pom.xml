@@ -15,6 +15,11 @@
         system系统模块
     </description>
 
+    <properties>
+        <mutation.skip>false</mutation.skip>
+        <mutation.classes>cc.infoq.system.*</mutation.classes>
+    </properties>
+
     <dependencies>
         <!-- 通用工具-->
         <dependency>

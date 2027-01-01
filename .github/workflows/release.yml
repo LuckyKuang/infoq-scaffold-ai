@@ -53,8 +53,8 @@ jobs:
       - name: Verify Maven environment
         run: node tools/backend_mvn.mjs --dry-run -- -B -ntp -DskipTests=false clean package -P prod
 
-      - name: Run complete backend unit suite
-        run: node tools/backend_mvn.mjs -- -B -ntp -DskipTests=false clean test -P dev
+      - name: Run complete backend unit suite and check coverage
+        run: node tools/backend_mvn.mjs -- -B -ntp -DskipTests=false clean verify -P dev,coverage
 
       - name: Verify production configuration and package
         run: node tools/backend_mvn.mjs -- -B -ntp -DskipTests=false clean package -P prod

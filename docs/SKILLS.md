@@ -197,7 +197,7 @@ SQL、数据库、Redis、数据修复、迁移、测试数据维护和 API/UI/D
 - `submit-pr` = 本地校验矩阵 -> 提交 -> 推送 -> 创建或复用 PR -> 自动 `watch`；失败时输出失败 check 与失败日志摘要，修复后重跑即复用同一 PR。
 - `merge` 需要全绿 + 显式 `--execute --yes`；禁止 `--admin` 绕过保护。
 - Git remote 必须具有指向同一仓库的唯一 fetch/push URL，gh 使用显式相同仓库，拒绝内嵌凭据或多目标。`--json` 仅用于 `status`；`check` 不接受 `--dry-run`，它会实际执行所选本地矩阵。
-- 校验矩阵：`docs`（UTF-8、README 同步、版本一致性、文档链接、AGENTS 校验、shortcut 欠债台账、active change 的 OpenSpec 校验）、`ci`（对齐 `.github/workflows/ci.yml` 的本地可跑部分：仓库门禁 + 发布工具与固定 Maven 安装器回归 + 双管理端 lint/test/build + 后端 `clean package` 的 `-P dev` 与 `-P prod` 两轮，不含 agents/openspec，也不含 Node CLI 三平台矩阵）、`full`（docs + ci）。
+- 校验矩阵：`docs`（UTF-8、README 同步、版本一致性、文档链接、AGENTS 校验、shortcut 欠债台账、active change 的 OpenSpec 校验）、`ci`（对齐 `.github/workflows/ci.yml` 的本地可跑部分：仓库门禁 + 发布工具与固定 Maven 安装器回归 + 双管理端 lint/test/build + 后端 `clean verify -P dev,coverage` 与 `clean package -P prod` 两轮，不含 agents/openspec，也不含 Node CLI 三平台矩阵）、`full`（docs + ci）。
 - 证据写入 `tmp/push-cli/<run-id>/`。
 
 ### 8.8 版本与 Release（release-cli）

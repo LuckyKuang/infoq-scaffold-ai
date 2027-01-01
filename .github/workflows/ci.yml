@@ -87,10 +87,10 @@ jobs:
         run: node tools/setup_ci_maven.mjs
 
       - name: Verify Maven environment
-        run: node tools/backend_mvn.mjs --dry-run -- -B -ntp -DskipTests=false clean package -P dev
+        run: node tools/backend_mvn.mjs --dry-run -- -B -ntp -DskipTests=false clean verify -P dev,coverage
 
-      - name: Build backend
-        run: node tools/backend_mvn.mjs -- -B -ntp -DskipTests=false clean package -P dev
+      - name: Build backend and check coverage
+        run: node tools/backend_mvn.mjs -- -B -ntp -DskipTests=false clean verify -P dev,coverage
 
       - name: Verify production configuration and package
         run: node tools/backend_mvn.mjs -- -B -ntp -DskipTests=false clean package -P prod

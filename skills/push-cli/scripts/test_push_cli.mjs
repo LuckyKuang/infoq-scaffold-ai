@@ -37,7 +37,7 @@ for (const name of ci) assert.ok(full.includes(name), `full missing ${name}`);
 assert.equal(new Set(full).size, full.length, 'full profile must not contain duplicate steps');
 
 const backend = buildMatrix('ci').find((step) => step.name === 'backend-package');
-assert.deepEqual(backend.args, ['tools/backend_mvn.mjs', '--', '-B', '-ntp', '-DskipTests=false', 'clean', 'package', '-P', 'dev']);
+assert.deepEqual(backend.args, ['tools/backend_mvn.mjs', '--', '-B', '-ntp', '-DskipTests=false', 'clean', 'verify', '-P', 'dev,coverage']);
 
 console.log('[push-cli-test] pass: profiles docs/ci/full and CI parity matrix');
 for (const remote of ['https://github.com/Owner/Repo.git', 'git@github.com:Owner/Repo.git', 'ssh://git@github.com:2222/Owner/Repo.git']) {

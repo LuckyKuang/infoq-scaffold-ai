@@ -15,6 +15,11 @@
         infoq-plugin-security 安全模块
     </description>
 
+    <properties>
+        <mutation.skip>false</mutation.skip>
+        <mutation.classes>cc.infoq.common.security.*</mutation.classes>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>cc.infoq</groupId>

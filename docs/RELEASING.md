@@ -79,7 +79,7 @@ node skills/release-cli/scripts/release_cli.mjs tag --version 3.0.1 --execute
 正式版自动执行：
 
 1. `node tools/check_release_version.mjs --tag "$GITHUB_REF_NAME"`。
-2. 后端先执行 `clean test -P dev` 完整业务单测，再执行 `clean package -P prod` 生产配置回归与打包（均通过 `node tools/backend_mvn.mjs -- ...`，显式 `-DskipTests=false`）。Surefire 按 profile 选择标签，prod 组不能替代 dev 全量，见 [CI 验证](CI_VALIDATION.md)。
+2. 后端先执行 `clean verify -P dev,coverage` 完整业务单测与覆盖率门槛，再执行 `clean package -P prod` 生产配置回归与打包（均通过 `node tools/backend_mvn.mjs -- ...`，显式 `-DskipTests=false`）。Surefire 按 profile 选择标签，prod 组不能替代 dev 全量，见 [CI 验证](CI_VALIDATION.md)。
 3. 并行构建并推送三组 `linux/amd64,linux/arm64` 通用镜像：后端、Vue、React。前端镜像不接收生产 RSA/env，运行时只挂载部署期生成的 `config.js`。
 4. 生成 `infoq-deploy-<version>.tar.gz` 与 `SHA256SUMS`；先运行 `node tools/verify/verify_deploy_bundle.mjs <archive>` 确认唯一顶层目录、无越界路径且 backend/双前端/tools/install 构建上下文完整，再运行 `node skills/release-cli/scripts/verify_release_assets.mjs tmp/release-assets --version <version>`；校验器重新计算 jar 和部署包摘要，拒绝集合、名称、普通文件、非空或校验和错误。
 5. 仅当 verify 与 publish-images 都成功时创建正式 Release，并上传精确三件资产；镜像成功但 Release 失败时保留可审计 tag，修复后按发布规则处理。

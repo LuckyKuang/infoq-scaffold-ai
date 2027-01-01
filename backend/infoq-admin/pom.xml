@@ -15,6 +15,11 @@
         infoq-admin 启动与对外 API 聚合模块
     </description>
 
+    <properties>
+        <mutation.skip>false</mutation.skip>
+        <mutation.classes>cc.infoq.system.*,cc.infoq.common.security.*,cc.infoq.common.oauth.*,cc.infoq.common.quartz.*,cc.infoq.common.mybatis.*</mutation.classes>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>cc.infoq</groupId>
@@ -62,6 +67,8 @@
                 <configuration>
                     <forkCount>4</forkCount>
                     <reuseForks>true</reuseForks>
+                    <!-- 耗时主要在应用启动，只用快速编译器可明显缩短；不影响被测行为 -->
+                    <argLine>@{surefireArgLine} -XX:TieredStopAtLevel=1 -Dfile.encoding=UTF-8 -Djdk.attach.allowAttachSelf=true -XX:+StartAttachListener</argLine>
                 </configuration>
             </plugin>
             <plugin>
@@ -78,5 +85,182 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- 黑盒测试按类名首字母分三组依次运行，让较慢的 CI 机器上每个进程也远低于超时上限；用 -Dtest 指定测试时不分组。
+             某组变慢时应继续拆分，不得提高超时 -->
+        <profile>
+            <id>split-blackbox</id>
+            <activation>
+                <property>
+                    <name>!test</name>
+                </property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>default-test</id>
+                                <goals>
+                                    <goal>test</goal>
+                                </goals>
+                                <configuration>
+                                    <includes>
+                                        <include>%regex[.*\b[A-E]\w*Test\.class]</include>
+                                    </includes>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>test-f-to-o</id>
+                                <goals>
+                                    <goal>test</goal>
+                                </goals>
+                                <configuration>
+                                    <includes>
+                                        <include>%regex[.*\b[F-O]\w*Test\.class]</include>
+                                    </includes>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>test-other</id>
+                                <goals>
+                                    <goal>test</goal>
+                                </goals>
+                                <configuration>
+                                    <includes>
+                                        <include>%regex[.*\b[P-Za-z_]\w*Test\.class]</include>
+                                    </includes>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <!--
+            覆盖率门槛：合并全部模块的执行数据后统一检查，用法 clean verify -P dev,coverage。
+            黑盒测试在本模块运行却覆盖其他模块，单模块报告看不到，因此只在这里检查；自动生成代码与纯数据对象不计入。
+            core 为登录、权限、用户、角色、菜单、部门、任务、邀请码、OAuth 等核心业务，逐类要求行与分支全覆盖。
+        -->
+        <profile>
+            <id>coverage</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <version>3.1.0</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.jacoco</groupId>
+                                <artifactId>org.jacoco.ant</artifactId>
+                                <version>${jacoco-maven-plugin.version}</version>
+                            </dependency>
+                        </dependencies>
+                        <executions>
+                            <execution>
+                                <id>coverage-check</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>run</goal>
+                                </goals>
+                                <configuration>
+                                    <target>
+                                        <taskdef name="coverage" classname="org.jacoco.ant.ReportTask" classpathref="maven.plugin.classpath"/>
+                                        <property name="backend.dir" location="${project.basedir}/.."/>
+                                        <patternset id="generated">
+                                            <exclude name="**/classes/io/github/**"/>
+                                            <exclude name="**/classes/cc/infoq/*.class"/>
+                                            <exclude name="**/*MapperImpl*.class"/>
+                                            <exclude name="**/*ConvertMapper*.class"/>
+                                            <exclude name="**/domain/bo/**"/>
+                                            <exclude name="**/domain/vo/**"/>
+                                            <exclude name="**/domain/dto/**"/>
+                                            <exclude name="**/domain/entity/**"/>
+                                            <exclude name="**/domain/model/**"/>
+                                        </patternset>
+                                        <coverage>
+                                            <executiondata>
+                                                <fileset dir="${backend.dir}" includes="**/target/jacoco.exec"/>
+                                            </executiondata>
+                                            <structure name="backend">
+                                                <group name="core">
+                                                    <classfiles>
+                                                        <fileset dir="${backend.dir}">
+                                                            <patternset refid="generated"/>
+                                                            <include name="infoq-modules/infoq-system/target/classes/**/*.class"/>
+                                                            <include name="infoq-core/infoq-core-data/target/classes/**/*.class"/>
+                                                            <include name="infoq-plugin/infoq-plugin-security/target/classes/**/*.class"/>
+                                                            <include name="infoq-plugin/infoq-plugin-oauth/target/classes/**/*.class"/>
+                                                            <include name="infoq-plugin/infoq-plugin-quartz/target/classes/**/*.class"/>
+                                                            <include name="infoq-plugin/infoq-plugin-mybatis/target/classes/**/*.class"/>
+                                                        </fileset>
+                                                    </classfiles>
+                                                </group>
+                                                <group name="other">
+                                                    <classfiles>
+                                                        <fileset dir="${backend.dir}" includes="**/target/classes/**/*.class">
+                                                            <patternset refid="generated"/>
+                                                            <exclude name="infoq-modules/infoq-system/**"/>
+                                                            <exclude name="infoq-core/infoq-core-data/**"/>
+                                                            <exclude name="infoq-plugin/infoq-plugin-security/**"/>
+                                                            <exclude name="infoq-plugin/infoq-plugin-oauth/**"/>
+                                                            <exclude name="infoq-plugin/infoq-plugin-quartz/**"/>
+                                                            <exclude name="infoq-plugin/infoq-plugin-mybatis/**"/>
+                                                        </fileset>
+                                                    </classfiles>
+                                                </group>
+                                            </structure>
+                                            <html destdir="${project.build.directory}/site/coverage"/>
+                                            <check failonviolation="true">
+                                                <rule element="CLASS" includes="cc.infoq.system.*:cc.infoq.common.security.*:cc.infoq.common.oauth.*:cc.infoq.common.quartz.*:cc.infoq.common.mybatis.*">
+                                                    <limit counter="LINE" value="COVEREDRATIO" minimum="1.00"/>
+                                                    <limit counter="BRANCH" value="COVEREDRATIO" minimum="1.00"/>
+                                                </rule>
+                                                <rule element="BUNDLE" includes="other">
+                                                    <limit counter="LINE" value="COVEREDRATIO" minimum="0.95"/>
+                                                    <limit counter="BRANCH" value="COVEREDRATIO" minimum="0.90"/>
+                                                </rule>
+                                            </check>
+                                        </coverage>
+                                    </target>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <!-- 变异检查的公共配置见父 pom。黑盒测试覆盖全部核心模块，因此在这里对它们一并检查 -->
+        <profile>
+            <id>mutation</id>
+            <dependencies>
+                <!-- 只有直接依赖的模块才会被改坏，这里列出核心模块；它们本来就在传递依赖中 -->
+                <dependency>
+                    <groupId>cc.infoq</groupId>
+                    <artifactId>infoq-core-data</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>cc.infoq</groupId>
+                    <artifactId>infoq-plugin-security</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>cc.infoq</groupId>
+                    <artifactId>infoq-plugin-oauth</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>cc.infoq</groupId>
+                    <artifactId>infoq-plugin-quartz</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>cc.infoq</groupId>
+                    <artifactId>infoq-plugin-mybatis</artifactId>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
 
 </project>
