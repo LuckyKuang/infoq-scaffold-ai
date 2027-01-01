@@ -42,7 +42,7 @@ CI 与 Release 的 backend job 在 JDK 25 setup 后运行 `node tools/setup_ci_m
 | `frontend-react` | `pnpm run test`、`pnpm run lint`、`pnpm run build:prod` |
 
 依赖安装统一 `pnpm install --frozen-lockfile`，Node 由 `.node-version` 固定为
-`26.15.1`，pnpm 由根 `package.json` 的 `packageManager` 固定为 `12.30.1`；
+`26.15.1`，pnpm 由根 `package.json` 的 `packageManager` 固定为 `12.31.0`；
 CI 通过 `pnpm/action-setup` 的 `package_json_file` 直接读取该字段。
 
 `admin-frontend` 的 CI 构建是通用构建：Vue/React 不读取生产 RSA/env，也不内嵌 `config.js`；构建后由 `production_config.mjs check-artifact` 核验 `production-build.json` 的 `runtimeConfig=true`、固定 context path、入口完整和镜像未内置运行时配置。CI fixture 仅用于隔离验证，不进入 Release。正式镜像由 tag workflow 构建，部署时再从受控环境渲染 `config.js`。

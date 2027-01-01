@@ -30,7 +30,7 @@ services:
       - ${MIDDLEWARE_ES_DATA_DIR:?Set MIDDLEWARE_ES_DATA_DIR in the run env file}:/usr/share/elasticsearch/data:rw
 
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.8
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.9
     restart: "no"
     environment:
       discovery.type: single-node

@@ -6,7 +6,7 @@ LABEL maintainer="Pontus"
 
 WORKDIR /infoq/vue
 
-RUN npm install --global --allow-scripts=pnpm pnpm@12.30.1
+RUN npm install --global --allow-scripts=pnpm pnpm@12.31.0
 
 COPY frontend-vue/package.json frontend-vue/pnpm-lock.yaml frontend-vue/pnpm-workspace.yaml ./
 

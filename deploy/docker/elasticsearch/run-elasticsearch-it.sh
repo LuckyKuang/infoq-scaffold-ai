@@ -213,7 +213,7 @@ case "${command}" in
       compose ps --all > "${evidence_dir}/elasticsearch-ps.txt" 2>&1
       exit 1
     fi
-    record_image "docker.elastic.co/elasticsearch/elasticsearch:9.5.8"
+    record_image "docker.elastic.co/elasticsearch/elasticsearch:9.5.9"
     if ! run_verifier "${evidence_dir}/elasticsearch-verifier.log" run --rm --no-deps es-verifier; then
       copy_surefire_reports positive
       capture_service_logs elasticsearch

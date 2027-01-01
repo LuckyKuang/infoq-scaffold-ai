@@ -54,7 +54,7 @@ services:
       start_period: 10s
 
   minio:
-    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
+    image: pgsty/silo:RELEASE.2026-12-26T00-00-00Z
     container_name: minio
     restart: unless-stopped
     environment:

@@ -6,7 +6,7 @@ LABEL maintainer="Pontus"
 
 WORKDIR /infoq/react
 
-RUN npm install --global --allow-scripts=pnpm pnpm@12.30.1
+RUN npm install --global --allow-scripts=pnpm pnpm@12.31.0
 
 COPY frontend-react/package.json frontend-react/pnpm-lock.yaml frontend-react/pnpm-workspace.yaml ./
 

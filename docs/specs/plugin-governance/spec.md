@@ -59,7 +59,7 @@
 
 ### 要求：Elasticsearch 版本对齐
 
-Elasticsearch 可选插件必须保持 Java Client、服务端镜像、集成测试 runner 与文档版本一致。当前基线为 9.5.8，客户端必须使用 Rest5Client/HttpClient 5，不得保留旧 RestClient/HttpClient 4 传输路径。
+Elasticsearch 可选插件必须保持 Java Client、服务端镜像、集成测试 runner 与文档版本一致。当前基线为 9.5.9，客户端必须使用 Rest5Client/HttpClient 5，不得保留旧 RestClient/HttpClient 4 传输路径。
 
 #### 场景：升级 Elasticsearch 版本
 

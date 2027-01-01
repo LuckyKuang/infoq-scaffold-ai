@@ -15,7 +15,7 @@ extra policy documents.
 - JDK 25: `backend/pom.xml`
 - Maven 3.10.x: root `AGENTS.md`; `.tool-versions` pins 3.10.3
 - Node.js `26.15.1`: `.node-version` and `.nvmrc`
-- pnpm `12.30.1`: root `package.json` `packageManager`, mirrored by each workspace
+- pnpm `12.31.0`: root `package.json` `packageManager`, mirrored by each workspace
 - pnpm settings (`overrides`/`allowBuilds`/`permissions`): each workspace `pnpm-workspace.yaml`; never write them back into `package.json` `pnpm`
 
 ## Local Services

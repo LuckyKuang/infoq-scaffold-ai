@@ -472,7 +472,7 @@ MQTT 与 Elasticsearch 不是基础部署的必选项。`deploy/docker/docker-co
 | 三节点集群生产 | `docker-compose.mqtt-cluster.yml` | `docker-compose.elasticsearch-cluster.yml` | 否，仅实际节点 |
 | 本地 / CI 集成测试 | `docker-compose.mqtt-it.yml` | `docker-compose.elasticsearch-it.yml` | 是，且仅限测试 |
 
-所有 production overlay 只使用实际的 `emqx/emqx:5.8.9` 或 `docker.elastic.co/elasticsearch/elasticsearch:9.5.8` 服务；它们不包含 `mqtt-tools`、`elasticsearch-tools`、自签证书生成、测试账户、测试 ACL、测试 Topic/索引、`MIDDLEWARE_*` 变量或 Maven verifier。
+所有 production overlay 只使用实际的 `emqx/emqx:5.8.9` 或 `docker.elastic.co/elasticsearch/elasticsearch:9.5.9` 服务；它们不包含 `mqtt-tools`、`elasticsearch-tools`、自签证书生成、测试账户、测试 ACL、测试 Topic/索引、`MIDDLEWARE_*` 变量或 Maven verifier。
 
 ### 10.1 生产环境变量与外置材料
 
@@ -590,7 +590,7 @@ docker rmi registry-1.docker.io/library/nginx:1.31.11
 
 Docker credential helper 排查见第 2.2 节：macOS Colima 环境如果曾安装或卸载 Docker Desktop，`~/.docker/config.json` 可能残留 `credsStore` 或 `credHelpers` 指向 `desktop`，导致拉取 public image 失败。部署脚本会在 `deploy` / `build` 路径进入镜像拉取或构建前检查 Docker credential helper 是否存在；`status`、`stop`、`logs` 等不拉取镜像的命令不会因该检查被拦截。
 
-基础栈对象存储镜像固定为 `pgsty/silo:RELEASE.2026-12-16T00-00-00Z`，后续升级以 [PGSTY Silo](https://github.com/pgsty/silo) 为维护来源。Silo 沿用 MinIO 兼容的 S3/Admin API、环境变量与磁盘格式，因此 Compose 服务名、容器名、数据目录和 `MINIO_*` 配置键保持不变；升级前仍须核验镜像 digest、启动、私有 bucket、签名 URL 与重启持久性。
+基础栈对象存储镜像固定为 `pgsty/silo:RELEASE.2026-12-26T00-00-00Z`，后续升级以 [PGSTY Silo](https://github.com/pgsty/silo) 为维护来源。Silo 沿用 MinIO 兼容的 S3/Admin API、环境变量与磁盘格式，因此 Compose 服务名、容器名、数据目录和 `MINIO_*` 配置键保持不变；升级前仍须核验镜像 digest、启动、私有 bucket、签名 URL 与重启持久性。
 
 ## 13. 排障经验
 
@@ -603,7 +603,7 @@ Docker credential helper 排查见第 2.2 节：macOS Colima 环境如果曾安�
 | `curl 127.0.0.1` 得到代理 502 | localhost 请求被 HTTP proxy 拦截 | 使用 `curl --noproxy '*'` |
 | `error getting credentials` 且缺少 `docker-credential-desktop` | Docker config 残留 Docker Desktop credential helper | Colima 验证时临时设置独立 `DOCKER_CONFIG` 和 `DOCKER_HOST`；长期清理失效的 `credsStore`/`credHelpers` 或安装匹配 helper |
 | 镜像列表出现短名和 `registry-1.docker.io/...` 双 tag | 直拉完整 tag 后又 tag 回短名 | 确认 `IMAGE ID` 一致且无容器引用长名后删除辅助 tag |
-| 前端构建出现 pnpm 安装或 packageManager 版本失败 | Node 26 镜像不再内置 Corepack，pnpm 由 Dockerfile 通过 npm 固定安装 | 先确认 Dockerfile 使用固定 `node:26.15.1` 并安装与根 `packageManager` 一致的 `pnpm@12.30.1`，且已复制工作区 `pnpm-workspace.yaml`；再按 lockfile 定位；不要降回旧 Node 标记通过 |
+| 前端构建出现 pnpm 安装或 packageManager 版本失败 | Node 26 镜像不再内置 Corepack，pnpm 由 Dockerfile 通过 npm 固定安装 | 先确认 Dockerfile 使用固定 `node:26.15.1` 并安装与根 `packageManager` 一致的 `pnpm@12.31.0`，且已复制工作区 `pnpm-workspace.yaml`；再按 lockfile 定位；不要降回旧 Node 标记通过 |
 | React 在 `/react/` 下请求 `/logo.svg` 404 | 静态资源使用了根路径 | 使用 `VITE_APP_CONTEXT_PATH` 生成 `/react/logo.svg` |
 | WSL 容器反复重启 | WSL distro 退出导致 Docker daemon 生命周期不稳定 | 部署验证期保持一个 WSL 会话或 keepalive |
 
