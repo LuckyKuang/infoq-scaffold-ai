@@ -2,9 +2,11 @@ package cc.infoq.blackbox;
 
 import cc.infoq.blackbox.support.Api;
 import cc.infoq.blackbox.support.BlackboxCase;
+import cc.infoq.system.service.SysMenuService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
 import java.util.List;
@@ -14,6 +16,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** 依据 docs/specs/menu-permission/spec.md：菜单维护、路由唯一性、动态路由与级联删除。 */
 class MenuManagementTest extends BlackboxCase {
+
+    @Autowired
+    private SysMenuService menus;
 
     private final Map<String, Object> draft = with(Map.of(), "parentId", 1, "menuName", "报表", "orderNum", 50, "path", "report",
         "component", "system/report/index", "isFrame", "1", "isCache", "0", "menuType", "C", "visible", "0", "status", "0", "perms", "system:report:list");
@@ -32,12 +37,14 @@ class MenuManagementTest extends BlackboxCase {
         "?menuName=%E7%94%A8%E6%88%B7%E7%AE%A1%E7%90%86 | 100",
         "?menuType=M&parentId=0                          | 1,2",
         "?parentId=108&menuType=C                        | 500,501",
-        "?visible=1&menuName=%E5%88%86%E9%85%8D          | 131,130",
+        "?parentId=1&menuType=M                          | 108",
+        "?visible=1&menuName=%E5%88%86%E9%85%8D          | 131",
         "?status=1                                       | 104",
         "?menuName=nobody                                | ''"
     })
     void listFilters(String query, String expected) {
         jdbc.update("update sys_menu set status = '1' where menu_id = 104");
+        jdbc.update("update sys_menu set visible = '0' where menu_id = 130");
         Api.Reply reply = admin.get("/system/menu/list" + query);
         ok(reply);
         assertThat(longs(reply.data(), "menuId")).containsExactlyElementsOf(
@@ -109,6 +116,8 @@ class MenuManagementTest extends BlackboxCase {
         rejected(admin.put("/system/menu", with(draft, "menuId", 101, "path", "user")), "路由名称或地址已存在");
         ok(admin.post("/system/menu", draft));
         ok(admin.put("/system/menu", with(draft, "menuId", id("报表"), "orderNum", 51)));
+        ok(admin.post("/system/menu", with(draft, "menuName", "大写", "path", "Ledger")));
+        rejected(admin.post("/system/menu", with(draft, "menuName", "小写", "path", "ledger")), "路由名称或地址已存在");
     }
 
     @Test
@@ -125,6 +134,8 @@ class MenuManagementTest extends BlackboxCase {
         ok(admin.post("/system/menu", button));
         assertThat(value("select perms from sys_menu where menu_name = '用户审核'", String.class)).isEqualTo("system:user:audit");
         ok(admin.post("/system/menu", with(button, "menuName", "用户审核2", "path", "user")));
+        ok(admin.post("/system/menu", with(button, "menuName", "用户审核3", "path", "report")));
+        ok(admin.post("/system/menu", draft));
         ok(admin.put("/system/menu", with(button, "menuId", id("用户审核"), "perms", "system:user:approve")));
     }
 
@@ -167,8 +178,14 @@ class MenuManagementTest extends BlackboxCase {
     void disabledRolesGrantNothing() {
         accounts.role(4002L, "viewer", "1", "system:post:list");
         accounts.user(4002L, "viewer", 103L, 4002L);
+        jdbc.update("insert into sys_role_menu(role_id, menu_id) values (4002, 1), (4002, 100)");
+        jdbc.update("update sys_menu set perms = null where menu_id = 100");
         ok(asUser(4002L).get("/system/post/list"));
+        assertThat(asUser(4002L).get("/system/menu/getRouters").data().size()).isEqualTo(1);
+        assertThat(asUser(4002L).get("/system/user/getInfo").data().path("permissions").valueStream().map(JsonNode::asString).toList()).containsExactly("system:post:list");
+        assertThat(menus.selectMenuPermsByRoleId(4002L)).containsExactly("system:post:list");
         jdbc.update("update sys_role set status = '1' where role_id = 4002");
+        assertThat(menus.selectMenuPermsByRoleId(4002L)).isEmpty();
         assertThat(asUser(4002L).get("/system/post/list").status()).isEqualTo(403);
         assertThat(asUser(4002L).get("/system/menu/getRouters").data().size()).isZero();
     }
@@ -234,12 +251,16 @@ class MenuManagementTest extends BlackboxCase {
         assertThat(page.path("meta").isMissingNode() || page.path("meta").isNull()).isTrue();
         assertThat(page.path("children").path(0).path("component").asString()).isEqualTo("board/index");
         assertThat(page.path("children").path(0).path("name").asString()).isEqualTo("Board" + id("大屏"));
+        assertThat(page.path("children").path(0).path("meta").path("title").asString()).isEqualTo("大屏");
+        assertThat(page.path("query").asString()).isEqualTo("{\"a\":1}");
         assertThat(page.path("children").path(0).path("query").asString()).isEqualTo("{\"a\":1}");
 
         JsonNode inner = routers.valueStream().filter(node -> node.path("meta").path("title").asString("").equals("内嵌")).findFirst().orElseThrow();
         assertThat(inner.path("path").asString()).isEqualTo("/");
         assertThat(inner.path("children").path(0).path("component").asString()).isEqualTo("InnerLink");
         assertThat(inner.path("children").path(0).path("path").asString()).isEqualTo("example/com/8080");
+        assertThat(inner.path("meta").path("link").asString("")).isEmpty();
+        assertThat(inner.path("children").path(0).path("name").asString()).isEqualTo("Example/com/8080" + id("内嵌"));
         assertThat(inner.path("children").path(0).path("meta").path("link").asString()).isEqualTo("https://www.example.com:8080");
 
         JsonNode nested = child(child(routers, "path", "/system").path("children"), "path", "docs/example/com");
@@ -260,6 +281,21 @@ class MenuManagementTest extends BlackboxCase {
         JsonNode routers = asUser(4004L).get("/system/menu/getRouters").data();
         assertThat(texts(routers, "path")).containsExactly("/system");
         assertThat(texts(routers.path(0).path("children"), "path")).containsExactly("user");
+    }
+
+    @Test
+    void routersFollowTheMaintainedOrderAndSkipDisabledMenusAndButtonsForEveryone() {
+        accounts.role(4006L, "menus", "1", "system:user:list", "system:role:list", "system:menu:list", "system:dept:list");
+        accounts.user(4006L, "menus", 103L, 4006L);
+        ok(admin.post("/system/menu", Map.of("parentId", 1, "menuName", "目录按钮", "orderNum", 0, "menuType", "F", "perms", "system:direct:button",
+            "isFrame", "1", "isCache", "0", "visible", "0", "status", "0")));
+        jdbc.update("insert into sys_role_menu(role_id, menu_id) values (4006, 1), (4006, ?)", id("目录按钮"));
+        jdbc.update("update sys_menu set status = '1' where menu_id = 101");
+        jdbc.update("update sys_menu set order_num = 0 where menu_id = 103");
+        for (Api user : List.of(admin, asUser(4006L))) {
+            List<String> pages = texts(child(user.get("/system/menu/getRouters").data(), "path", "/system").path("children"), "path");
+            assertThat(pages).doesNotContain("role", "").filteredOn(page -> !page.contains(":")).startsWith("dept", "user", "menu");
+        }
     }
 
     @Test

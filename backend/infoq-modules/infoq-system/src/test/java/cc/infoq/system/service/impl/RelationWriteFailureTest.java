@@ -3,6 +3,8 @@ package cc.infoq.system.service.impl;
 import cc.infoq.common.exception.ServiceException;
 import cc.infoq.common.security.auth.LoginUserContext;
 import cc.infoq.common.security.auth.SecurityTokenService;
+import cc.infoq.common.utils.MapstructUtils;
+import cc.infoq.common.utils.SpringUtils;
 import cc.infoq.system.TableInfoTestInitializer;
 import cc.infoq.system.domain.bo.SysRoleBo;
 import cc.infoq.system.domain.entity.SysRole;
@@ -14,11 +16,13 @@ import cc.infoq.system.mapper.SysRoleMapper;
 import cc.infoq.system.mapper.SysRoleMenuMapper;
 import cc.infoq.system.mapper.SysUserMapper;
 import cc.infoq.system.mapper.SysUserRoleMapper;
+import io.github.linpeilie.Converter;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.support.GenericApplicationContext;
 
 import java.util.List;
 
@@ -43,6 +47,11 @@ class RelationWriteFailureTest {
     @BeforeAll
     static void tables() {
         TableInfoTestInitializer.initSystemTableInfo();
+        // MapstructUtils 在类初始化时取转换器，必须由本类自己准备，不能依赖其他测试先启动过容器
+        GenericApplicationContext context = new GenericApplicationContext();
+        context.registerBean(Converter.class, () -> mock(Converter.class));
+        context.refresh();
+        new SpringUtils().setApplicationContext(context);
     }
 
     @Test
@@ -54,8 +63,8 @@ class RelationWriteFailureTest {
         bo.setMenuIds(new Long[]{100L});
         when(roles.updateById(any(SysRole.class))).thenReturn(1);
         when(roleMenus.insertBatch(any())).thenReturn(false);
-        try (var conversion = mockStatic(cc.infoq.common.utils.MapstructUtils.class)) {
-            conversion.when(() -> cc.infoq.common.utils.MapstructUtils.convert(bo, SysRole.class)).thenReturn(new SysRole());
+        try (var conversion = mockStatic(MapstructUtils.class)) {
+            conversion.when(() -> MapstructUtils.convert(bo, SysRole.class)).thenReturn(new SysRole());
             assertEquals(0, service.updateRole(bo));
         }
     }

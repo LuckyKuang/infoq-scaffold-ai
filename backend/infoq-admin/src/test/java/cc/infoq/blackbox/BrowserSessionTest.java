@@ -162,6 +162,22 @@ class BrowserSessionTest extends BlackboxCase {
         denied(request.header("Origin", "http://localhost").header("Sec-Fetch-Site", "cross-site").get(PATH + "/csrf"), 403, "origin_rejected");
     }
 
+    /** 开发环境前后端端口不同：只有受控来源能通过浏览器预检并携带 cookie。 */
+    @Test
+    void preflightAllowsOnlyControlledOrigins() {
+        Api preflight = anonymous.header("clientid", null).header("Access-Control-Request-Method", "PUT")
+            .header("Access-Control-Request-Headers", "authorization, clientid, content-type, x-infoq-browser-session, x-xsrf-token");
+        var allowed = preflight.header("Origin", "http://localhost").send("OPTIONS", PATH, null, null).raw().headers();
+        assertThat(allowed.firstValue("Access-Control-Allow-Origin")).contains("http://localhost");
+        assertThat(allowed.firstValue("Access-Control-Allow-Credentials")).contains("true");
+        assertThat(allowed.firstValue("Access-Control-Allow-Methods").orElse("").split(",\\s*|,")).containsExactlyInAnyOrder("GET", "PUT", "POST", "DELETE", "OPTIONS");
+        assertThat(allowed.firstValue("Access-Control-Allow-Headers").orElse("").toLowerCase()).contains("authorization", "clientid", "content-type", "x-infoq-browser-session", "x-xsrf-token");
+        assertThat(allowed.firstValue("Access-Control-Max-Age")).contains("600");
+        var foreign = preflight.header("Origin", "https://evil.example").send("OPTIONS", PATH, null, null);
+        assertThat(foreign.status()).isEqualTo(403);
+        assertThat(foreign.raw().headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
+    }
+
     @Test
     void writesNeedTheCsrfTokenAndRejectionKeepsTheSession() {
         ok(react.bind(token));

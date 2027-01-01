@@ -100,6 +100,7 @@ class RoleManagementTest extends BlackboxCase {
         rejected(admin.post("/system/role", Map.of("roleName", "a", "roleKey", "b")), "显示顺序不能为空");
         rejected(admin.post("/system/role", with(draft, "status", "")), "角色状态不能为空");
         rejected(admin.post("/system/role", with(draft, "dataScope", "0")), "数据范围不合法");
+        rejected(admin.put("/system/role", with(draft, "roleId", SALES, "dataScope", "7")), "数据范围不合法");
         rejected(admin.post("/system/role", with(draft, "roleName", "名".repeat(31))), "角色名称长度不能超过30个字符");
         rejected(admin.post("/system/role", with(draft, "roleKey", "k".repeat(101))), "权限字符长度不能超过100个字符");
         ok(admin.post("/system/role", with(draft, "roleName", "名".repeat(30), "roleKey", "k".repeat(100))));
@@ -327,5 +328,12 @@ class RoleManagementTest extends BlackboxCase {
         accounts.role(8790L, "idle", "5");
         ok(admin.put("/system/role", Map.of("roleId", 8790, "roleName", "闲置", "roleKey", "idle", "roleSort", 1, "status", "1", "dataScope", "5")));
         assertThat(value("select status from sys_role where role_id = 8790", String.class)).isEqualTo("1");
+    }
+
+    @Test
+    void rolesWithTheSameDisplayOrderAreListedByCreationTime() {
+        accounts.role(3003L, "earlier", "5");
+        jdbc.update("update sys_role set create_time = '2019-01-01 00:00:00' where role_id = 3003");
+        assertThat(texts(admin.get("/system/role/list").rows(), "roleKey")).endsWith("earlier", "sales");
     }
 }

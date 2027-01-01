@@ -102,7 +102,7 @@ class UserManagementTest extends BlackboxCase {
 
         long custom = 2101L;
         accounts.role(custom, "custom", "2", list);
-        jdbc.update("insert into sys_role_dept(role_id, dept_id) values (?, 104), (?, 108)", custom, custom);
+        jdbc.update("insert into sys_role_dept(role_id, dept_id) values (?, 104), (?, 108), (3, 103)", custom, custom);
         accounts.user(custom, "custom", 103L, custom);
         assertThat(names(asUser(custom), "")).containsExactly("dept", "lisi", "wangwu");
 
@@ -314,6 +314,7 @@ class UserManagementTest extends BlackboxCase {
         Api.Reply reply = admin.get("/system/user/" + ZHANG);
         ok(reply);
         assertThat(reply.data().path("user").path("deptName").asString()).isEqualTo("研发部门");
+        assertThat(longs(reply.data().path("user").path("roles"), "roleId")).containsExactly(3L);
         assertThat(reply.data().path("roleIds").valueStream().map(node -> node.asLong()).toList()).containsExactly(3L);
         assertThat(reply.data().path("postIds").valueStream().map(node -> node.asLong()).toList()).containsExactly(2L);
         assertThat(texts(reply.data().path("posts"), "postCode")).containsExactly("cto", "pm");
@@ -397,6 +398,15 @@ class UserManagementTest extends BlackboxCase {
             .satisfies(row -> assertThat(row).containsEntry("登录名称", "wangwu"));
     }
 
+    /** 导出使用独立的 SQL，筛选结果必须与列表一致。 */
+    @ParameterizedTest
+    @ValueSource(strings = {"", "?userName=zhang", "?nickName=昵称li", "?status=1", "?phonenumber=00002003", "?deptId=102", "?userName=nobody",
+        "?params[beginTime]=2020-05-01 00:00:00&params[endTime]=2020-05-31 23:59:59", "?params[beginTime]=2999-01-01 00:00:00", "?params[endTime]=1999-01-01 00:00:00"})
+    void exportContainsTheSameUsersAsTheList(String query) {
+        String encoded = query.replace("[", "%5B").replace("]", "%5D").replace("昵称", "%E6%98%B5%E7%A7%B0");
+        assertThat(excel(admin.send("POST", "/system/user/export" + encoded, null, null)).stream().map(row -> row.get("登录名称")).toList()).isEqualTo(names(admin, encoded));
+    }
+
     private static final Object[] HEADER = {"用户序号", "部门编号", "登录名称", "用户名称", "用户邮箱", "手机号码", "用户性别", "帐号状态"};
 
     private Api.Reply importUsers(Api api, boolean update, Object[]... rows) {
@@ -423,6 +433,9 @@ class UserManagementTest extends BlackboxCase {
         ok(importUsers(admin, true, line));
         assertThat(row("select nick_name, dept_id, password from sys_user where user_id = ?", ZHANG))
             .containsEntry("nick_name", "导入改名").containsEntry("dept_id", 104L).containsEntry("password", Accounts.PASSWORD_HASH);
+        Api.Reply both = importUsers(admin, true, line, new Object[]{"", 103, "second", "第二个", "", "", "男", "正常"});
+        ok(both);
+        assertThat(both.msg() + both.data()).contains("共 2 条").contains("1、账号 zhangsan 更新成功").contains("2、账号 second 导入成功");
     }
 
     @Test
@@ -447,6 +460,11 @@ class UserManagementTest extends BlackboxCase {
         Api scoped = anonymous.bearer(accounts.tokenScoped("3", 104L, "system:user:import"));
         rejected(importUsers(scoped, false, new Object[]{"", 103, "outside", "外", "", "", "男", "正常"}), "没有权限访问部门数据");
         assertThat(count("select count(*) from sys_user where user_name in ('dupphone', 'dupmail', 'outside')")).isZero();
+        long outsider = value("select user_id from sys_user where user_name = 'lisi'", Long.class);
+        jdbc.update("update sys_user set dept_id = 103 where user_id = ?", outsider);
+        rejected(importUsers(scoped, true, new Object[]{"", 104, "lisi", "抢走", "", "", "男", "正常"}), "没有权限访问用户数据");
+        rejected(importUsers(admin, true, new Object[]{"", 104, "lisi", "名".repeat(31), "", "", "男", "正常"}), "用户昵称长度不能超过30个字符");
+        assertThat(row("select dept_id, nick_name from sys_user where user_id = ?", outsider)).containsEntry("dept_id", 103L).doesNotContainEntry("nick_name", "抢走");
     }
 
     @Test
@@ -485,6 +503,9 @@ class UserManagementTest extends BlackboxCase {
     @Test
     void onlyTheSuperAdministratorIsOfferedTheSuperAdministratorRole() {
         accounts.user(8691L, "erin", 103L);
+        Api.Reply assignment = admin.get("/system/user/authRole/8691");
+        assertThat(assignment.data().path("user").path("userName").asString()).isEqualTo("erin");
+        rejected(anonymous.bearer(accounts.tokenScoped("3", 104L, "system:user:query")).get("/system/user/authRole/8691"), "没有权限访问用户数据");
         assertThat(longs(admin.get("/system/user/authRole/1").data().path("roles"), "roleId")).contains(1L);
         assertThat(longs(admin.get("/system/user/authRole/8691").data().path("roles"), "roleId")).doesNotContain(1L).contains(3L);
     }

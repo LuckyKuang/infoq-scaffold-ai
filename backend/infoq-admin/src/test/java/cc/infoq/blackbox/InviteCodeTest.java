@@ -121,6 +121,13 @@ class InviteCodeTest extends BlackboxCase {
     }
 
     @Test
+    void codesUsedAtTheSameMomentCannotBeCanceled() {
+        database.overtake("SysInviteCodeMapper.update", () -> jdbc.update("update sys_invite_code set status = '1' where invite_id = 1"));
+        rejected(admin.put("/system/invite/cancel", Map.of("inviteId", 1, "canceledReason", "停用")), "邀请码作废失败");
+        assertThat(status(1)).isNotEqualTo("2");
+    }
+
+    @Test
     void usedCodesCannotBeDeleted() {
         rejected(admin.delete("/system/invite/1,2"), "已使用的邀请码不允许删除");
         assertThat(count("select count(*) from sys_invite_code")).isEqualTo(5);

@@ -8,6 +8,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -252,8 +253,11 @@ class OAuthTest extends BlackboxCase {
         openRegistration();
         ok(exchange(anonymous, ticket("github")));
         Map<String, Object> user = registered("42");
-        assertThat(user).containsEntry("nick_name", "Octo").containsEntry("email", "octo@example.com").containsEntry("dept_id", 112L).containsEntry("status", "0");
+        assertThat(user).containsEntry("nick_name", "Octo").containsEntry("email", "octo@example.com").containsEntry("dept_id", 112L).containsEntry("status", "0")
+            .containsEntry("user_type", "sys_user").containsEntry("create_dept", 112L);
         assertThat((String) user.get("user_name")).matches("oauth_[0-9a-f]{14}");
+        assertThat((String) user.get("password")).startsWith("$2a$");
+        assertThat(redis.keys()).as("the registration lock is released").noneMatch(key -> key.contains("lock"));
         assertThat(count("select count(*) from sys_user_role ur join sys_role r on r.role_id = ur.role_id where ur.user_id = ? and r.role_key = 'owner'", user.get("user_id"))).isEqualTo(1);
         assertThat(count("select count(*) from sys_user_post where user_id = ?", user.get("user_id"))).isEqualTo(1);
         assertThat(row("select * from sys_oauth_identity where provider_subject = '42'")).containsEntry("provider_code", "github").containsEntry("open_id", "42")
@@ -293,6 +297,11 @@ class OAuthTest extends BlackboxCase {
         ok(exchange(anonymous, ticket("github")));
         assertThat(registered("4242")).containsEntry("nick_name", "名".repeat(30)).hasEntrySatisfying("email", email -> assertThat((String) email).endsWith("@oauth-connect.invalid").hasSizeLessThanOrEqualTo(50));
         assertThat(value("select provider_nickname from sys_oauth_identity where provider_subject = '4242'", String.class)).hasSize(128);
+        String longest = "a".repeat(38) + "@example.com";
+        profile("4141", "边界");
+        platform.answer("/user/emails", "[{\"email\":\"" + longest + "\",\"primary\":true,\"verified\":true}]");
+        ok(exchange(anonymous, ticket("github")));
+        assertThat(registered("4141")).as("50 characters still fit").containsEntry("email", longest);
         String address = "a".repeat(60) + "@example.com";
         profile("4343", "");
         platform.answer("/user/emails", "[{\"email\":\"" + address + "\",\"primary\":true,\"verified\":true}]");
@@ -328,7 +337,10 @@ class OAuthTest extends BlackboxCase {
         platform.answer("/user", "{\"id\":8,\"login\":\"tux\",\"name\":\"Tux\",\"email\":\"tux@example.com\",\"avatar\":\"http://avatar/8\"}");
         ok(exchange(anonymous, ticket("linuxdo")));
         assertThat(registered("8")).containsEntry("nick_name", "Tux").containsEntry("email", "tux@example.com");
-        assertThat(row("select * from sys_oauth_identity where provider_subject = '8'")).containsEntry("provider_username", "tux").containsEntry("provider_avatar", "http://avatar/8").containsEntry("email_verified", "N");
+        assertThat(row("select * from sys_oauth_identity where provider_subject = '8'")).containsEntry("provider_username", "tux").containsEntry("provider_avatar", "http://avatar/8").containsEntry("email_verified", "N")
+            .containsEntry("open_id", "8").containsEntry("status", "0").containsEntry("del_flag", "0")
+            .hasEntrySatisfying("last_login_time", time -> assertThat(time).isNotNull())
+            .hasEntrySatisfying("metadata_json", metadata -> assertThat(new String((byte[]) metadata, java.nio.charset.StandardCharsets.UTF_8)).contains("tux"));
         platform.answer("/user", "{\"username\":\"nobody\"}");
         failed(callback("linuxdo", state("linuxdo")));
     }
@@ -349,6 +361,8 @@ class OAuthTest extends BlackboxCase {
         assertThat(identities.size()).isEqualTo(1);
         assertThat(identities.path(0).path("providerName").asString()).isEqualTo("GitHub");
         assertThat(identities.path(0).path("status").asString()).isEqualTo("0");
+        assertThat(identities.path(0).path("identityId").asLong()).isEqualTo(value("select identity_id from sys_oauth_identity", Long.class));
+        assertThat(identities.path(0).path("createTime").asString("")).isNotBlank();
         assertThat(identities.path(0).path("passwordConfirmationRequired").asBoolean()).isTrue();
         assertThat(identities.toString()).doesNotContain("\"42\"");
         assertThat(asUser(8302L).get("/system/user/profile/oauth/identities").data().size()).isZero();
@@ -547,7 +561,8 @@ class OAuthTest extends BlackboxCase {
         } finally {
             topic.removeListener(listener);
         }
-        assertThat(received).singleElement().satisfies(message -> {
+        // 其他用例触发的欢迎消息也会在 5 秒后到达，只核对本用例的用户
+        assertThat(received).filteredOn(message -> message.getUserIds().contains(8301L)).singleElement().satisfies(message -> {
             assertThat(message.getUserIds()).containsExactly(8301L);
             assertThat(message.getMessage()).contains("好，欢迎登录");
         });
@@ -565,6 +580,22 @@ class OAuthTest extends BlackboxCase {
             properties.getFrontendCallbackPaths().clear();
         }
         assertThat(properties.getFrontendCallbackPath()).isEqualTo(single);
+    }
+
+    /** 未配置地址时必须使用平台官方地址，不能把授权码发到别处。 */
+    @Test
+    void platformAddressesDefaultToTheOfficialOnes() {
+        var official = new cc.infoq.common.oauth.config.properties.OAuthProperties.Provider();
+        official.setClientId("id");
+        official.setClientSecret("secret");
+        official.setRedirectUri("http://localhost/auth/oauth/callback");
+        for (var adapter : context.getBeansOfType(cc.infoq.common.oauth.adapter.OAuthProviderAdapter.class).values()) {
+            var pending = new cc.infoq.common.oauth.domain.OAuthPendingSession();
+            pending.setState("state");
+            pending.setCodeVerifier("verifier-verifier-verifier-verifier-verifier");
+            String address = adapter.buildAuthorizationUri(official, pending).toString();
+            assertThat(address).startsWith("github".equals(adapter.providerCode()) ? "https://github.com/login/oauth/authorize?" : "https://connect.linux.do/oauth2/authorize?");
+        }
     }
 
     @Test
@@ -595,5 +626,38 @@ class OAuthTest extends BlackboxCase {
         assertThatThrownBy(() -> org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "handleBindCallback", "github", callback, pending.getBrowserBinding()))
             .isInstanceOf(cc.infoq.common.exception.ServiceException.class);
         assertThat(count("select count(*) from sys_oauth_identity")).isZero();
+    }
+
+    /** 平台编码和平台实例都相同才是同一个外部账号，不同平台的用户编号可能恰好相同。 */
+    @ParameterizedTest
+    @CsvSource({"linuxdo, github", "github, other-instance"})
+    void theSameSubjectOnAnotherPlatformIsSomebodyElse(String provider, String key) {
+        identity(1, 8301L, provider, "42", "0");
+        jdbc.update("update sys_oauth_identity set provider_key = ? where identity_id = 1", key);
+        failed(callback("github", state("github")));
+        assertThat(path(bind(asUser(8302L), "github"))).isEqualTo("/profile");
+        assertThat(jdbc.queryForList("select user_id from sys_oauth_identity order by identity_id = 1 desc", Long.class)).containsExactly(8301L, 8302L);
+
+        jdbc.update("delete from sys_oauth_identity where identity_id <> 1");
+        openRegistration();
+        ok(exchange(anonymous, ticket("github")));
+        assertThat(count("select count(*) from sys_oauth_identity where provider_subject = '42' and user_id not in (8301, 8302)")).isEqualTo(1);
+    }
+
+    @Test
+    void onlyUsablePlatformsOfTheSameUserCountAsAnotherWayToLogIn() {
+        identity(1, 8301L, "github", "42", "0");
+        identity(2, 8301L, "linuxdo", "7", "1");
+        identity(3, 8302L, "github", "43", "0");
+        rejected(unbind(asUser(8301L), 1, null), "必须验证当前密码");
+    }
+
+    @Test
+    void platformsAreListedByLatestUseAndOnlyTheUsedOneIsTouched() {
+        identity(1, 8301L, "github", "42", "0");
+        identity(2, 8301L, "linuxdo", "7", "0");
+        assertThat(texts(asUser(8301L).get("/system/user/profile/oauth/identities").data(), "providerCode")).containsExactly("linuxdo", "github");
+        onlyAffects(Map.of("sys_oauth_identity", "identity_id = 1"), () -> ok(exchange(anonymous, ticket("github"))));
+        assertThat(texts(asUser(8301L).get("/system/user/profile/oauth/identities").data(), "providerCode")).containsExactly("github", "linuxdo");
     }
 }

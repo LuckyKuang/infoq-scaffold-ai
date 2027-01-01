@@ -94,6 +94,7 @@ class ScheduledJobTest extends BlackboxCase {
         assertThat(excel(admin.send("POST", "/monitor/job/export?handlerKey=system.message.cleanup", null, null))).singleElement()
             .satisfies(row -> assertThat(row).containsEntry("任务名称", "消息盒子清理任务").containsEntry("状态", "暂停")
                 .containsEntry("错过策略", "跳过本次").containsEntry("并发策略", "禁止并发"));
+        assertThat(excel(admin.send("POST", "/monitor/job/export", null, null)).getFirst()).containsEntry("任务名称", "消息盒子清理任务");
     }
 
     @Test
@@ -229,8 +230,10 @@ class ScheduledJobTest extends BlackboxCase {
     @Test
     void startupRestoresEveryUsableJobEvenWhenOneDefinitionIsBroken() throws Exception {
         long good = create(draft);
+        jobs.init();
         jdbc.update("update sys_job set handler_key = 'removed.handler' where job_id = ?", DEMO);
-        scheduler.clear();
+        scheduler.deleteJob(trigger(good, "BIZ").getJobKey());
+        assertThat(trigger(DEMO, "SYSTEM")).as("the broken definition was scheduled before").isNotNull();
         jobs.init();
         assertThat(trigger(good, "BIZ")).isNotNull();
         assertThat(state(CLEANUP, "SYSTEM")).isEqualTo(Trigger.TriggerState.PAUSED);
@@ -270,6 +273,7 @@ class ScheduledJobTest extends BlackboxCase {
         assertThat(admin.get("/monitor/jobLog/2").data().path("triggerSource").asString()).isEqualTo("manual");
         assertThat(excel(admin.send("POST", "/monitor/jobLog/export?status=1", null, null))).singleElement()
             .satisfies(row -> assertThat(row).containsEntry("任务名称", "alpha"));
+        assertThat(excel(admin.send("POST", "/monitor/jobLog/export", null, null)).stream().map(row -> row.get("任务名称"))).containsExactly("beta", "alpha", "alpha");
         ok(admin.delete("/monitor/jobLog/1,2"));
         assertThat(jdbc.queryForList("select job_log_id from sys_job_log", Long.class)).containsExactly(3L);
         assertThat(admin.delete("/monitor/jobLog/999").code()).isEqualTo(500);

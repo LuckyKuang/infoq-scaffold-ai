@@ -55,7 +55,8 @@ class RegistrationTest extends BlackboxCase {
         String code = code("register", "new@example.com");
         ok(submit("/auth/register", registration("newcomer", "new@example.com", code)));
         Map<String, Object> user = row("select * from sys_user where user_name = 'newcomer'");
-        assertThat(user).containsEntry("nick_name", "newcomer").containsEntry("email", "new@example.com").containsEntry("dept_id", 112L).containsEntry("status", "0").containsEntry("user_type", "sys_user");
+        assertThat(user).containsEntry("nick_name", "newcomer").containsEntry("email", "new@example.com").containsEntry("dept_id", 112L).containsEntry("status", "0").containsEntry("user_type", "sys_user")
+            .containsEntry("create_by", 0L).containsEntry("update_by", 0L).containsEntry("create_dept", 112L);
         assertThat((String) user.get("password")).startsWith("$2a$");
         assertThat(value("select r.role_key from sys_user_role ur join sys_role r on r.role_id = ur.role_id where ur.user_id = ?", String.class, user.get("user_id"))).isEqualTo("owner");
         assertThat(value("select p.post_code from sys_user_post up join sys_post p on p.post_id = up.post_id where up.user_id = ?", String.class, user.get("user_id"))).isEqualTo("user");

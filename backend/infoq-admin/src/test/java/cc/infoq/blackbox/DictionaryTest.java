@@ -2,6 +2,7 @@ package cc.infoq.blackbox;
 
 import cc.infoq.blackbox.support.BlackboxCase;
 import cc.infoq.common.service.DictService;
+import cc.infoq.system.service.SysDictTypeService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -16,6 +17,8 @@ class DictionaryTest extends BlackboxCase {
 
     @Autowired
     private DictService dictionary;
+    @Autowired
+    private SysDictTypeService types;
 
     private final Map<String, Object> type = Map.of("dictName", "颜色", "dictType", "biz_color");
     private final Map<String, Object> red = Map.of("dictType", "biz_color", "dictLabel", "红", "dictValue", "r", "dictSort", 2);
@@ -73,10 +76,30 @@ class DictionaryTest extends BlackboxCase {
     }
 
     @Test
+    void deletedTypesDisappearFromTheCachedLookup() {
+        ok(admin.post("/system/dict/type", type));
+        assertThat(types.selectDictTypeByType("biz_color")).isNotNull();
+        jdbc.update("update sys_dict_type set dict_name = '手工改名' where dict_type = 'biz_color'");
+        assertThat(types.selectDictTypeByType("biz_color").getDictName()).isNotEqualTo("手工改名");
+        ok(admin.delete("/system/dict/type/refreshCache"));
+        assertThat(types.selectDictTypeByType("biz_color").getDictName()).isEqualTo("手工改名");
+        ok(admin.put("/system/dict/type", Map.of("dictId", typeId("biz_color"), "dictName", "再次改名", "dictType", "biz_color")));
+        assertThat(types.selectDictTypeByType("biz_color").getDictName()).isEqualTo("再次改名");
+        jdbc.update("insert into sys_dict_data(dict_code, dict_sort, dict_label, dict_value, dict_type) values (9901, 1, '红', 'red', 'biz_color')");
+        ok(admin.delete("/system/dict/type/refreshCache"));
+        assertThat(labels("biz_color")).containsExactly("红");
+        jdbc.update("delete from sys_dict_data where dict_code = 9901");
+        ok(admin.delete("/system/dict/type/" + typeId("biz_color")));
+        assertThat(types.selectDictTypeByType("biz_color")).isNull();
+        assertThat(labels("biz_color")).isEmpty();
+    }
+
+    @Test
     void typeRules() {
         ok(admin.post("/system/dict/type", type));
         rejected(admin.post("/system/dict/type", with(type, "dictName", "重复")), "字典类型已存在");
         rejected(admin.put("/system/dict/type", Map.of("dictId", typeId("biz_color"), "dictName", "颜色", "dictType", "sys_user_sex")), "字典类型已存在");
+        ok(admin.put("/system/dict/type", Map.of("dictId", typeId("biz_color"), "dictName", "只改名称", "dictType", "biz_color")));
         rejected(admin.put("/system/dict/type", Map.of("dictId", 999, "dictName", "无", "dictType", "nothing")), "字典类型不存在");
         rejected(admin.post("/system/dict/type", with(type, "dictType", "1abc")), "字典类型必须以字母开头");
         rejected(admin.post("/system/dict/type", with(type, "dictType", "Abc")), "字典类型必须以字母开头");
@@ -96,6 +119,7 @@ class DictionaryTest extends BlackboxCase {
         ok(admin.post("/system/dict/data", with(red, "dictLabel", "绿", "dictValue", "g")));
         rejected(admin.put("/system/dict/data", with(red, "dictCode", code("绿"), "dictLabel", "绿")), "字典键值已存在");
         ok(admin.put("/system/dict/data", with(red, "dictCode", code("红"), "remark", "自己可以保持原值")));
+        ok(admin.post("/system/dict/data", with(red, "dictType", "biz_light", "dictLabel", "红灯")));
         rejected(admin.put("/system/dict/data", with(red, "dictCode", 999, "dictValue", "z")), "操作失败");
         rejected(admin.post("/system/dict/data", with(red, "dictLabel", "")), "字典标签不能为空");
         rejected(admin.post("/system/dict/data", with(red, "dictValue", "v".repeat(101))), "字典键值长度不能超过100个字符");
@@ -117,12 +141,13 @@ class DictionaryTest extends BlackboxCase {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        "?dictType=sys_user_sex                       | 男,女,未知",
+        "?dictType=sys_user_sex                       | 女,未知,男",
         "?dictType=sys_user_sex&dictLabel=%E7%94%B7   | 男",
         "?dictType=sys_user_sex&dictSort=2            | 女",
         "?dictType=sys_user                           | ''"
     })
     void dataListFilters(String query, String expected) {
+        jdbc.update("update sys_dict_data set dict_sort = 9 where dict_type = 'sys_user_sex' and dict_value = '0'");
         assertThat(texts(admin.get("/system/dict/data/list" + query).rows(), "dictLabel")).containsExactly(expected.isEmpty() ? new String[0] : expected.split(","));
     }
 

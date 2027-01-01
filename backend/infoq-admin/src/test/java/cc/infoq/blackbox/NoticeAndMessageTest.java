@@ -89,6 +89,20 @@ class NoticeAndMessageTest extends BlackboxCase {
         assertThat(bob.get("/system/message/unread-count").data().asLong()).isEqualTo(2);
     }
 
+    @Test
+    void firstReadAndDeletionTimesAreKept() {
+        String read = publish("一");
+        String deleted = publish("二");
+        jdbc.update("update sys_message_recipient set read_time = '2020-01-01 00:00:00' where message_id = ?", read);
+        jdbc.update("update sys_message_recipient set delete_time = '2020-01-02 00:00:00' where message_id = ?", deleted);
+        ok(alice.send("POST", "/system/message/" + deleted + "/read", null, null));
+        ok(alice.send("POST", "/system/message/read-all", null, null));
+        ok(alice.delete("/system/message/" + deleted));
+        assertThat(String.valueOf(row("select read_time from sys_message_recipient where message_id = ? and user_id = 7001", read).get("read_time"))).startsWith("2020-01-01");
+        assertThat(row("select read_time, delete_time from sys_message_recipient where message_id = ? and user_id = 7001", deleted)).containsEntry("read_time", null)
+            .hasEntrySatisfying("delete_time", time -> assertThat(String.valueOf(time)).startsWith("2020-01-02"));
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
         "                            | 3,2,1",

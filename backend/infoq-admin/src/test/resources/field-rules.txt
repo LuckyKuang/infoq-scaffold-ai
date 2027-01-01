@@ -1,0 +1,196 @@
+# 字段规则：接口 | 字段 | 规则 | 提示。规则写法：blank 不能为空白；missing 必须提供；max N / min N 长度边界；
+# 用户相关字段先经过标签清理，所以用嵌套标签验证清理后仍残留脚本字符的情况。
+# atLeast N / atMost N 数值边界；only a,b 只接受这些值；reject x,y 必须拒绝的示例值（~ 后为必须接受的示例值）。
+POST /system/client, PUT /system/client | clientKey | blank | 客户端key不能为空
+POST /system/client, PUT /system/client | clientKey | max 32 | 客户端key长度不能超过32个字符
+POST /system/client, PUT /system/client | clientSecret | blank | 客户端秘钥不能为空
+POST /system/client, PUT /system/client | clientSecret | max 255 | 客户端秘钥长度不能超过255个字符
+POST /system/client, PUT /system/client | grantTypeList | missing | 授权类型不能为空
+POST /system/client, PUT /system/client | deviceType | max 32 | 设备类型长度不能超过32个字符
+POST /system/client, PUT /system/client, PUT /system/client/changeStatus | status | only 0,1 | 状态不合法
+PUT /system/client | id | missing | id不能为空
+PUT /system/client | clientId | max 64 | 客户端id长度不能超过64个字符
+PUT /system/client/changeStatus | clientId | blank | 客户端id不能为空
+PUT /system/client/changeStatus | status | blank | 状态不能为空
+POST /system/config, PUT /system/config | configName | blank | 参数名称不能为空
+POST /system/config, PUT /system/config | configName | max 100 | 参数名称不能超过100个字符
+POST /system/config, PUT /system/config, PUT /system/config/updateByKey | configKey | blank | 参数键名不能为空
+POST /system/config, PUT /system/config | configKey | max 100 | 参数键名长度不能超过100个字符
+POST /system/config, PUT /system/config, PUT /system/config/updateByKey | configValue | blank | 参数键值不能为空
+POST /system/config, PUT /system/config | configValue | max 500 | 参数键值长度不能超过500个字符
+POST /system/config, PUT /system/config | valueType | max 20 | 参数值类型不能超过20个字符
+POST /system/config, PUT /system/config | groupKey | max 50 | 配置分组不能超过50个字符
+POST /system/config, PUT /system/config | configType | only Y,N | 系统内置不合法
+POST /system/config, PUT /system/config | remark | max 500 | 备注长度不能超过500个字符
+POST /system/config/resetByKey | configKey | blank | 参数键名不能为空
+PUT /system/config/reorder | configId | missing | 参数主键不能为空
+PUT /system/config/reorder | groupKey | blank | 配置分组不能为空
+PUT /system/config/reorder | displayOrder | missing | 显示顺序不能为空
+POST /system/dept, PUT /system/dept | deptName | blank | 部门名称不能为空
+POST /system/dept, PUT /system/dept | deptName | max 30 | 部门名称长度不能超过30个字符
+POST /system/dept, PUT /system/dept | deptCategory | max 100 | 部门类别编码长度不能超过100个字符
+POST /system/dept, PUT /system/dept | orderNum | missing | 显示顺序不能为空
+POST /system/dept, PUT /system/dept | phone | max 11 | 联系电话长度不能超过11个字符
+POST /system/dept, PUT /system/dept | email | reject plain,a@ ~ a@b.cn | 邮箱格式不正确
+POST /system/dept, PUT /system/dept | email | max 50 | 邮箱长度不能超过50个字符
+POST /system/dept, PUT /system/dept | status | only 0,1 | 部门状态不合法
+POST /system/dict/data, PUT /system/dict/data | dictLabel | blank | 字典标签不能为空
+POST /system/dict/data, PUT /system/dict/data | dictLabel | max 100 | 字典标签长度不能超过100个字符
+POST /system/dict/data, PUT /system/dict/data | dictValue | blank | 字典键值不能为空
+POST /system/dict/data, PUT /system/dict/data | dictValue | max 100 | 字典键值长度不能超过100个字符
+POST /system/dict/data, PUT /system/dict/data | dictType | blank | 字典类型不能为空
+POST /system/dict/data, PUT /system/dict/data | dictType | max 100 | 字典类型长度不能超过100个字符
+POST /system/dict/data, PUT /system/dict/data | cssClass | max 100 | 样式属性长度不能超过100个字符
+POST /system/dict/data, PUT /system/dict/data | listClass | max 100 | 表格回显样式长度不能超过100个字符
+POST /system/dict/data, PUT /system/dict/data | isDefault | only Y,N | 是否默认不合法
+POST /system/dict/data, PUT /system/dict/data | remark | max 500 | 备注长度不能超过500个字符
+POST /system/dict/type, PUT /system/dict/type | dictName | blank | 字典名称不能为空
+POST /system/dict/type, PUT /system/dict/type | dictName | max 100 | 字典类型名称长度不能超过100个字符
+POST /system/dict/type, PUT /system/dict/type | dictType | blank | 字典类型不能为空
+POST /system/dict/type, PUT /system/dict/type | dictType | max 100 | 字典类型类型长度不能超过100个字符
+POST /system/dict/type, PUT /system/dict/type | dictType | reject 1abc,Abc,a-b,_a ~ a1_b | 字典类型必须以字母开头，且只能为（小写字母，数字，下滑线）
+POST /system/dict/type, PUT /system/dict/type | remark | max 500 | 备注长度不能超过500个字符
+PUT /system/invite/cancel | inviteId | missing | 邀请码ID不能为空
+PUT /system/invite/cancel | canceledReason | blank | 作废原因不能为空
+PUT /system/invite/cancel | canceledReason | max 255 | 作废原因长度不能超过255个字符
+POST /system/invite/generate | generateCount | missing | 生成数量不能为空
+POST /system/invite/generate | generateCount | atLeast 1 | 生成数量最少为1
+POST /system/invite/generate | generateCount | atMost 100 | 生成数量最多为100
+POST /system/invite/generate | remark | max 255 | 备注长度不能超过255个字符
+PUT /monitor/job, PUT /monitor/job/changeStatus | jobId | missing | 任务ID不能为空
+POST /monitor/job, PUT /monitor/job | jobName | blank | 任务名称不能为空
+POST /monitor/job, PUT /monitor/job | jobName | max 128 | 任务名称长度不能超过128个字符
+POST /monitor/job, PUT /monitor/job | jobGroup | blank | 任务分组不能为空
+POST /monitor/job, PUT /monitor/job | jobGroup | max 64 | 任务分组长度不能超过64个字符
+POST /monitor/job, PUT /monitor/job | handlerKey | blank | 处理器标识不能为空
+POST /monitor/job, PUT /monitor/job | handlerKey | max 128 | 处理器标识长度不能超过128个字符
+POST /monitor/job, PUT /monitor/job | cronExpression | blank | Cron表达式不能为空
+POST /monitor/job, PUT /monitor/job | cronExpression | max 255 | Cron表达式长度不能超过255个字符
+POST /monitor/job, PUT /monitor/job | misfirePolicy | blank | 错过策略不能为空
+POST /monitor/job, PUT /monitor/job | concurrent | blank | 并发策略不能为空
+POST /monitor/job, PUT /monitor/job, PUT /monitor/job/changeStatus | status | blank | 状态不能为空
+POST /monitor/job, PUT /monitor/job | remark | max 500 | 备注长度不能超过500个字符
+POST /system/menu, PUT /system/menu | menuName | blank | 菜单名称不能为空
+POST /system/menu, PUT /system/menu | menuName | max 50 | 菜单名称长度不能超过50个字符
+POST /system/menu, PUT /system/menu | orderNum | missing | 显示顺序不能为空
+POST /system/menu, PUT /system/menu | path | max 200 | 路由地址不能超过200个字符
+POST /system/menu, PUT /system/menu | component | max 255 | 组件路径不能超过255个字符
+POST /system/menu, PUT /system/menu | queryParam | max 255 | 路由参数长度不能超过255个字符
+POST /system/menu, PUT /system/menu | isFrame | only 0,1 | 是否为外链不合法
+POST /system/menu, PUT /system/menu | isCache | only 0,1 | 是否缓存不合法
+POST /system/menu, PUT /system/menu | menuType | blank | 菜单类型不能为空
+POST /system/menu, PUT /system/menu | menuType | only M,C,F | 菜单类型不合法
+POST /system/menu, PUT /system/menu | visible | only 0,1 | 显示状态不合法
+POST /system/menu, PUT /system/menu | status | only 0,1 | 菜单状态不合法
+POST /system/menu, PUT /system/menu | perms | max 100 | 权限标识长度不能超过100个字符
+POST /system/menu, PUT /system/menu | perms | reject system,system:user ~ system:user:list | 权限标识必须符合 tool:build:list 格式
+POST /system/menu, PUT /system/menu | icon | max 100 | 菜单图标长度不能超过100个字符
+POST /system/menu, PUT /system/menu | remark | max 500 | 备注长度不能超过500个字符
+POST /system/notice, PUT /system/notice | noticeTitle | reject <b>x</b> ~ 1 < 2 | 公告标题不能包含脚本字符
+POST /system/notice, PUT /system/notice | noticeTitle | blank | 公告标题不能为空
+POST /system/notice, PUT /system/notice | noticeTitle | max 50 | 公告标题不能超过50个字符
+POST /system/notice, PUT /system/notice | noticeType | blank | 公告类型不能为空
+POST /system/notice, PUT /system/notice | noticeType | max 1 | 公告类型长度不能超过1个字符
+POST /system/notice, PUT /system/notice | status | only 0,1 | 公告状态不合法
+POST /system/notice, PUT /system/notice | remark | max 255 | 备注长度不能超过255个字符
+PUT /resource/oss/config, PUT /resource/oss/config/changeStatus | ossConfigId | missing | 主键不能为空
+POST /resource/oss/config, PUT /resource/oss/config | configKey | blank | 配置key不能为空
+POST /resource/oss/config, PUT /resource/oss/config | configKey | min 2 | configKey长度必须介于2和20 之间
+POST /resource/oss/config, PUT /resource/oss/config | configKey | max 20 | configKey长度必须介于2和20 之间
+POST /resource/oss/config, PUT /resource/oss/config | accessKey | blank | accessKey不能为空
+POST /resource/oss/config, PUT /resource/oss/config | accessKey | min 2 | accessKey长度必须介于2和100 之间
+POST /resource/oss/config, PUT /resource/oss/config | accessKey | max 100 | accessKey长度必须介于2和100 之间
+POST /resource/oss/config, PUT /resource/oss/config | secretKey | blank | secretKey不能为空
+POST /resource/oss/config, PUT /resource/oss/config | secretKey | min 2 | secretKey长度必须介于2和100 之间
+POST /resource/oss/config, PUT /resource/oss/config | secretKey | max 100 | secretKey长度必须介于2和100 之间
+POST /resource/oss/config, PUT /resource/oss/config | bucketName | blank | 桶名称不能为空
+POST /resource/oss/config, PUT /resource/oss/config | bucketName | min 2 | bucketName长度必须介于2和100之间
+POST /resource/oss/config, PUT /resource/oss/config | bucketName | max 100 | bucketName长度必须介于2和100之间
+POST /resource/oss/config, PUT /resource/oss/config | prefix | max 255 | 前缀长度不能超过255个字符
+POST /resource/oss/config, PUT /resource/oss/config | endpoint | blank | 访问站点不能为空
+POST /resource/oss/config, PUT /resource/oss/config | endpoint | min 2 | endpoint长度必须介于2和100之间
+POST /resource/oss/config, PUT /resource/oss/config | endpoint | max 100 | endpoint长度必须介于2和100之间
+POST /resource/oss/config, PUT /resource/oss/config | domain | max 255 | 自定义域名长度不能超过255个字符
+POST /resource/oss/config, PUT /resource/oss/config | isHttps | only Y,N | 是否https不合法
+PUT /resource/oss/config/changeStatus | status | blank | 状态不能为空
+POST /resource/oss/config, PUT /resource/oss/config | region | max 255 | 区域长度不能超过255个字符
+POST /resource/oss/config, PUT /resource/oss/config | ext1 | max 255 | 扩展字段长度不能超过255个字符
+POST /resource/oss/config, PUT /resource/oss/config | remark | max 500 | 备注长度不能超过500个字符
+POST /resource/oss/config, PUT /resource/oss/config | accessPolicy | blank | 桶权限类型不能为空
+POST /resource/oss/config, PUT /resource/oss/config | accessPolicy | only 0,1,2 | 桶权限类型不合法
+POST /system/post, PUT /system/post | deptId | missing | 部门id不能为空
+POST /system/post, PUT /system/post | postCode | blank | 岗位编码不能为空
+POST /system/post, PUT /system/post | postCode | max 64 | 岗位编码长度不能超过64个字符
+POST /system/post, PUT /system/post | postName | blank | 岗位名称不能为空
+POST /system/post, PUT /system/post | postName | max 50 | 岗位名称长度不能超过50个字符
+POST /system/post, PUT /system/post | postCategory | max 100 | 类别编码长度不能超过100个字符
+POST /system/post, PUT /system/post | postSort | missing | 显示顺序不能为空
+POST /system/post, PUT /system/post | status | only 0,1 | 状态不合法
+POST /system/post, PUT /system/post | remark | max 500 | 备注长度不能超过500个字符
+PUT /system/role/dataScope, PUT /system/role/changeStatus | roleId | missing | 角色ID不能为空
+POST /system/role, PUT /system/role | roleName | blank | 角色名称不能为空
+POST /system/role, PUT /system/role | roleName | max 30 | 角色名称长度不能超过30个字符
+POST /system/role, PUT /system/role | roleKey | blank | 角色权限字符串不能为空
+POST /system/role, PUT /system/role | roleKey | max 100 | 权限字符长度不能超过100个字符
+POST /system/role, PUT /system/role | roleSort | missing | 显示顺序不能为空
+PUT /system/role/dataScope | dataScope | blank | 数据范围不能为空
+PUT /system/role/changeStatus | status | blank | 状态不能为空
+POST /system/role, PUT /system/role, PUT /system/role/changeStatus | status | only 0,1 | 角色状态不合法
+POST /system/role, PUT /system/role | remark | max 500 | 备注长度不能超过500个字符
+PUT /system/role/authUser/cancel | userId | missing | 用户ID不能为空
+PUT /system/role/authUser/cancel | roleId | missing | 角色ID不能为空
+PUT /system/user/resetPwd, PUT /system/user/changeStatus | userId | missing | 用户ID不能为空
+POST /system/user, PUT /system/user | userName | reject <<b>b>x ~ tom | 用户账号不能包含脚本字符
+POST /system/user, PUT /system/user | userName | blank | 用户账号不能为空
+POST /system/user, PUT /system/user | userName | max 30 | 用户账号长度不能超过30个字符
+POST /system/user, PUT /system/user | nickName | reject <<b>b>x ~ 小明 | 用户昵称不能包含脚本字符
+POST /system/user, PUT /system/user | nickName | blank | 用户昵称不能为空
+POST /system/user, PUT /system/user | nickName | max 30 | 用户昵称长度不能超过30个字符
+POST /system/user, PUT /system/user | userType | max 10 | 用户类型长度不能超过10个字符
+POST /system/user, PUT /system/user | email | reject plain,a@ ~ a@b.cn | 邮箱格式不正确
+POST /system/user, PUT /system/user | email | max 50 | 邮箱长度不能超过50个字符
+POST /system/user, PUT /system/user | phonenumber | max 11 | 手机号码长度不能超过11个字符
+POST /system/user, PUT /system/user | sex | max 1 | 用户性别长度不能超过1个字符
+POST /system/user, PUT /system/user/resetPwd | password | blank | 密码不能为空
+PUT /system/user/resetPwd | password | min 8 | 用户密码长度必须在8到30个字符之间
+PUT /system/user/resetPwd | password | max 30 | 用户密码长度必须在8到30个字符之间
+PUT /system/user/resetPwd | password | reject matrix@123,MATRIX@123,Matrix@abc,Matrix1234 ~ Matrix@123 | 密码必须包含大写字母、小写字母、数字和特殊字符
+PUT /system/user/changeStatus | status | blank | 状态不能为空
+POST /system/user, PUT /system/user, PUT /system/user/changeStatus | status | only 0,1 | 帐号状态不合法
+POST /system/user, PUT /system/user | remark | max 500 | 备注长度不能超过500个字符
+POST /system/user, PUT /system/user | roleIds | reject [] ~ [3] | 用户角色不能为空
+PUT /system/user/profile/updatePwd | oldPassword | blank | 旧密码不能为空
+PUT /system/user/profile/updatePwd | newPassword | blank | 新密码不能为空
+PUT /system/user/profile/updatePwd | newPassword | min 8 | 用户密码长度必须在8到30个字符之间
+PUT /system/user/profile/updatePwd | newPassword | max 30 | 用户密码长度必须在8到30个字符之间
+PUT /system/user/profile/updatePwd | newPassword | reject matrix@123,MATRIX@123,Matrix@abc,Matrix1234 ~ Matrix@123 | 密码必须包含大写字母、小写字母、数字和特殊字符
+PUT /system/user/profile | nickName | reject <<b>b>x ~ 小明 | 用户昵称不能包含脚本字符
+PUT /system/user/profile | nickName | max 30 | 用户昵称长度不能超过30个字符
+PUT /system/user/profile | email | reject plain,a@ ~ a@b.cn | 邮箱格式不正确
+PUT /system/user/profile | email | max 50 | 邮箱长度不能超过50个字符
+PUT /system/user/profile | phonenumber | reject 123,1380013800a ~ 13800138000 | 手机号格式不正确
+PUT /system/user/profile | sex | only 0,1,2 | 用户性别不合法
+POST /auth/register, POST /auth/login#password, POST /auth/login#email, POST /auth/login#miniapp, POST /auth/oauth/ticket | clientId | blank | 认证客户端id不能为空
+POST /auth/register, POST /auth/login#password, POST /auth/login#email, POST /auth/login#miniapp, POST /auth/oauth/ticket | grantType | blank | 认证权限类型不能为空
+POST /auth/register, POST /auth/login#password | username | blank | 用户名不能为空
+POST /auth/register, POST /auth/login#password | username | min 2 | 账户长度必须在2到30个字符之间
+POST /auth/register, POST /auth/login#password | username | max 30 | 账户长度必须在2到30个字符之间
+POST /auth/login#password | password | blank | 用户密码不能为空
+POST /auth/login#password | password | min 5 | 用户密码长度必须在5到30个字符之间
+POST /auth/login#password | password | max 30 | 用户密码长度必须在5到30个字符之间
+POST /auth/register | password | blank | 用户密码不能为空
+POST /auth/register | password | min 8 | 用户密码长度必须在8到30个字符之间
+POST /auth/register | password | max 30 | 用户密码长度必须在8到30个字符之间
+POST /auth/register | password | reject matrix@123,MATRIX@123,Matrix@abc,Matrix1234 ~ Matrix@123 | 密码必须包含大写字母、小写字母、数字和特殊字符
+POST /auth/register, POST /auth/login#email, POST /auth/forgot-password, POST /auth/email/code | email | blank | 邮箱不能为空
+POST /auth/register, POST /auth/login#email, POST /auth/forgot-password, POST /auth/email/code | email | reject plain,a@ ~ a@b.cn | 邮箱格式错误
+POST /auth/register, POST /auth/email/code | email | max 50 | 邮箱长度不能超过50个字符
+POST /auth/register, POST /auth/login#email, POST /auth/forgot-password | emailCode | blank | 邮箱验证码不能为空
+POST /auth/forgot-password | newPassword | blank | 用户密码不能为空
+POST /auth/forgot-password | newPassword | min 8 | 用户密码长度必须在8到30个字符之间
+POST /auth/forgot-password | newPassword | max 30 | 用户密码长度必须在8到30个字符之间
+POST /auth/forgot-password | newPassword | reject matrix@123,MATRIX@123,Matrix@abc,Matrix1234 ~ Matrix@123 | 密码必须包含大写字母、小写字母、数字和特殊字符
+POST /auth/email/code | scene | blank | 验证码场景不能为空
+POST /auth/email/code | scene | reject other ~ register,forgot_password,email_login | 验证码场景不合法
+POST /auth/login#miniapp | code | blank | 微信小程序登录 code 不能为空
+POST /auth/oauth/ticket | loginTicket | blank | OAuth 登录票据不能为空

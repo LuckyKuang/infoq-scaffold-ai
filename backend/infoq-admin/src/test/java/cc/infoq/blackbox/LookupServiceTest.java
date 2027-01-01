@@ -87,6 +87,8 @@ class LookupServiceTest extends BlackboxCase {
         assertThat(names(users.selectListByIds(List.of(8601L, 8603L, 999L)))).containsExactly("alice");
         assertThat(names(users.selectUsersByRoleIds(List.of(8600L)))).containsExactly("alice", "bob");
         assertThat(names(users.selectUsersByDeptIds(List.of(104L)))).containsExactly("bob");
+        jdbc.update("update sys_user set dept_id = 104 where user_id = 8603");
+        assertThat(names(users.selectUsersByDeptIds(List.of(104L)))).containsExactly("bob");
         assertThat(names(users.selectUsersByPostIds(List.of(1L)))).contains("alice").doesNotContain("bob", "carol");
         assertThat(users.selectUserIdsByRoleIds(List.of(8600L))).containsExactlyInAnyOrder(8601L, 8602L, 8603L);
         assertThat(users.selectListByIds(List.of())).isEmpty();

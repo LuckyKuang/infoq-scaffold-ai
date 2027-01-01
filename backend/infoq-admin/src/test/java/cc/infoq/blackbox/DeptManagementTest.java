@@ -23,7 +23,7 @@ class DeptManagementTest extends BlackboxCase {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        "                       | 100,101,102,110,103,104,106,111,112,108,109",
+        "                       | 100,101,102,110,103,104,106,111,112,120,108,109",
         "?deptId=103            | 103",
         "?parentId=102          | 108,109",
         "?deptName=%E5%B8%82%E5%9C%BA | 104,108",
@@ -35,6 +35,7 @@ class DeptManagementTest extends BlackboxCase {
     void listFiltersAndKeepsTreeOrder(String query, String expected) {
         jdbc.update("update sys_dept set dept_category = 'technology' where dept_id = 103");
         jdbc.update("update sys_dept set create_time = '2020-01-01 12:00:00' where dept_id = 109");
+        jdbc.update("insert into sys_dept(dept_id, parent_id, ancestors, dept_name, order_num, status, del_flag) values (120, 103, '0,100,101,103', '前端组', 1, '0', '0')");
         List<Long> wanted = expected.isEmpty() ? List.of() : java.util.Arrays.stream(expected.split(",")).map(Long::valueOf).toList();
         assertThat(ids(admin.get("/system/dept/list" + (query == null ? "" : query)))).containsExactlyElementsOf(wanted);
     }
@@ -140,6 +141,8 @@ class DeptManagementTest extends BlackboxCase {
         ok(admin.put("/system/dept", Map.of("deptId", 109, "parentId", 102, "deptName", "财务部门", "orderNum", 2, "status", "1")));
         assertThat(value("select status from sys_dept where dept_id = 109", String.class)).isEqualTo("1");
         assertThat(ids(admin.get("/system/dept/optionselect"))).doesNotContain(109L).contains(108L);
+        jdbc.update("update sys_dept set status = '1' where parent_id = 101");
+        ok(admin.put("/system/dept", Map.of("deptId", 101, "parentId", 100, "deptName", "北京总公司", "orderNum", 1, "status", "1")));
     }
 
     @Test

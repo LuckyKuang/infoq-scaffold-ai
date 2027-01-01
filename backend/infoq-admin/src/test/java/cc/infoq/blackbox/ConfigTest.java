@@ -135,7 +135,7 @@ class ConfigTest extends BlackboxCase {
 
     @Test
     void panelGroupsItemsInOrderAndExplainsWhatIsReadOnly() {
-        ok(admin.post("/system/config", with(draft, "uiPropsJson", "{\"readonly\":true}", "displayOrder", 1, "groupKey", "theme")));
+        ok(admin.post("/system/config", with(draft, "uiPropsJson", "{\"readonly\":true}", "displayOrder", 1, "groupKey", "theme", "defaultValue", "origin", "remark", "说明")));
         ok(admin.post("/system/config", with(draft, "configKey", "biz.first", "displayOrder", 0, "groupKey", "theme")));
         ok(admin.post("/system/config", with(draft, "configKey", "biz.loose", "groupKey", "")));
         jdbc.update("insert into sys_config(config_id, config_name, config_key, config_value, config_type, value_type, group_key, display_order) values (900, '旧类型', 'biz.legacy', 'x', 'N', 'json', 'gone', 3)");
@@ -144,6 +144,19 @@ class ConfigTest extends BlackboxCase {
         assertThat(texts(groups, "groupName")).containsExactly("账号与登录", "界面与主题", "资源与文件", "高级配置");
         assertThat(texts(groups.path(1).path("items"), "configKey")).containsSubsequence("biz.first", "biz.title");
         assertThat(texts(groups.path(3).path("items"), "configKey")).contains("biz.loose", "biz.legacy");
+        JsonNode first = item(admin, "biz.title");
+        assertThat(first.path("configId").asLong()).isEqualTo(id("biz.title"));
+        assertThat(first.path("configName").asString()).isEqualTo("标题");
+        assertThat(first.path("configValue").asString()).isEqualTo("v1");
+        assertThat(first.path("configType").asString()).isEqualTo("N");
+        assertThat(first.path("valueType").asString()).isEqualTo("text");
+        assertThat(first.path("defaultValue").asString()).isEqualTo("origin");
+        assertThat(first.path("remark").asString()).isEqualTo("说明");
+        assertThat(first.path("uiProps").path("readonly").asBoolean()).isTrue();
+        assertThat(first.path("options").size()).isZero();
+        assertThat(first.path("createTime").asString("")).isNotBlank();
+        assertThat(first.path("updateTime").asString("")).isNotBlank();
+        assertThat(groups.valueStream().map(group -> group.path("displayOrder").asInt()).toList()).isSorted().doesNotHaveDuplicates();
         assertThat(item(admin, "biz.title").path("editableReason").asString()).isEqualTo("该配置已标记为只读");
         assertThat(item(admin, "biz.legacy").path("editableReason").asString()).isEqualTo("该类型暂不支持在配置中心直接编辑");
         assertThat(item(admin, REGISTER).path("editable").asBoolean(false)).isTrue();
@@ -165,6 +178,41 @@ class ConfigTest extends BlackboxCase {
         ok(editor.post("/system/config", draft));
         rejected(editor.put("/system/config", with(draft, "configId", id("biz.title"), "configKey", "sys.account.forgotPassword")), "");
         assertThat(count("select count(*) from sys_config where config_key like 'sys.account.%' and config_value = 'true'")).isZero();
+    }
+
+    @Test
+    void accountSwitchesKeepTheirRulesWhenCreatedOrReset() {
+        jdbc.update("delete from sys_config where config_key in (?, ?)", REGISTER, INVITE);
+        Map<String, Object> register = with(draft, "configKey", REGISTER, "valueType", "switch", "configValue", "false", "defaultValue", "false");
+        Map<String, Object> invite = with(draft, "configKey", INVITE, "valueType", "switch", "configValue", "true", "defaultValue", "true");
+        rejected(as("system:config:add").post("/system/config", register), "仅超级管理员可修改该参数");
+        assertThat(count("select count(*) from sys_config where config_key = ?", REGISTER)).isZero();
+        ok(admin.post("/system/config", invite));
+        assertThat(read(INVITE)).as("invitations need open registration").isEqualTo("false");
+        jdbc.update("update sys_config set config_value = 'true' where config_key = ?", INVITE);
+        ok(admin.post("/system/config", register));
+        assertThat(value("select config_value from sys_config where config_key = ?", String.class, INVITE)).as("closing registration also closes invitations").isEqualTo("false");
+        ok(admin.post("/system/config/resetByKey", Map.of("configKey", INVITE)));
+        assertThat(read(INVITE)).isEqualTo("false");
+        ok(admin.put("/system/config/updateByKey", Map.of("configKey", REGISTER, "configValue", "true")));
+        ok(admin.put("/system/config/updateByKey", Map.of("configKey", INVITE, "configValue", "true")));
+        assertThat(read(INVITE)).isEqualTo("true");
+        ok(admin.post("/system/config/resetByKey", Map.of("configKey", REGISTER)));
+        assertThat(read(INVITE)).isEqualTo("false");
+    }
+
+    /** 只提交部分内容时，按合并后的完整配置校验。 */
+    @Test
+    void partialChangesAreCheckedAgainstTheStoredDefinition() {
+        ok(admin.post("/system/config", with(draft, "valueType", "select", "configValue", "a", "defaultValue", "a", "groupKey", "theme", "optionsJson", "[{\"label\":\"甲\",\"value\":\"a\"},{\"label\":\"乙\",\"value\":\"b\"}]")));
+        rejected(admin.put("/system/config/updateByKey", Map.of("configKey", "biz.title", "configValue", "c")), "不在下拉选项范围内");
+        rejected(admin.put("/system/config", with(draft, "configId", id("biz.title"), "configValue", "b", "optionsJson", "[{\"label\":\"乙\",\"value\":\"b\"}]")), "默认值不在下拉选项范围内");
+        ok(admin.put("/system/config/updateByKey", Map.of("configKey", "biz.title", "configValue", "b")));
+        assertThat(row("select * from sys_config where config_key = 'biz.title'")).containsEntry("config_value", "b").containsEntry("default_value", "a").containsEntry("group_key", "theme");
+        jdbc.update("update sys_config set group_key = 'gone' where config_key = 'biz.title'");
+        rejected(admin.put("/system/config/updateByKey", Map.of("configKey", "biz.title", "configValue", "a")), "配置分组不存在");
+        jdbc.update("update sys_config set group_key = 'theme', ui_props_json = '{' where config_key = 'biz.title'");
+        rejected(admin.put("/system/config/updateByKey", Map.of("configKey", "biz.title", "configValue", "a")), "UI 属性 JSON 格式错误");
     }
 
     @Test
@@ -191,6 +239,14 @@ class ConfigTest extends BlackboxCase {
         assertThat(reply.data().asString()).isEqualTo("origin");
         assertThat(read("biz.title")).isEqualTo("origin");
         ok(admin.post("/system/config", with(draft, "configKey", "biz.nodefault")));
+        redis.advance(java.time.Duration.ofSeconds(6));
+        jdbc.update("update sys_config set value_type = '', group_key = '' where config_key = 'biz.title'");
+        ok(admin.post("/system/config/resetByKey", Map.of("configKey", "biz.title")));
+        assertThat(row("select value_type from sys_config where config_key = 'biz.title'").get("value_type")).isEqualTo("text");
+        redis.advance(java.time.Duration.ofSeconds(6));
+        jdbc.update("update sys_config set value_type = 'switch', config_value = 'true' where config_key = 'biz.title'");
+        rejected(admin.post("/system/config/resetByKey", Map.of("configKey", "biz.title")), "只允许 true 或 false");
+        assertThat(value("select config_value from sys_config where config_key = 'biz.title'", String.class)).isEqualTo("true");
         rejected(admin.post("/system/config/resetByKey", Map.of("configKey", "biz.nodefault")), "没有默认值");
     }
 
@@ -243,5 +299,14 @@ class ConfigTest extends BlackboxCase {
     void selectsMayOmitTheDefault() {
         ok(admin.post("/system/config", with(draft, "valueType", "select", "configValue", "a", "optionsJson", "[{\"label\":\"甲\",\"value\":\"a\"}]")));
         assertThat(read("biz.title")).isEqualTo("a");
+    }
+
+    @Test
+    void listIsOrderedByGroupThenDisplayOrder() {
+        jdbc.update("update sys_config set display_order = 99 where config_id = 1");
+        List<Map<String, Object>> expected = jdbc.queryForList("select config_id from sys_config order by group_key, display_order, config_id");
+        assertThat(longs(admin.get("/system/config/list?pageSize=100").rows(), "configId")).hasSizeGreaterThan(5)
+            .containsExactlyElementsOf(expected.stream().map(row -> (Long) row.get("config_id")).toList())
+            .isNotEqualTo(jdbc.queryForList("select config_id from sys_config order by config_id", Long.class));
     }
 }

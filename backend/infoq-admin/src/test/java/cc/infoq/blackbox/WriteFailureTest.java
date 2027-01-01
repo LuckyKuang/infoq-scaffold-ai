@@ -127,12 +127,13 @@ class WriteFailureTest extends BlackboxCase {
     /** 时间区间只给了一端时不参与筛选，避免查询直接报错或误排除数据。 */
     @ParameterizedTest
     @CsvSource({"/system/user/list,Time", "/system/role/list,Time", "/system/dept/list,Time", "/system/post/list,Time", "/system/config/list,Time", "/system/dict/type/list,Time",
-        "/monitor/operLog/list,Time", "/monitor/loginInfo/list,Time", "/monitor/jobLog/list,Time", "/resource/oss/list,CreateTime"})
+        "/system/invite/list,Time", "/monitor/operLog/list,Time", "/monitor/loginInfo/list,Time", "/monitor/jobLog/list,Time", "/resource/oss/list,CreateTime"})
     void halfOpenTimeRangesAreIgnored(String path, String suffix) {
         jdbc.update("insert into sys_oper_log(oper_id, title, oper_time) values (1, 't', '2026-01-01 00:00:00')");
         jdbc.update("insert into sys_login_info(info_id, user_name, login_time) values (1, 'a', '2026-01-01 00:00:00')");
         jdbc.update("insert into sys_oss(oss_id, file_name, original_name, file_suffix, url, service, create_time) values (1, 'a', 'a', '.png', 'http://x/a', 'minio', '2026-01-01 00:00:00')");
         jdbc.update("insert into sys_job_log(job_log_id, job_id, job_name, job_group, handler_key, trigger_source, status, start_time) values (1, 1, 'a', 'a', 'a', 'manual', '0', '2026-01-01 00:00:00')");
+        jdbc.update("insert into sys_invite_code(invite_id, invite_code, status, create_by, create_time) values (1, 'a', '0', 1, '2026-01-01 00:00:00')");
         String all = admin.get(path).text();
         assertThat(all).contains("Id\"");
         assertThat(admin.get(path + "?params%5Bbegin" + suffix + "%5D=2999-01-01 00:00:00").text()).isEqualTo(all);

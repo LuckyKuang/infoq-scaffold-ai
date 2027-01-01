@@ -225,6 +225,7 @@ class BusinessGuardTest extends BlackboxCase {
         jdbc.update("insert into sys_invite_code(invite_id, invite_code, status, expire_time, create_by, create_time) values (1, 'late', '0', dateadd('SECOND', -1, now()), 1, now())");
         database.affectNothing("SysInviteCodeMapper.expireInviteCodes");
         assertThatThrownBy(() -> bean(SysInviteCodeService.class).validateInviteCodeAvailable("late")).hasMessage("邀请码不可用");
+        assertThatThrownBy(() -> bean(SysInviteCodeService.class).consumeInviteCode("late", 1L)).hasMessage("邀请码不可用");
     }
 
     @Test

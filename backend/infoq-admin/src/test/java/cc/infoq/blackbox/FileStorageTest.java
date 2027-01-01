@@ -105,6 +105,7 @@ class FileStorageTest extends BlackboxCase {
         Path source = Files.writeString(folder.resolve("local.png"), "picture");
         var file = files.upload(source.toFile());
         assertThat(file.getFileSuffix()).isEqualTo(".png");
+        assertThat(value("select ext1 from sys_oss", String.class)).contains("\"fileSize\":7");
         assertThat(storage.objects.values()).singleElement().isEqualTo("picture".getBytes());
         assertThat(storage.contentTypes.values()).singleElement().isEqualTo("image/png");
         assertThatThrownBy(() -> files.upload(folder.resolve("missing.png").toFile())).isInstanceOf(ServiceException.class).hasMessage("上传文件不能为空");
@@ -120,6 +121,7 @@ class FileStorageTest extends BlackboxCase {
         configs.init();
         String url = admin.get("/resource/oss/listByIds/" + id).data().path(0).path("url").asString();
         assertThat(url).contains("X-Amz-Signature=").contains("X-Amz-Expires=120");
+        assertThat(lookup.selectByIds(String.valueOf(id))).singleElement().satisfies(file -> assertThat(file.getUrl()).contains("X-Amz-Expires=120"));
         assertThat(admin.get("/resource/oss/list").rows().path(0).path("url").asString()).contains("X-Amz-Expires=120");
         assertThat(value("select url from sys_oss where oss_id = ?", String.class, id)).doesNotContain("X-Amz");
     }
@@ -167,6 +169,7 @@ class FileStorageTest extends BlackboxCase {
         assertThat(reply.text()).isEqualTo("content");
         assertThat(reply.raw().headers().firstValue("Content-Disposition").orElse("")).contains("attachment").contains("%E4%B8%8B%E8%BD%BD%20%E6%96%87%E4%BB%B6.txt");
         assertThat(reply.raw().headers().firstValue("Content-Length")).contains("7");
+        assertThat(reply.raw().headers().firstValue("Content-Type").orElse("")).startsWith("application/octet-stream");
         rejected(admin.get("/resource/oss/download/999"), "文件数据不存在");
     }
 
@@ -208,6 +211,22 @@ class FileStorageTest extends BlackboxCase {
         long fresh = uploaded("new.txt", "new");
         assertThat(value("select url from sys_oss where oss_id = ?", String.class, fresh)).contains("/second/");
         assertThat(admin.get("/resource/oss/download/" + old).text()).isEqualTo("old");
+    }
+
+    /** 存储配置的自定义域名、协议和区域决定文件的访问地址；配置删除后不能再用缓存中的旧密钥读取文件。 */
+    @Test
+    void addressesFollowTheConfigUntilItIsDeleted() {
+        ok(admin.post("/resource/oss/config", with(draft, "endpoint", storage.endpoint(), "domain", "files.example.com", "isHttps", "N", "region", "eu-west-1")));
+        Long id = value("select oss_config_id from sys_oss_config where config_key = 'backup'", Long.class);
+        ok(admin.put("/resource/oss/config/changeStatus", Map.of("ossConfigId", id, "status", "0")));
+        long file = uploaded("a.txt", "x");
+        assertThat(value("select url from sys_oss where oss_id = ?", String.class, file)).startsWith("http://files.example.com/second/");
+        ok(admin.put("/resource/oss/config", with(draft, "ossConfigId", id, "endpoint", storage.endpoint(), "domain", "files.example.com", "isHttps", "Y", "region", "eu-west-1", "accessPolicy", "0")));
+        String signed = admin.get("/resource/oss/listByIds/" + file).data().path(0).path("url").asString();
+        assertThat(signed).startsWith("https://files.example.com/").contains("eu-west-1");
+        ok(admin.put("/resource/oss/config/changeStatus", Map.of("ossConfigId", 1, "status", "0")));
+        ok(admin.delete("/resource/oss/config/" + id));
+        rejected(admin.get("/resource/oss/listByIds/" + file), "获取OSS访问地址失败");
     }
 
     @Test

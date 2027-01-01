@@ -25,11 +25,13 @@ class AdminBootstrapTest extends BlackboxCase {
 
     @Test
     void newCredentialsReplaceEverythingOld() {
-        jdbc.update("update sys_user set status = '1' where user_id = 1");
+        jdbc.update("update sys_user set status = '1', update_by = 1, update_time = '2020-01-01 00:00:00' where user_id = 1");
         RedisUtils.setCacheObject(CacheConstants.PWD_ERR_CNT_KEY + "admin", 5);
         RedisUtils.setCacheObject(CacheConstants.PWD_ERR_CNT_KEY + "root-1", 5);
         assertThat(users.selectUserNameById(1L)).isEqualTo("admin");
         assertThat(bootstrap.resetAdminCredentials("root-1", "Str0ng!Passw0rd")).isEqualTo(1);
+        assertThat(row("select update_by, update_time from sys_user where user_id = 1")).containsEntry("update_by", -1L)
+            .hasEntrySatisfying("update_time", time -> assertThat(String.valueOf(time)).doesNotStartWith("2020"));
         assertThat(admin.get("/system/user/getInfo").status()).isEqualTo(401);
         assertThat(users.selectUserNameById(1L)).isEqualTo("root-1");
         rejected(login(password("admin", "admin123")), "不存在");
