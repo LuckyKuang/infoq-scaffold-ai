@@ -173,9 +173,10 @@ import { addPost, delPost, deptTreeSelect, getPost, listPost, updatePost } from 
 import { PostForm, PostQuery, PostVO } from '@/api/system/post/types';
 import { DeptTreeVO, DeptVO } from '@/api/system/dept/types';
 import { toDictRefs } from '@/utils/dict';
+import { maxLength } from '@/utils/validate';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { sys_normal_disable } = toDictRefs((proxy?.useDict('sys_normal_disable') ?? {}) as Record<'sys_normal_disable', DictDataOption[]>);
+const { sys_normal_disable } = toDictRefs(proxy!.useDict('sys_normal_disable') as Record<'sys_normal_disable', DictDataOption[]>);
 
 const postList = ref<PostVO[]>([]);
 const loading = ref(true);
@@ -221,8 +222,10 @@ const data = reactive<PageData<PostForm, PostQuery>>({
     status: ''
   },
   rules: {
-    postName: [{ required: true, message: '岗位名称不能为空', trigger: 'blur' }],
-    postCode: [{ required: true, message: '岗位编码不能为空', trigger: 'blur' }],
+    postName: [{ required: true, message: '岗位名称不能为空', trigger: 'blur' }, maxLength('岗位名称', 50)],
+    postCode: [{ required: true, message: '岗位编码不能为空', trigger: 'blur' }, maxLength('岗位编码', 64)],
+    postCategory: [maxLength('类别编码', 100)],
+    remark: [maxLength('备注', 500)],
     deptId: [{ required: true, message: '部门不能为空', trigger: 'blur' }],
     postSort: [{ required: true, message: '岗位顺序不能为空', trigger: 'blur' }]
   }
@@ -262,10 +265,13 @@ const handleNodeClick = (data: DeptVO) => {
 /** 查询岗位列表 */
 const getList = async () => {
   loading.value = true;
-  const res = await listPost(queryParams.value);
-  postList.value = res.rows;
-  total.value = res.total;
-  loading.value = false;
+  try {
+    const res = await listPost(queryParams.value);
+    postList.value = res.rows;
+    total.value = res.total;
+  } finally {
+    loading.value = false;
+  }
 };
 
 /** 取消按钮 */
@@ -277,7 +283,7 @@ const cancel = () => {
 /** 表单重置 */
 const reset = () => {
   form.value = { ...initFormData };
-  postFormRef.value?.resetFields();
+  postFormRef.value?.clearValidate();
 };
 
 /** 搜索按钮操作 */
@@ -292,8 +298,6 @@ const handleQuery = () => {
 /** 重置按钮操作 */
 const resetQuery = () => {
   queryFormRef.value?.resetFields();
-  queryParams.value.pageNum = 1;
-  queryParams.value.deptId = undefined;
   deptTreeRef.value?.setCurrentKey(undefined);
   /** 清空左边部门树选中值 */
   queryParams.value.belongDeptId = undefined;

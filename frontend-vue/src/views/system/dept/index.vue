@@ -147,6 +147,8 @@ import { DeptForm, DeptQuery, DeptVO } from '@/api/system/dept/types';
 import { UserVO } from '@/api/system/user/types';
 import { listUserByDeptId } from '@/api/system/user';
 import { toDictRefs } from '@/utils/dict';
+import { handleTree } from '@/utils/scaffold';
+import { maxLength } from '@/utils/validate';
 
 interface DeptOptionsType {
   deptId: number | string;
@@ -155,7 +157,7 @@ interface DeptOptionsType {
 }
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { sys_normal_disable } = toDictRefs((proxy?.useDict('sys_normal_disable') ?? {}) as Record<'sys_normal_disable', DictDataOption[]>);
+const { sys_normal_disable } = toDictRefs(proxy!.useDict('sys_normal_disable') as Record<'sys_normal_disable', DictDataOption[]>);
 
 const deptList = ref<DeptVO[]>([]);
 const loading = ref(true);
@@ -196,7 +198,8 @@ const initData: PageData<DeptForm, DeptQuery> = {
   },
   rules: {
     parentId: [{ required: true, message: '上级部门不能为空', trigger: 'blur' }],
-    deptName: [{ required: true, message: '部门名称不能为空', trigger: 'blur' }],
+    deptName: [{ required: true, message: '部门名称不能为空', trigger: 'blur' }, maxLength('部门名称', 30)],
+    deptCategory: [maxLength('类别编码', 100)],
     orderNum: [{ required: true, message: '显示排序不能为空', trigger: 'blur' }],
     email: [{ type: 'email', message: '请输入正确的邮箱地址', trigger: ['blur', 'change'] }],
     phone: [{ pattern: /^1[3456789][0-9]\d{8}$/, message: '请输入正确的手机号码', trigger: 'blur' }]
@@ -209,20 +212,18 @@ const { queryParams, form, rules } = toRefs<PageData<DeptForm, DeptQuery>>(data)
 /** 查询菜单列表 */
 const getList = async () => {
   loading.value = true;
-  const res = await listDept(queryParams.value);
-  const data = proxy?.handleTree<DeptVO>(res.data, 'deptId');
-  if (data) {
-    deptList.value = data;
+  try {
+    const res = await listDept(queryParams.value);
+    deptList.value = handleTree<DeptVO>(res.data, 'deptId');
+  } finally {
+    loading.value = false;
   }
-  loading.value = false;
 };
 
 /** 查询当前部门的所有用户 */
-async function getDeptAllUser(deptId: number | string | undefined) {
-  if (deptId !== null && deptId !== '' && deptId !== undefined) {
-    const res = await listUserByDeptId(deptId);
-    deptUserList.value = res.data;
-  }
+async function getDeptAllUser(deptId: number | string) {
+  const res = await listUserByDeptId(deptId);
+  deptUserList.value = res.data;
 }
 
 /** 取消按钮 */
@@ -233,7 +234,7 @@ const cancel = () => {
 /** 表单重置 */
 const reset = () => {
   form.value = { ...initFormData };
-  deptFormRef.value?.resetFields();
+  deptUserList.value = [];
 };
 
 /** 搜索按钮操作 */
@@ -255,7 +256,7 @@ const handleToggleExpandAll = () => {
 const toggleExpandAll = (data: DeptVO[], status: boolean) => {
   data.forEach((item) => {
     deptTableRef.value?.toggleRowExpansion(item, status);
-    if (item.children && item.children.length > 0) toggleExpandAll(item.children, status);
+    toggleExpandAll(item.children, status);
   });
 };
 
@@ -263,15 +264,10 @@ const toggleExpandAll = (data: DeptVO[], status: boolean) => {
 const handleAdd = async (row?: DeptVO) => {
   reset();
   const res = await listDept();
-  const data = proxy?.handleTree<DeptOptionsType>(res.data, 'deptId');
-  if (data) {
-    deptOptions.value = data;
-    if (row && row.deptId) {
-      form.value.parentId = row.deptId;
-    }
-    dialog.visible = true;
-    dialog.title = '添加部门';
-  }
+  deptOptions.value = handleTree<DeptOptionsType>(res.data, 'deptId');
+  form.value.parentId = row?.deptId;
+  dialog.visible = true;
+  dialog.title = '添加部门';
 };
 
 /** 修改按钮操作 */
@@ -282,18 +278,8 @@ const handleUpdate = async (row: DeptVO) => {
   const res = await getDept(row.deptId);
   form.value = res.data;
   const response = await listDeptExcludeChild(row.deptId);
-  const data = proxy?.handleTree<DeptOptionsType>(response.data, 'deptId');
-  if (data) {
-    deptOptions.value = data;
-    if (data.length === 0) {
-      const noResultsOptions: DeptOptionsType = {
-        deptId: res.data.parentId,
-        deptName: res.data.parentName,
-        children: []
-      };
-      deptOptions.value.push(noResultsOptions);
-    }
-  }
+  const data = handleTree<DeptOptionsType>(response.data, 'deptId');
+  deptOptions.value = data.length ? data : [{ deptId: res.data.parentId, deptName: res.data.parentName, children: [] }];
   dialog.visible = true;
   dialog.title = '修改部门';
 };

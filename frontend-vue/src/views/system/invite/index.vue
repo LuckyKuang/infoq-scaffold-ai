@@ -181,13 +181,12 @@ interface InviteCancelViewForm {
 }
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { sys_invite_code_status } = toDictRefs((proxy?.useDict('sys_invite_code_status') ?? {}) as Record<'sys_invite_code_status', DictDataOption[]>);
+const { sys_invite_code_status } = toDictRefs(proxy!.useDict('sys_invite_code_status') as Record<'sys_invite_code_status', DictDataOption[]>);
 
 const inviteList = ref<InviteCodeVO[]>([]);
 const selectedRows = ref<InviteCodeVO[]>([]);
 const loading = ref(true);
 const showSearch = ref(true);
-const ids = ref<Array<string | number>>([]);
 const single = ref(true);
 const multiple = ref(true);
 const total = ref(0);
@@ -288,7 +287,6 @@ const resetQuery = () => {
 
 const handleSelectionChange = (selection: InviteCodeVO[]) => {
   selectedRows.value = selection;
-  ids.value = selection.map((item) => item.inviteId);
   single.value = selection.length !== 1;
   multiple.value = !selection.length;
 };
@@ -319,22 +317,10 @@ const submitGenerateForm = () => {
   });
 };
 
-const resolveCancelRow = (row?: InviteCodeVO) => {
+const handleOpenCancel = (row?: InviteCodeVO) => {
   const target = row ?? selectedRows.value[0];
-  if (!target) {
-    proxy?.$modal.msgWarning('请选择需要作废的邀请码');
-    return undefined;
-  }
   if (!canCancel(target)) {
     proxy?.$modal.msgWarning('仅未使用的邀请码允许作废');
-    return undefined;
-  }
-  return target;
-};
-
-const handleOpenCancel = (row?: InviteCodeVO) => {
-  const target = resolveCancelRow(row);
-  if (!target) {
     return;
   }
   resetCancelForm();
@@ -349,7 +335,7 @@ const closeCancelDialog = () => {
 
 const submitCancelForm = () => {
   cancelFormRef.value?.validate(async (valid: boolean) => {
-    if (!valid || cancelForm.inviteId == null) {
+    if (!valid) {
       return;
     }
     await cancelInvite({
@@ -364,18 +350,13 @@ const submitCancelForm = () => {
 
 const handleDelete = async (row?: InviteCodeVO) => {
   const targetRows = row ? [row] : selectedRows.value;
-  if (!targetRows.length) {
-    proxy?.$modal.msgWarning('请选择需要删除的邀请码');
-    return;
-  }
   if (targetRows.some((item) => !canDelete(item))) {
     proxy?.$modal.msgWarning('已使用的邀请码不允许删除');
     return;
   }
-  const targetIds = row ? row.inviteId : ids.value;
   const codeText = targetRows.map((item) => item.inviteCode).join('、');
   await proxy?.$modal.confirm('是否确认删除邀请码 "' + codeText + '" ?');
-  await delInvite(targetIds);
+  await delInvite(targetRows.map((item) => item.inviteId));
   proxy?.$modal.msgSuccess('删除成功');
   await getList();
 };

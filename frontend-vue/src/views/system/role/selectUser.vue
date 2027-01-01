@@ -57,7 +57,7 @@ const props = defineProps({
 });
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { sys_normal_disable } = toDictRefs((proxy?.useDict('sys_normal_disable') ?? {}) as Record<'sys_normal_disable', DictDataOption[]>);
+const { sys_normal_disable } = toDictRefs(proxy!.useDict('sys_normal_disable') as Record<'sys_normal_disable', DictDataOption[]>);
 
 const userList = ref<UserVO[]>([]);
 const visible = ref(false);
@@ -85,8 +85,7 @@ const show = () => {
  * 选择行
  */
 const clickRow = (row: UserVO) => {
-  // ele的bug
-  tableRef.value?.toggleRowSelection(row, false);
+  tableRef.value?.toggleRowSelection(row);
 };
 /** 多选框选中数据 */
 const handleSelectionChange = (selection: UserVO[]) => {
@@ -107,7 +106,7 @@ const handleQuery = () => {
 /** 重置按钮操作 */
 const resetQuery = () => {
   queryFormRef.value?.resetFields();
-  getList();
+  handleQuery();
 };
 
 const emit = defineEmits(['ok']);

@@ -83,7 +83,6 @@ interface Options {
   fileName: string;
   previews: CropperPreviewData; // 预览数据
   outputType: string;
-  visible: boolean;
 }
 
 const userStore = useUserStore();
@@ -103,8 +102,7 @@ const options = reactive<Options>({
   fixedBox: true,
   outputType: 'png',
   fileName: '',
-  previews: { url: '', img: {} },
-  visible: false
+  previews: { url: '', img: {} }
 });
 
 /** 编辑头像 */
@@ -127,7 +125,6 @@ const rotateRight = () => {
 };
 /** 图片缩放 */
 const changeScale = (num: number) => {
-  num = num || 1;
   cropper.value?.changeScale(num);
 };
 /** 上传预处理 */
@@ -135,46 +132,30 @@ const beforeUpload = (file: UploadRawFile): boolean | void => {
   if (file.type.indexOf('image/') == -1) {
     proxy?.$modal.msgError('文件格式错误，请上传图片类型,如：JPG，PNG后缀的文件。');
     return false;
-  } else {
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onload = () => {
-      options.img = typeof reader.result === 'string' ? reader.result : '';
-      options.fileName = file.name;
-    };
   }
-};
-
-const assertAvatarUploadData = (value: unknown): { imgUrl: string } => {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error('头像上传响应 data 必须是对象');
-  }
-  const imgUrl = (value as { imgUrl?: unknown }).imgUrl;
-  if (typeof imgUrl !== 'string') {
-    throw new Error('头像上传响应 data.imgUrl 必须是字符串');
-  }
-  if (!imgUrl.trim()) {
-    throw new Error('头像上传响应 data.imgUrl 不能为空');
-  }
-  return { imgUrl };
+  const reader = new FileReader();
+  reader.onload = () => {
+    options.img = reader.result as string;
+    options.fileName = file.name;
+  };
+  reader.readAsDataURL(file);
 };
 
 /** 上传图片 */
 const uploadImg = async () => {
   cropper.value?.getCropBlob(async (data: Blob) => {
-    try {
-      const formData = new FormData();
-      formData.append('avatarfile', data, options.fileName);
-      const res = await uploadAvatar(formData);
-      const { imgUrl } = assertAvatarUploadData(res.data);
-      options.img = imgUrl;
-      userStore.setAvatar(options.img);
-      proxy?.$modal.msgSuccess('修改成功');
-      open.value = false;
-      visible.value = false;
-    } catch (error) {
-      proxy?.$modal.msgError(error instanceof Error ? error.message : '头像上传失败');
+    const formData = new FormData();
+    formData.append('avatarfile', data, options.fileName);
+    const { data: result } = await uploadAvatar(formData);
+    const imgUrl: unknown = result?.imgUrl;
+    if (typeof imgUrl !== 'string' || !imgUrl.trim()) {
+      proxy?.$modal.msgError('头像上传响应 data.imgUrl 不能为空');
+      return;
     }
+    options.img = imgUrl;
+    userStore.setAvatar(imgUrl);
+    proxy?.$modal.msgSuccess('修改成功');
+    open.value = false;
   });
 };
 /** 实时预览 */
@@ -184,7 +165,6 @@ const realTime = (data: CropperPreviewData) => {
 /** 关闭窗口 */
 const closeDialog = () => {
   options.img = userStore.avatar;
-  options.visible = false;
 };
 </script>
 

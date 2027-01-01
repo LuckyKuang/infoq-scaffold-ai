@@ -89,13 +89,7 @@
         </el-table-column>
       </el-table>
 
-      <pagination
-        v-if="total > 0"
-        v-model:total="total"
-        v-model:page="queryParams.pageNum"
-        v-model:limit="queryParams.pageSize"
-        @pagination="getList"
-      />
+      <pagination v-if="total > 0" :total="total" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" @pagination="getList" />
     </el-card>
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="500px" append-to-body>
@@ -125,7 +119,7 @@
         <el-form-item label="菜单权限">
           <el-checkbox v-model="menuExpand" @change="handleCheckedTreeExpand($event, 'menu')">展开/折叠</el-checkbox>
           <el-checkbox v-model="menuNodeAll" @change="handleCheckedTreeNodeAll($event, 'menu')">全选/全不选</el-checkbox>
-          <el-checkbox v-model="form.menuCheckStrictly" @change="handleCheckedTreeConnect($event, 'menu')">父子联动</el-checkbox>
+          <el-checkbox v-model="form.menuCheckStrictly">父子联动</el-checkbox>
           <el-tree
             ref="menuRef"
             class="tree-border"
@@ -137,7 +131,7 @@
             :props="treeProps"
           ></el-tree>
         </el-form-item>
-        <el-form-item label="备注">
+        <el-form-item label="备注" prop="remark">
           <el-input v-model="form.remark" type="textarea" placeholder="请输入内容"></el-input>
         </el-form-item>
       </el-form>
@@ -151,12 +145,12 @@
 
     <!-- 分配角色数据权限对话框 -->
     <el-dialog v-model="openDataScope" :title="dialog.title" width="500px" append-to-body>
-      <el-form ref="dataScopeRef" :model="form" label-width="80px">
+      <el-form :model="form" label-width="80px">
         <el-form-item label="角色名称">
-          <el-input v-model="form.roleName" :disabled="true" />
+          <el-input :model-value="form.roleName" disabled />
         </el-form-item>
         <el-form-item label="权限字符">
-          <el-input v-model="form.roleKey" :disabled="true" />
+          <el-input :model-value="form.roleKey" disabled />
         </el-form-item>
         <el-form-item label="权限范围">
           <el-select v-model="form.dataScope" @change="dataScopeSelectChange">
@@ -166,7 +160,7 @@
         <el-form-item v-show="form.dataScope === '2'" label="数据权限">
           <el-checkbox v-model="deptExpand" @change="handleCheckedTreeExpand($event, 'dept')">展开/折叠</el-checkbox>
           <el-checkbox v-model="deptNodeAll" @change="handleCheckedTreeNodeAll($event, 'dept')">全选/全不选</el-checkbox>
-          <el-checkbox v-model="form.deptCheckStrictly" @change="handleCheckedTreeConnect($event, 'dept')">父子联动</el-checkbox>
+          <el-checkbox v-model="form.deptCheckStrictly">父子联动</el-checkbox>
           <el-tree
             ref="deptRef"
             class="tree-border"
@@ -196,10 +190,11 @@ import { roleMenuTreeselect, treeselect as menuTreeselect } from '@/api/system/m
 import { DeptTreeOption, RoleForm, RoleQuery, RoleVO } from '@/api/system/role/types';
 import { MenuTreeOption, RoleMenuTree } from '@/api/system/menu/types';
 import { toDictRefs } from '@/utils/dict';
+import { maxLength } from '@/utils/validate';
 
 const router = useRouter();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { sys_normal_disable } = toDictRefs((proxy?.useDict('sys_normal_disable') ?? {}) as Record<'sys_normal_disable', DictDataOption[]>);
+const { sys_normal_disable } = toDictRefs(proxy!.useDict('sys_normal_disable') as Record<'sys_normal_disable', DictDataOption[]>);
 
 const roleList = ref<RoleVO[]>();
 const loading = ref(true);
@@ -229,10 +224,18 @@ const dataScopeOptions = ref([
 
 const queryFormRef = ref<ElFormInstance>();
 const roleFormRef = ref<ElFormInstance>();
-const dataScopeRef = ref<ElFormInstance>();
 const menuRef = ref<ElTreeInstance>();
 const deptRef = ref<ElTreeInstance>();
 const treeProps = { label: 'label', children: 'children' } as const;
+type TreeType = 'menu' | 'dept';
+interface TreeOption {
+  id: string | number;
+  children?: TreeOption[];
+}
+const trees: Record<TreeType, { tree: Ref<ElTreeInstance | undefined>; options: Ref<TreeOption[]> }> = {
+  menu: { tree: menuRef, options: menuOptions },
+  dept: { tree: deptRef, options: deptOptions }
+};
 
 const initForm: RoleForm = {
   roleId: undefined,
@@ -258,8 +261,9 @@ const data = reactive<PageData<RoleForm, RoleQuery>>({
     status: ''
   },
   rules: {
-    roleName: [{ required: true, message: '角色名称不能为空', trigger: 'blur' }],
-    roleKey: [{ required: true, message: '权限字符不能为空', trigger: 'blur' }],
+    roleName: [{ required: true, message: '角色名称不能为空', trigger: 'blur' }, maxLength('角色名称', 30)],
+    roleKey: [{ required: true, message: '权限字符不能为空', trigger: 'blur' }, maxLength('权限字符', 100)],
+    remark: [maxLength('备注', 500)],
     roleSort: [{ required: true, message: '角色顺序不能为空', trigger: 'blur' }]
   }
 });
@@ -275,11 +279,12 @@ const dialog = reactive<DialogOption>({
  */
 const getList = () => {
   loading.value = true;
-  listRole(proxy?.addDateRange(queryParams.value, dateRange.value)).then((res) => {
-    roleList.value = res.rows;
-    total.value = res.total;
-    loading.value = false;
-  });
+  listRole(proxy?.addDateRange(queryParams.value, dateRange.value))
+    .then((res) => {
+      roleList.value = res.rows;
+      total.value = res.total;
+    })
+    .finally(() => (loading.value = false));
 };
 
 /**
@@ -307,13 +312,7 @@ const handleDelete = async (row?: RoleVO) => {
 
 /** 导出按钮操作 */
 const handleExport = () => {
-  proxy?.download(
-    'system/role/export',
-    {
-      ...queryParams.value
-    },
-    `role_${new Date().getTime()}.xlsx`
-  );
+  proxy?.download('system/role/export', proxy?.addDateRange({ ...queryParams.value }, dateRange.value), `role_${new Date().getTime()}.xlsx`);
 };
 /** 多选框选中数据 */
 const handleSelectionChange = (selection: RoleVO[]) => {
@@ -344,12 +343,8 @@ const getMenuTreeselect = async () => {
   const res = await menuTreeselect();
   menuOptions.value = res.data;
 };
-/** 所有部门节点数据 */
-const getDeptAllCheckedKeys = (): Array<string | number> => {
-  const checkedKeys = deptRef.value?.getCheckedKeys() || [];
-  const halfCheckedKeys = deptRef.value?.getHalfCheckedKeys() || [];
-  return [...new Set([...checkedKeys, ...halfCheckedKeys])];
-};
+/** 勾选的节点，包括只勾选了部分下级的上级节点 */
+const getAllCheckedKeys = (tree: ElTreeInstance): Array<string | number> => [...tree.getCheckedKeys(), ...tree.getHalfCheckedKeys()];
 /** 重置新增的表单以及其他数据  */
 const reset = () => {
   menuRef.value?.setCheckedKeys([]);
@@ -358,7 +353,7 @@ const reset = () => {
   deptExpand.value = true;
   deptNodeAll.value = false;
   form.value = { ...initForm };
-  roleFormRef.value?.resetFields();
+  roleFormRef.value?.clearValidate();
 };
 
 /** 添加角色 */
@@ -398,44 +393,18 @@ const getRoleDeptTreeSelect = async (roleId: string | number) => {
   return res.data;
 };
 /** 树权限（展开/折叠）*/
-const handleCheckedTreeExpand = (value: boolean, type: string) => {
-  if (type == 'menu') {
-    const treeList = menuOptions.value;
-    for (let i = 0; i < treeList.length; i++) {
-      if (menuRef.value) {
-        menuRef.value.store.nodesMap[treeList[i].id].expanded = value;
-      }
-    }
-  } else if (type == 'dept') {
-    const treeList = deptOptions.value;
-    for (let i = 0; i < treeList.length; i++) {
-      if (deptRef.value) {
-        deptRef.value.store.nodesMap[treeList[i].id].expanded = value;
-      }
-    }
+const handleCheckedTreeExpand = (value: boolean, type: TreeType) => {
+  const { tree, options } = trees[type];
+  for (const { id } of options.value) {
+    tree.value!.store.nodesMap[id].expanded = value;
   }
 };
 /** 树权限（全选/全不选） */
-const handleCheckedTreeNodeAll = (value: boolean, type: string) => {
-  if (type == 'menu') {
-    menuRef.value?.setCheckedNodes(value ? menuOptions.value : []);
-  } else if (type == 'dept') {
-    deptRef.value?.setCheckedNodes(value ? deptOptions.value : []);
-  }
-};
-/** 树权限（父子联动） */
-const handleCheckedTreeConnect = (value: boolean, type: string) => {
-  if (type == 'menu') {
-    form.value.menuCheckStrictly = value;
-  } else if (type == 'dept') {
-    form.value.deptCheckStrictly = value;
-  }
-};
-/** 所有菜单节点数据 */
-const getMenuAllCheckedKeys = (): Array<string | number> => {
-  const checkedKeys = menuRef.value?.getCheckedKeys() || [];
-  const halfCheckedKeys = menuRef.value?.getHalfCheckedKeys() || [];
-  return [...new Set([...checkedKeys, ...halfCheckedKeys])];
+const handleCheckedTreeNodeAll = (value: boolean, type: TreeType) => {
+  const { tree, options } = trees[type];
+  // 父子不联动时，勾选上级不会带上下级，因此逐个列出全部节点
+  const allIds = (nodes: TreeOption[]): Array<string | number> => nodes.flatMap((node) => [node.id, ...allIds(node.children ?? [])]);
+  tree.value!.setCheckedKeys(value ? allIds(options.value) : []);
 };
 /** 提交按钮 */
 const submitForm = () => {
@@ -451,7 +420,7 @@ const submitForm = () => {
         deptCheckStrictly: form.value.deptCheckStrictly,
         remark: form.value.remark,
         dataScope: form.value.dataScope,
-        menuIds: getMenuAllCheckedKeys(),
+        menuIds: getAllCheckedKeys(menuRef.value!),
         deptIds: form.value.deptIds
       };
       payload.roleId ? await updateRole(payload) : await addRole(payload);
@@ -469,7 +438,7 @@ const cancel = () => {
 /** 选择角色权限范围触发 */
 const dataScopeSelectChange = (value: string) => {
   if (value !== '2') {
-    deptRef.value?.setCheckedKeys([]);
+    deptRef.value!.setCheckedKeys([]);
   }
 };
 /** 分配数据权限操作 */
@@ -485,17 +454,14 @@ const handleDataScope = async (row: RoleVO) => {
 };
 /** 提交按钮（数据权限） */
 const submitDataScope = async () => {
-  if (form.value.roleId) {
-    form.value.deptIds = getDeptAllCheckedKeys();
-    await dataScope(form.value);
-    proxy?.$modal.msgSuccess('修改成功');
-    openDataScope.value = false;
-    getList();
-  }
+  form.value.deptIds = getAllCheckedKeys(deptRef.value!);
+  await dataScope(form.value);
+  proxy?.$modal.msgSuccess('修改成功');
+  openDataScope.value = false;
+  getList();
 };
 /** 取消按钮（数据权限）*/
 const cancelDataScope = () => {
-  dataScopeRef.value?.resetFields();
   form.value = { ...initForm };
   openDataScope.value = false;
 };

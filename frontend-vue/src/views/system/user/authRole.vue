@@ -6,12 +6,12 @@
         <el-row :gutter="10">
           <el-col :span="2.5">
             <el-form-item label="用户昵称" prop="nickName">
-              <el-input v-model="form.nickName" disabled />
+              <el-input :model-value="form.nickName" disabled />
             </el-form-item>
           </el-col>
           <el-col :span="2.5">
             <el-form-item label="登录账号" prop="userName">
-              <el-input v-model="form.userName" disabled />
+              <el-input :model-value="form.userName" disabled />
             </el-form-item>
           </el-col>
         </el-row>
@@ -82,8 +82,7 @@ const tableRef = ref<ElTableInstance>();
 /** 单击选中行数据 */
 const clickRow = (row: RoleVO) => {
   if (checkSelectable(row)) {
-    row.flag = !row.flag;
-    tableRef.value?.toggleRowSelection(row, row.flag);
+    tableRef.value?.toggleRowSelection(row);
   }
 };
 /** 多选框选中数据 */
@@ -123,20 +122,14 @@ const submitForm = async () => {
 };
 
 const getList = async () => {
-  const userId = route.params && route.params.userId;
-  if (userId) {
-    loading.value = true;
-    const res = await getAuthRole(userId as string);
-    Object.assign(form.value, res.data.user);
-    Object.assign(roles.value, res.data.roles);
+  try {
+    const res = await getAuthRole(route.params.userId as string);
+    form.value = res.data.user;
+    roles.value = res.data.roles;
     total.value = roles.value.length;
-    await nextTick(() => {
-      roles.value.forEach((row) => {
-        if (row?.flag) {
-          tableRef.value?.toggleRowSelection(row, true);
-        }
-      });
-    });
+    await nextTick();
+    roles.value.filter((row) => row.flag).forEach((row) => tableRef.value?.toggleRowSelection(row, true));
+  } finally {
     loading.value = false;
   }
 };

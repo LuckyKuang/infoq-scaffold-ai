@@ -19,6 +19,7 @@
 <script setup lang="ts">
 import { updateUserPwd } from '@/api/system/user';
 import type { ResetPwdForm } from '@/api/system/user/types';
+import { newPasswordRules } from '@/utils/validate';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const pwdRef = ref<ElFormInstance>();
@@ -39,45 +40,21 @@ const equalToPassword = (_rule: unknown, value: string, callback: ValidatorCallb
 };
 const rules = ref({
   oldPassword: [{ required: true, message: '旧密码不能为空', trigger: 'blur' }],
-  newPassword: [
-    { required: true, message: '新密码不能为空', trigger: 'blur' },
-    {
-      min: 6,
-      max: 20,
-      message: '长度在 6 到 20 个字符',
-      trigger: 'blur'
-    },
-    { pattern: /^[^<>"'|\\]+$/, message: '不能包含非法字符：< > " \' \\ |', trigger: 'blur' }
-  ],
+  newPassword: newPasswordRules,
   confirmPassword: [
     { required: true, message: '确认密码不能为空', trigger: 'blur' },
-    {
-      required: true,
-      validator: equalToPassword,
-      trigger: 'blur'
-    }
+    { validator: equalToPassword, trigger: 'blur' }
   ]
 });
 
 /** 提交按钮 */
 const submit = () => {
-  const form = pwdRef.value;
-  if (!form) {
-    return;
-  }
-  // Element Plus 校验失败会拒绝返回的 Promise；统一吞掉拒绝，避免未处理异常
-  const result = form.validate((valid: boolean) => {
-    if (!valid) {
-      return;
+  pwdRef.value?.validate(async (valid: boolean) => {
+    if (valid) {
+      await updateUserPwd(user.value.oldPassword, user.value.newPassword);
+      proxy?.$modal.msgSuccess('修改成功');
     }
-    void updateUserPwd(user.value.oldPassword, user.value.newPassword).then(
-      () => proxy?.$modal.msgSuccess('修改成功'),
-      () => undefined // 拦截器已提示失败原因
-    );
   });
-  if (result && typeof (result as Promise<boolean>).catch === 'function') {
-    (result as Promise<boolean>).catch(() => undefined);
-  }
 };
 /** 关闭按钮 */
 const close = () => {

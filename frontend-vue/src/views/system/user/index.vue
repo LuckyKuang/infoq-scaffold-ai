@@ -146,7 +146,7 @@
     </el-row>
 
     <!-- 添加或修改用户配置对话框 -->
-    <el-dialog ref="formDialogRef" v-model="dialog.visible" :title="dialog.title" width="600px" append-to-body @close="closeDialog">
+    <el-dialog v-model="dialog.visible" :title="dialog.title" width="600px" append-to-body>
       <el-form ref="userFormRef" :model="form" :rules="rules" label-width="80px">
         <el-row>
           <el-col :span="12">
@@ -238,7 +238,7 @@
         </el-row>
         <el-row>
           <el-col :span="24">
-            <el-form-item label="备注">
+            <el-form-item label="备注" prop="remark">
               <el-input v-model="form.remark" type="textarea" placeholder="请输入内容"></el-input>
             </el-form-item>
           </el-col>
@@ -273,7 +273,7 @@
         <div class="el-upload__text">将文件拖到此处，或<em>点击上传</em></div>
         <template #tip>
           <div class="text-center el-upload__tip">
-            <div class="el-upload__tip"><el-checkbox v-model="upload.updateSupport" />是否更新已经存在的用户数据</div>
+            <div class="el-upload__tip"><el-checkbox v-model="upload.updateSupport">是否更新已经存在的用户数据</el-checkbox></div>
             <span>仅允许导入xls、xlsx格式文件。</span>
             <el-link type="primary" :underline="false" style="font-size: 12px; vertical-align: baseline" @click="importTemplate">下载模板</el-link>
           </div>
@@ -303,11 +303,12 @@ import { optionselect } from '@/api/system/post';
 import { checkPermi } from '@/utils/permission';
 import { useUserStore } from '@/store/modules/user';
 import { toDictRefs } from '@/utils/dict';
+import { maxLength, newPasswordRules } from '@/utils/validate';
 
 const router = useRouter();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_normal_disable, sys_user_sex } = toDictRefs(
-  (proxy?.useDict('sys_normal_disable', 'sys_user_sex') ?? {}) as Record<'sys_normal_disable' | 'sys_user_sex', DictDataOption[]>
+  proxy!.useDict('sys_normal_disable', 'sys_user_sex') as Record<'sys_normal_disable' | 'sys_user_sex', DictDataOption[]>
 );
 const userList = ref<UserVO[]>();
 const loading = ref(true);
@@ -355,7 +356,6 @@ const deptTreeRef = ref<ElTreeInstance>();
 const queryFormRef = ref<ElFormInstance>();
 const userFormRef = ref<ElFormInstance>();
 const uploadRef = ref<ElUploadInstance>();
-const formDialogRef = ref<ElDialogInstance>();
 
 const dialog = reactive<DialogOption>({
   visible: false,
@@ -423,6 +423,7 @@ const initData: PageData<UserForm, UserQuery> = {
         trigger: 'blur'
       }
     ],
+    remark: [maxLength('备注', 500)],
     roleIds: [{ required: true, message: '用户角色不能为空', trigger: 'blur' }]
   }
 };
@@ -431,9 +432,9 @@ const data = reactive<PageData<UserForm, UserQuery>>(initData);
 const { queryParams, form, rules } = toRefs<PageData<UserForm, UserQuery>>(data);
 
 /** 通过条件过滤节点  */
-const filterNode = (value: string, data: { label?: string }) => {
+const filterNode = (value: string, data: { label: string }) => {
   if (!value) return true;
-  return (data.label ?? '').indexOf(value) !== -1;
+  return data.label.indexOf(value) !== -1;
 };
 /** 根据名称筛选部门树 */
 watchEffect(
@@ -448,10 +449,13 @@ watchEffect(
 /** 查询用户列表 */
 const getList = async () => {
   loading.value = true;
-  const res = await api.listUser(proxy?.addDateRange(queryParams.value, dateRange.value));
-  loading.value = false;
-  userList.value = res.rows;
-  total.value = res.total;
+  try {
+    const res = await api.listUser(proxy?.addDateRange(queryParams.value, dateRange.value));
+    userList.value = res.rows;
+    total.value = res.total;
+  } finally {
+    loading.value = false;
+  }
 };
 
 /** 查询部门下拉树结构 */
@@ -462,16 +466,8 @@ const getDeptTree = async () => {
 };
 
 /** 过滤禁用的部门 */
-const filterDisabledDept = (deptList: DeptTreeVO[]) => {
-  return deptList.filter((dept) => {
-    if (dept.disabled) {
-      return false;
-    }
-    if (dept.children && dept.children.length) {
-      dept.children = filterDisabledDept(dept.children);
-    }
-    return true;
-  });
+const filterDisabledDept = (deptList: DeptTreeVO[]): DeptTreeVO[] => {
+  return deptList.filter((dept) => !dept.disabled).map((dept) => ({ ...dept, children: filterDisabledDept(dept.children ?? []) }));
 };
 
 /** 节点单击事件 */
@@ -489,7 +485,6 @@ const handleQuery = () => {
 const resetQuery = () => {
   dateRange.value = ['', ''];
   queryFormRef.value?.resetFields();
-  queryParams.value.pageNum = 1;
   queryParams.value.deptId = undefined;
   deptTreeRef.value?.setCurrentKey(undefined);
   handleQuery();
@@ -513,7 +508,7 @@ const handleStatusChange = async (row: UserVO) => {
     await proxy?.$modal.confirm('确认要"' + text + '""' + row.userName + '"用户吗?');
     await api.changeUserStatus(row.userId, row.status);
     proxy?.$modal.msgSuccess(text + '成功');
-  } catch (err) {
+  } catch {
     row.status = row.status === '0' ? '1' : '0';
   }
 };
@@ -523,6 +518,9 @@ const handleAuthRole = (row: UserVO) => {
   router.push('/system/user-auth/role/' + userId);
 };
 
+const passes = (rule: { min?: number; max?: number; pattern?: RegExp }, value: string) =>
+  rule.pattern ? rule.pattern.test(value) : value.length >= (rule.min ?? 1) && value.length <= (rule.max ?? Infinity);
+
 /** 重置密码按钮操作 */
 const handleResetPwd = async (row: UserVO) => {
   const [err, res] = await to(
@@ -530,13 +528,7 @@ const handleResetPwd = async (row: UserVO) => {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       closeOnClickModal: false,
-      inputPattern: /^.{5,20}$/,
-      inputErrorMessage: '用户密码长度必须介于 5 和 20 之间',
-      inputValidator: (value) => {
-        if (/<|>|"|'|\||\\/.test(value)) {
-          return '不能包含非法字符：< > " \' \\ |';
-        }
-      }
+      inputValidator: (value) => newPasswordRules.find((rule) => !passes(rule, value))?.message ?? true
     })
   );
   if (!err && res) {
@@ -559,13 +551,7 @@ const handleImport = () => {
 };
 /** 导出按钮操作 */
 const handleExport = () => {
-  proxy?.download(
-    'system/user/export',
-    {
-      ...queryParams.value
-    },
-    `user_${new Date().getTime()}.xlsx`
-  );
+  proxy?.download('system/user/export', proxy?.addDateRange({ ...queryParams.value }, dateRange.value), `user_${new Date().getTime()}.xlsx`);
 };
 /** 下载模板操作 */
 const importTemplate = () => {
@@ -612,12 +598,11 @@ function submitFileForm() {
 /** 重置操作表单 */
 const reset = () => {
   form.value = { ...initFormData };
-  userFormRef.value?.resetFields();
+  userFormRef.value?.clearValidate();
 };
 /** 取消按钮 */
 const cancel = () => {
   dialog.visible = false;
-  reset();
 };
 
 /** 新增按钮操作 */
@@ -684,24 +669,6 @@ const submitForm = () => {
   });
 };
 
-/**
- * 关闭用户弹窗
- */
-const closeDialog = () => {
-  dialog.visible = false;
-  resetForm();
-};
-
-/**
- * 重置表单
- */
-const resetForm = () => {
-  userFormRef.value?.resetFields();
-  userFormRef.value?.clearValidate();
-
-  form.value.id = undefined;
-  form.value.status = '1';
-};
 onMounted(() => {
   getDeptTree(); // 初始化部门数据
   getList(); // 初始化列表数据

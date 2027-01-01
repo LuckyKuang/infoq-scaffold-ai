@@ -46,7 +46,6 @@
         :default-expand-all="false"
         lazy
         :load="getChildrenList"
-        :expand-change="expandMenuHandle"
       >
         <el-table-column prop="menuName" label="菜单名称" :show-overflow-tooltip="true" width="160"></el-table-column>
         <el-table-column prop="icon" label="图标" align="center" width="100">
@@ -83,7 +82,7 @@
       </el-table>
     </el-card>
 
-    <el-dialog v-model="dialog.visible" :title="dialog.title" destroy-on-close append-to-bod width="750px">
+    <el-dialog v-model="dialog.visible" :title="dialog.title" destroy-on-close append-to-body width="750px">
       <el-form ref="menuFormRef" :model="form" :rules="rules" label-width="100px">
         <el-row>
           <el-col :span="24">
@@ -255,7 +254,7 @@
             </el-form-item>
           </el-col>
           <el-col v-if="form.visible !== '0'" :span="12">
-            <el-form-item label="激活路径" prop="form.remark">
+            <el-form-item label="激活路径" prop="remark">
               <template #label>
                 <span>
                   <el-tooltip content="隐藏菜单填写默认激活路由，比如激活父菜单的路由 /system/user" placement="top">
@@ -279,7 +278,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="deleteDialog.visible" :title="deleteDialog.title" destroy-on-close append-to-bod width="750px">
+    <el-dialog v-model="deleteDialog.visible" :title="deleteDialog.title" destroy-on-close append-to-body width="750px">
       <el-tree
         ref="menuTreeRef"
         class="tree-border"
@@ -306,6 +305,7 @@ import { addMenu, cascadeDelMenu, delMenu, getMenu, listMenu, updateMenu } from 
 import { MenuForm, MenuQuery, MenuVO } from '@/api/system/menu/types';
 import { MenuTypeEnum } from '@/enums/MenuTypeEnum';
 import { toDictRefs } from '@/utils/dict';
+import { maxLength } from '@/utils/validate';
 
 interface MenuOptionsType {
   menuId: number;
@@ -313,20 +313,15 @@ interface MenuOptionsType {
   children: MenuOptionsType[] | undefined;
 }
 
-interface MenuExpandEntry {
-  row: MenuVO;
-  treeNode: unknown;
-  resolve: (data: MenuVO[]) => void;
-}
-
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_show_hide, sys_normal_disable } = toDictRefs(
-  (proxy?.useDict('sys_show_hide', 'sys_normal_disable') ?? {}) as Record<'sys_show_hide' | 'sys_normal_disable', DictDataOption[]>
+  proxy!.useDict('sys_show_hide', 'sys_normal_disable') as Record<'sys_show_hide' | 'sys_normal_disable', DictDataOption[]>
 );
 
 const menuList = ref<MenuVO[]>([]);
 const menuChildrenListMap = ref<Record<string | number, MenuVO[]>>({});
-const menuExpandMap = ref<Record<string | number, MenuExpandEntry | undefined>>({});
+/** 展开过的菜单：表格会缓存它们的子菜单，列表刷新后需要更新缓存 */
+const loadedMenuIds = new Set<string | number>();
 const loading = ref(true);
 const showSearch = ref(true);
 const menuOptions = ref<MenuOptionsType[]>([]);
@@ -359,9 +354,12 @@ const data = reactive<PageData<MenuForm, MenuQuery>>({
     status: undefined
   },
   rules: {
-    menuName: [{ required: true, message: '菜单名称不能为空', trigger: 'blur' }],
+    menuName: [{ required: true, message: '菜单名称不能为空', trigger: 'blur' }, maxLength('菜单名称', 50)],
     orderNum: [{ required: true, message: '菜单顺序不能为空', trigger: 'blur' }],
-    path: [{ required: true, message: '路由地址不能为空', trigger: 'blur' }]
+    path: [{ required: true, message: '路由地址不能为空', trigger: 'blur' }, maxLength('路由地址', 200)],
+    component: [maxLength('组件路径', 255)],
+    icon: [maxLength('菜单图标', 100)],
+    remark: [maxLength('激活路由', 500)]
   }
 });
 
@@ -369,51 +367,16 @@ const menuTableRef = ref<ElTableInstance>();
 
 const { queryParams, form, rules } = toRefs<PageData<MenuForm, MenuQuery>>(data);
 
-/** 获取子菜单列表 */
-const getChildrenList = async (row: MenuVO, treeNode: unknown, resolve: (data: MenuVO[]) => void) => {
-  menuExpandMap.value[row.menuId] = { row, treeNode, resolve };
-  const children = menuChildrenListMap.value[row.menuId] || [];
-  // 菜单的子菜单清空后关闭展开
-  if (children.length == 0) {
-    // fix: 处理当菜单只有一个子菜单并被删除，需要将父菜单的展开状态关闭
-    menuTableRef.value?.updateKeyChildren(row.menuId, children);
-  }
-  resolve(children);
-};
-
-/** 收起菜单时从menuExpandMap中删除对应菜单id数据 */
-const expandMenuHandle = async (row: MenuVO, expanded: boolean) => {
-  if (!expanded) {
-    menuExpandMap.value[row.menuId] = undefined;
-  }
-};
-
-/** 刷新展开的菜单数据 */
-const refreshLoadTree = (parentId: string | number) => {
-  const entry = menuExpandMap.value[parentId];
-  if (entry) {
-    const { row, treeNode, resolve } = entry;
-    getChildrenList(row, treeNode, resolve);
-    if (row.parentId) {
-      const grandpaMenu = menuExpandMap.value[row.parentId];
-      if (grandpaMenu) {
-        getChildrenList(grandpaMenu.row, grandpaMenu.treeNode, grandpaMenu.resolve);
-      }
-    }
-  }
-};
-
-/** 重新加载所有已展开的菜单的数据 */
-const refreshAllExpandMenuData = () => {
-  for (const menuId in menuExpandMap.value) {
-    refreshLoadTree(menuId);
-  }
+/** 展开菜单时提供子菜单 */
+const getChildrenList = (row: MenuVO, _treeNode: unknown, resolve: (data: MenuVO[]) => void) => {
+  loadedMenuIds.add(row.menuId);
+  resolve(menuChildrenListMap.value[row.menuId]);
 };
 
 /** 查询菜单列表 */
 const getList = async () => {
   loading.value = true;
-  const res = await listMenu(queryParams.value);
+  const res = await listMenu(queryParams.value).finally(() => (loading.value = false));
 
   const tempMap = {};
   // 存储 父菜单:子菜单列表
@@ -434,17 +397,12 @@ const getList = async () => {
   menuChildrenListMap.value = tempMap;
   // 找出所有父ID不在当前菜单ID集合中的菜单项，作为新的顶层菜单
   menuList.value = res.data.filter((menu) => !menuIdSet.has(menu.parentId));
-  // 根据新数据重新加载子菜单数据
-  refreshAllExpandMenuData();
-  loading.value = false;
+  loadedMenuIds.forEach((menuId) => menuTableRef.value?.updateKeyChildren(String(menuId), tempMap[menuId] ?? []));
 };
 /** 查询菜单下拉树结构 */
 const getTreeselect = async () => {
-  menuOptions.value = [];
   const response = await listMenu();
-  const menu: MenuOptionsType = { menuId: 0, menuName: '主类目', children: [] };
-  menu.children = proxy?.handleTree<MenuOptionsType>(response.data, 'menuId');
-  menuOptions.value.push(menu);
+  menuOptions.value = [{ menuId: 0, menuName: '主类目', children: proxy?.handleTree<MenuOptionsType>(response.data, 'menuId') }];
 };
 /** 取消按钮 */
 const cancel = () => {
@@ -454,7 +412,6 @@ const cancel = () => {
 /** 表单重置 */
 const reset = () => {
   form.value = { ...initFormData };
-  menuFormRef.value?.resetFields();
 };
 
 /** 搜索按钮操作 */
@@ -470,7 +427,7 @@ const resetQuery = () => {
 const handleAdd = (row?: MenuVO) => {
   reset();
   getTreeselect();
-  row && row.menuId ? (form.value.parentId = row.menuId) : (form.value.parentId = 0);
+  form.value.parentId = row?.menuId ?? 0;
   dialog.visible = true;
   dialog.title = '添加菜单';
 };
@@ -478,10 +435,8 @@ const handleAdd = (row?: MenuVO) => {
 const handleUpdate = async (row: MenuVO) => {
   reset();
   await getTreeselect();
-  if (row.menuId) {
-    const { data } = await getMenu(row.menuId);
-    form.value = data;
-  }
+  const { data } = await getMenu(row.menuId);
+  form.value = data;
   dialog.visible = true;
   dialog.title = '修改菜单';
 };
@@ -531,21 +486,19 @@ const deleteDialog = reactive<DialogOption>({
 
 /** 级联删除按钮操作 */
 const handleCascadeDelete = () => {
-  menuTreeRef.value?.setCheckedKeys([]);
   getTreeselect();
   deleteDialog.visible = true;
 };
 
 /** 取消按钮 */
 const cancelCascade = () => {
-  menuTreeRef.value?.setCheckedKeys([]);
   deleteDialog.visible = false;
 };
 
 /** 删除提交按钮 */
 const submitDeleteForm = async () => {
-  const menuIds = menuTreeRef.value?.getCheckedKeys() || [];
-  if (menuIds.length <= 0) {
+  const menuIds = menuTreeRef.value!.getCheckedKeys();
+  if (!menuIds.length) {
     proxy?.$modal.msgWarning('请选择要删除的菜单');
     return;
   }

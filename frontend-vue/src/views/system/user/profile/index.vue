@@ -187,14 +187,14 @@ const handleBind = async () => {
 };
 
 const handleUnbind = async () => {
-  if (!unbindTarget.value) return;
-  if (unbindTarget.value.passwordConfirmationRequired && !currentPassword.value) {
+  const { identityId, passwordConfirmationRequired } = unbindTarget.value!;
+  if (passwordConfirmationRequired && !currentPassword.value) {
     ElMessage.warning('请输入当前密码');
     return;
   }
   submitting.value = true;
   try {
-    await unbindProfileOauthIdentity(unbindTarget.value.identityId, currentPassword.value || undefined);
+    await unbindProfileOauthIdentity(identityId, currentPassword.value || undefined);
     unbindDialogVisible.value = false;
     await getOauthIdentities();
   } finally {

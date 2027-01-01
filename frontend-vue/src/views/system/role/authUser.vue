@@ -74,7 +74,7 @@ import { toDictRefs } from '@/utils/dict';
 
 const route = useRoute();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { sys_normal_disable } = toDictRefs((proxy?.useDict('sys_normal_disable') ?? {}) as Record<'sys_normal_disable', DictDataOption[]>);
+const { sys_normal_disable } = toDictRefs(proxy!.useDict('sys_normal_disable') as Record<'sys_normal_disable', DictDataOption[]>);
 
 const userList = ref<UserVO[]>([]);
 const loading = ref(true);
@@ -97,10 +97,13 @@ const queryParams = reactive<UserQuery>({
 /** 查询授权用户列表 */
 const getList = async () => {
   loading.value = true;
-  const res = await allocatedUserList(queryParams);
-  userList.value = res.rows;
-  total.value = res.total;
-  loading.value = false;
+  try {
+    const res = await allocatedUserList(queryParams);
+    userList.value = res.rows;
+    total.value = res.total;
+  } finally {
+    loading.value = false;
+  }
 };
 // 返回按钮
 const handleClose = () => {

@@ -31,7 +31,7 @@ import { delOnline } from '@/api/monitor/online';
 import { toDictRefs } from '@/utils/dict';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { sys_device_type } = toDictRefs((proxy?.useDict('sys_device_type') ?? {}) as Record<'sys_device_type', DictDataOption[]>);
+const { sys_device_type } = toDictRefs(proxy!.useDict('sys_device_type') as Record<'sys_device_type', DictDataOption[]>);
 
 const props = defineProps<{
   devices: Array<Record<string, unknown>>;
@@ -40,15 +40,9 @@ const devices = computed<Array<Record<string, unknown>>>(() => props.devices);
 
 /** 删除按钮操作 */
 const handldDelOnline = async (row: { tokenId: string | number }) => {
-  try {
-    await ElMessageBox.confirm('删除设备后，在该设备登录需要重新进行验证');
-    const res = await delOnline(row.tokenId);
-    if (res.code === 200) {
-      proxy?.$modal.msgSuccess('删除成功');
-      proxy?.$tab.refreshPage();
-    } else {
-      proxy?.$modal.msgError(res.msg);
-    }
-  } catch {}
+  await ElMessageBox.confirm('删除设备后，在该设备登录需要重新进行验证');
+  await delOnline(row.tokenId);
+  proxy?.$modal.msgSuccess('删除成功');
+  proxy?.$tab.refreshPage();
 };
 </script>
