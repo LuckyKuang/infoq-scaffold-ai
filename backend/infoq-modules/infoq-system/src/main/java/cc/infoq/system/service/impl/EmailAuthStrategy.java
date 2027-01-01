@@ -48,8 +48,11 @@ public class EmailAuthStrategy implements AuthStrategy {
         ValidatorUtils.validate(loginBody);
         String email = loginBody.getEmail();
         String emailCode = loginBody.getEmailCode();
-        SysUserVo user = loadUserByEmail(email);
-        loginService.checkLogin(LoginType.EMAIL, user.getUserName(), () -> !authEmailCodeService.validateCode(EmailCodeScene.EMAIL_LOGIN, email, emailCode));
+        SysUserVo user = userMapper.selectVoOne(new LambdaQueryWrapper<SysUser>().eq(SysUser::getEmail, email));
+        // 先校验验证码：只有能收到该邮箱验证码的人才会得知账号不存在或已停用
+        String account = ObjectUtil.isNull(user) ? email : user.getUserName();
+        loginService.checkLogin(LoginType.EMAIL, account, () -> !authEmailCodeService.validateCode(EmailCodeScene.EMAIL_LOGIN, email, emailCode));
+        requireActive(user, email);
         // 此处可根据登录用户的数据不同 自行创建 loginUser 属性不够用继承扩展就行了
         LoginUser loginUser = loginService.buildLoginUser(user);
         loginUser.setClientKey(client.getClientKey());
@@ -66,8 +69,7 @@ public class EmailAuthStrategy implements AuthStrategy {
         return new AuthStrategy.LoginResult(loginVo, loginUser.getUserId());
     }
 
-    private SysUserVo loadUserByEmail(String email) {
-        SysUserVo user = userMapper.selectVoOne(new LambdaQueryWrapper<SysUser>().eq(SysUser::getEmail, email));
+    private void requireActive(SysUserVo user, String email) {
         if (ObjectUtil.isNull(user)) {
             log.info("登录用户：{} 不存在.", email);
             throw new UserException("user.not.exists", email);
@@ -75,7 +77,6 @@ public class EmailAuthStrategy implements AuthStrategy {
             log.info("登录用户：{} 已被停用.", email);
             throw new UserException("user.blocked", email);
         }
-        return user;
     }
 
 }

@@ -203,7 +203,7 @@ class RegistrationTest extends BlackboxCase {
         Api existing = asUser(8201L);
         ok(submit("/auth/forgot-password", reset("alice@example.com", code("forgot_password", "alice@example.com"))));
         assertThat(existing.get("/system/user/getInfo").status()).isEqualTo(401);
-        rejected(login(password("alice", "admin123")), "密码输入错误1次");
+        rejected(login(password("alice", "admin123")), "用户不存在或密码错误");
         ok(login(password("alice", SECRET)));
     }
 

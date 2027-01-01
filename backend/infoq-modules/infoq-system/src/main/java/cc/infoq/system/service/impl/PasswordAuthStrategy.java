@@ -33,6 +33,8 @@ import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.UUID;
+
 /**
  * 密码认证策略
  *
@@ -42,6 +44,11 @@ import org.springframework.stereotype.Service;
 @Service("password" + AuthStrategy.BASE_NAME)
 @AllArgsConstructor
 public class PasswordAuthStrategy implements AuthStrategy {
+
+    /**
+     * 账号不存在时用来比对的摘要，使耗时与真实账号一致
+     */
+    private static final String UNKNOWN_ACCOUNT_PASSWORD = BCrypt.hashpw(UUID.randomUUID().toString());
 
     private final CaptchaProperties captchaProperties;
     private final SysLoginService loginService;
@@ -63,8 +70,14 @@ public class PasswordAuthStrategy implements AuthStrategy {
         if (captchaEnabled) {
             validateCaptcha(username, code, uuid);
         }
-        SysUserVo user = loadUserByUsername(username);
-        loginService.checkLogin(LoginType.PASSWORD, username, () -> !BCrypt.checkpw(password, user.getPassword()));
+        SysUserVo user = userMapper.selectVoOne(new LambdaQueryWrapper<SysUser>().eq(SysUser::getUserName, username));
+        if (ObjectUtil.isNull(user)) {
+            log.info("登录用户：{} 不存在.", username);
+        }
+        // 账号不存在与密码错误的提示、计次和锁定完全一致，不能据此试探账号；密码正确后才告知账号已停用
+        String passwordHash = ObjectUtil.isNull(user) ? UNKNOWN_ACCOUNT_PASSWORD : user.getPassword();
+        loginService.checkLogin(LoginType.PASSWORD, username, () -> !BCrypt.checkpw(password, passwordHash));
+        requireEnabled(user);
         // 构建登录用户信息（包含权限、角色、岗位等上下文）
         LoginUser loginUser = loginService.buildLoginUser(user);
         loginUser.setClientKey(client.getClientKey());
@@ -102,16 +115,11 @@ public class PasswordAuthStrategy implements AuthStrategy {
         }
     }
 
-    private SysUserVo loadUserByUsername(String username) {
-        SysUserVo user = userMapper.selectVoOne(new LambdaQueryWrapper<SysUser>().eq(SysUser::getUserName, username));
-        if (ObjectUtil.isNull(user)) {
-            log.info("登录用户：{} 不存在.", username);
-            throw new UserException("user.not.exists", username);
-        } else if (SystemConstants.DISABLE.equals(user.getStatus())) {
-            log.info("登录用户：{} 已被停用.", username);
-            throw new UserException("user.blocked", username);
+    private void requireEnabled(SysUserVo user) {
+        if (SystemConstants.DISABLE.equals(user.getStatus())) {
+            log.info("登录用户：{} 已被停用.", user.getUserName());
+            throw new UserException("user.blocked", user.getUserName());
         }
-        return user;
     }
 
 }

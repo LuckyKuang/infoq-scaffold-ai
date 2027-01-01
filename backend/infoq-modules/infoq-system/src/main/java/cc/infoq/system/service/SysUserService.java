@@ -6,6 +6,7 @@ import cc.infoq.system.domain.bo.SysUserBo;
 import cc.infoq.system.domain.vo.SysUserExportVo;
 import cc.infoq.system.domain.vo.SysUserVo;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -137,6 +138,13 @@ public interface SysUserService {
      * @param userId 用户id
      */
     void checkUserDataScope(Long userId);
+
+    /**
+     * 校验是否对全部用户都有数据权限
+     *
+     * @param userIds 用户ID列表
+     */
+    void checkUserDataScope(Collection<Long> userIds);
 
     /**
      * 新增用户信息

@@ -165,6 +165,10 @@ public class SysOauthIdentityServiceImpl implements SysOauthIdentityService {
             recordOAuthFailure(profile, "auth.oauth.invite.required");
             throw new ServiceException(MessageUtils.message("auth.oauth.invite.required"));
         }
+        if (!profile.isAccountVerified()) {
+            recordOAuthFailure(profile, "auth.oauth.account.unverified");
+            throw new ServiceException(MessageUtils.message("auth.oauth.account.unverified"));
+        }
         return autoRegistrationService.autoRegisterAndBind(profile);
     }
 

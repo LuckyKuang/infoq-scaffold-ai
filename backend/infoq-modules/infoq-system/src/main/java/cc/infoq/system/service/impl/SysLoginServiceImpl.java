@@ -153,7 +153,7 @@ public class SysLoginServiceImpl implements SysLoginService {
             } else {
                 // 未达到规定错误次数
                 recordLoginInfo(username, loginFail, MessageUtils.message(loginType.getRetryLimitCount(), errorNumber));
-                throw new UserException(loginType.getRetryLimitCount(), errorNumber);
+                throw new UserException(loginType.getLoginFailed(), errorNumber);
             }
         }
 

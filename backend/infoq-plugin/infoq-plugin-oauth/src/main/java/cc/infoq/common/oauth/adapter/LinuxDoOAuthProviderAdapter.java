@@ -22,6 +22,9 @@ public class LinuxDoOAuthProviderAdapter extends AbstractOAuthProviderAdapter {
         Map<String, Object> userInfo = fetchUserInfo(provider, str(token, "access_token"));
         String subject = str(userInfo, "id");
         String email = str(userInfo, "email");
+        // linux.do 账号完成邮箱验证后 active 才为 true，接口没有单独的邮箱验证字段
+        boolean verified = Boolean.TRUE.equals(bool(userInfo, "active"));
+        boolean emailVerified = verified && StringUtils.isNotBlank(email);
         if (StringUtils.isBlank(email) && StringUtils.isNotBlank(subject)) {
             email = "linuxdo-" + subject + "@linuxdo-connect.invalid";
         }
@@ -34,7 +37,8 @@ public class LinuxDoOAuthProviderAdapter extends AbstractOAuthProviderAdapter {
         profile.setUsername(StringUtils.blankToDefault(str(userInfo, "username"), str(userInfo, "login")));
         profile.setNickname(StringUtils.blankToDefault(str(userInfo, "name"), profile.getUsername()));
         profile.setEmail(email);
-        profile.setEmailVerified(Boolean.FALSE);
+        profile.setEmailVerified(emailVerified);
+        profile.setAccountVerified(verified);
         profile.setAvatar(StringUtils.blankToDefault(str(userInfo, "avatar_url"), str(userInfo, "avatar")));
         profile.setRawAttributes(userInfo);
         requireSubject(profile);

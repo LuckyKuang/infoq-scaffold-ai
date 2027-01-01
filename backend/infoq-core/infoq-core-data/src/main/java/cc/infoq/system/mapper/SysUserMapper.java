@@ -13,6 +13,7 @@ import com.baomidou.mybatisplus.core.toolkit.Constants;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -91,17 +92,17 @@ public interface SysUserMapper extends BaseMapperPlus<SysUser, SysUserVo> {
     Page<SysUserVo> selectUnallocatedList(@Param("page") Page<SysUser> page, @Param(Constants.WRAPPER) Wrapper<SysUser> queryWrapper);
 
     /**
-     * 根据用户ID统计用户数量
+     * 统计数据权限范围内的用户数量
      *
-     * @param userId 用户ID
+     * @param userIds 用户ID列表
      * @return 用户数量
      */
     @DataPermission({
         @DataColumn(key = "deptName", value = "dept_id"),
         @DataColumn(key = "userName", value = "create_by")
     })
-    default long countUserById(Long userId) {
-        return this.selectCount(new LambdaQueryWrapper<SysUser>().eq(SysUser::getUserId, userId));
+    default long countUserByIds(Collection<Long> userIds) {
+        return this.selectCount(new LambdaQueryWrapper<SysUser>().in(SysUser::getUserId, userIds));
     }
 
     /**

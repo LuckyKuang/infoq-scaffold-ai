@@ -195,6 +195,7 @@ public class SysRoleController extends BaseController {
     @PutMapping("/authUser/cancel")
     public ApiResult<Void> cancelAuthUser(@Validated(GrantGroup.class) @RequestBody SysUserRole userRole) {
         sysRoleService.checkRoleDataScope(userRole.getRoleId());
+        sysUserService.checkUserDataScope(userRole.getUserId());
         return toAjax(sysRoleService.deleteAuthUser(userRole));
     }
 
@@ -211,6 +212,7 @@ public class SysRoleController extends BaseController {
     public ApiResult<Void> cancelAuthUserAll(@NotNull(message = "角色ID不能为空") Long roleId,
                                              @NotEmpty(message = "用户ID不能为空") Long[] userIds) {
         sysRoleService.checkRoleDataScope(roleId);
+        sysUserService.checkUserDataScope(List.of(userIds));
         return toAjax(sysRoleService.deleteAuthUsers(roleId, userIds));
     }
 
@@ -227,6 +229,7 @@ public class SysRoleController extends BaseController {
     public ApiResult<Void> selectAuthUserAll(@NotNull(message = "角色ID不能为空") Long roleId,
                                              @NotEmpty(message = "用户ID不能为空") Long[] userIds) {
         sysRoleService.checkRoleDataScope(roleId);
+        sysUserService.checkUserDataScope(List.of(userIds));
         return toAjax(sysRoleService.insertAuthUsers(roleId, userIds));
     }
 

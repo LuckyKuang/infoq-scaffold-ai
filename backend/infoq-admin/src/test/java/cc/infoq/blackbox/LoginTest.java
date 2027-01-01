@@ -166,17 +166,39 @@ class LoginTest extends BlackboxCase {
         }
     }
 
+    /** 登录失败不能用来试探账号：不存在、已删除、已停用和密码错误的应答必须完全相同。 */
     @Test
-    void unknownDeletedAndDisabledUsersCannotLogIn() {
-        rejected(login(password("nobody", "admin123")), "您的账号：nobody 不存在");
-        rejected(login(password("removed", "admin123")), "您的账号：removed 不存在");
+    void failedPasswordLoginsNeverRevealWhetherTheAccountExists() {
+        Api.Reply existing = login(password("alice", "wrong-password"));
+        rejected(existing, "用户不存在或密码错误");
+        for (String name : new String[]{"nobody", "removed", "blocked"}) {
+            Api.Reply reply = login(password(name, "wrong-password"));
+            assertThat(reply.text()).as(name).isEqualTo(existing.text());
+            assertThat(reply.status()).as(name).isEqualTo(existing.status());
+        }
+        rejected(login(password("nobody", "admin123")), "用户不存在或密码错误");
+        rejected(login(password("removed", "admin123")), "用户不存在或密码错误");
+    }
+
+    @Test
+    void disabledAccountsAreOnlyExplainedToTheirOwner() {
         rejected(login(password("blocked", "admin123")), "您的账号：blocked 已禁用");
+    }
+
+    @Test
+    void unknownAccountsAreLockedLikeRealOnes() {
+        for (int attempt = 1; attempt <= 4; attempt++) {
+            rejected(login(password("nobody", "wrong-password")), "用户不存在或密码错误");
+        }
+        rejected(login(password("nobody", "wrong-password")), "密码输入错误5次，帐户锁定10分钟");
+        rejected(login(password("nobody", "wrong-password")), "密码输入错误5次，帐户锁定10分钟");
     }
 
     @Test
     void fiveWrongPasswordsLockTheAccountForTenMinutes() {
         for (int attempt = 1; attempt <= 4; attempt++) {
-            rejected(login(password("alice", "wrong-password")), "密码输入错误" + attempt + "次");
+            rejected(login(password("alice", "wrong-password")), "用户不存在或密码错误");
+            assertThat(loginLogs("alice", "1", "密码输入错误" + attempt + "次")).as("administrators still see the count").isEqualTo(1);
         }
         rejected(login(password("alice", "wrong-password")), "密码输入错误5次，帐户锁定10分钟");
         rejected(login(password("alice", "admin123")), "密码输入错误5次，帐户锁定10分钟");
@@ -191,7 +213,7 @@ class LoginTest extends BlackboxCase {
         for (int round = 0; round < 2; round++) {
             for (int attempt = 1; attempt <= 4; attempt++) {
                 redis.advance(Duration.ofSeconds(10));
-                rejected(login(password("alice", "wrong-password")), "密码输入错误" + attempt + "次");
+                rejected(login(password("alice", "wrong-password")), "用户不存在或密码错误");
             }
             redis.advance(Duration.ofSeconds(61));
             ok(login(password("alice", "admin123")));
@@ -264,7 +286,7 @@ class LoginTest extends BlackboxCase {
         Map<String, Object> body = password("alice", "wrong-password");
         Api.Reply reply = anonymous.header("x-client-key", "k".repeat(300)).header("x-device-type", "d".repeat(300)).header("User-Agent", "Mozilla/5.0 " + "x".repeat(2000))
             .encrypted().post("/auth/login", body);
-        rejected(reply, "密码输入错误1次");
+        rejected(reply, "用户不存在或密码错误");
         assertThat(loginLogs("alice", "1", "密码输入错误1次")).isEqualTo(1);
     }
 
@@ -298,10 +320,29 @@ class LoginTest extends BlackboxCase {
         code = emailCode("alice@example.com");
         redis.advance(Duration.ofMinutes(2).plusSeconds(1));
         rejected(login(email("alice@example.com", code)), "验证码已失效");
-        rejected(login(email("nobody@example.com", "1234")), "nobody@example.com 不存在");
-        rejected(login(email("blocked@example.com", "1234")), "blocked@example.com 已禁用");
+        rejected(login(email("nobody@example.com", "1234")), "验证码已失效");
+        rejected(login(email("blocked@example.com", "1234")), "验证码已失效");
         rejected(login(email("not-an-email", "1234")), "邮箱格式错误");
         rejected(login(email("", "1234")), "邮箱不能为空");
+    }
+
+    /** 只有收得到验证码的邮箱主人才会得知账号不存在或已停用，其他人看到的应答与真实账号相同。 */
+    @Test
+    void emailLoginOnlyExplainsTheAccountToTheMailboxOwner() {
+        String unknown = emailCode("nobody@example.com");
+        String blocked = emailCode("blocked@example.com");
+        rejected(login(email("nobody@example.com", unknown)), "nobody@example.com 不存在");
+        rejected(login(email("blocked@example.com", blocked)), "blocked@example.com 已禁用");
+        redis.advance(Duration.ofSeconds(61));
+        String real = login(email("alice@example.com", wrong(emailCode("alice@example.com")))).text();
+        assertThat(real).contains("邮箱验证码输入错误1次");
+        for (String address : new String[]{"nobody@example.com", "blocked@example.com"}) {
+            assertThat(login(email(address, wrong(emailCode(address)))).text()).as(address).isEqualTo(real);
+        }
+    }
+
+    private static String wrong(String code) {
+        return "0000".equals(code) ? "1111" : "0000";
     }
 
     @Test

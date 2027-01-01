@@ -133,7 +133,7 @@ class MapperDefaultMethodTest {
     }
 
     @Test
-    @DisplayName("SysUserMapper.countUserById/selectUserList: should delegate to selectCount/selectVoList")
+    @DisplayName("SysUserMapper.countUserByIds/selectUserList: should delegate to selectCount/selectVoList")
     void sysUserMapperDefaultMethodsShouldDelegate() {
         SysUserMapper mapper = mock(SysUserMapper.class, withSettings().defaultAnswer(CALLS_REAL_METHODS));
         List<SysUserVo> users = List.of(new SysUserVo());
@@ -141,7 +141,7 @@ class MapperDefaultMethodTest {
         when(mapper.selectCount(anyLambdaQueryWrapper())).thenReturn(1L);
         doReturn(users).when(mapper).selectVoList(anyWrapper());
 
-        long count = mapper.countUserById(100L);
+        long count = mapper.countUserByIds(List.of(100L));
         List<SysUserVo> result = mapper.selectUserList(wrapper);
 
         assertEquals(1L, count);

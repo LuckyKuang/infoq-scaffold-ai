@@ -11,4 +11,7 @@ public interface SysMessageRecipientMapper extends BaseMapperPlus<SysMessageReci
     Page<SysMessageRecipientVo> selectMessagePage(@Param("page") Page<SysMessageRecipientVo> page,
                                                    @Param("userId") Long userId,
                                                    @Param("query") SysMessageQueryBo query);
+
+    /** 未读数与消息列表使用同一范围：不含已删除和已过期的消息。 */
+    long countUnread(@Param("userId") Long userId);
 }

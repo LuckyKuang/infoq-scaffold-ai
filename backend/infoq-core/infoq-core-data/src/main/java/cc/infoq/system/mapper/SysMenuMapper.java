@@ -23,7 +23,7 @@ public interface SysMenuMapper extends BaseMapperPlus<SysMenu, SysMenuVo> {
     List<Long> selectMenuIdsByUserId(@Param("userId") Long userId);
 
     /**
-     * 根据用户ID查询权限
+     * 根据用户ID查询权限，停用的菜单及其全部下级不提供权限
      *
      * @param userId 用户ID
      * @return 权限列表
@@ -31,12 +31,20 @@ public interface SysMenuMapper extends BaseMapperPlus<SysMenu, SysMenuVo> {
     Set<String> selectMenuPermsByUserId(@Param("userId") Long userId);
 
     /**
-     * 根据角色ID查询权限
+     * 根据角色ID查询权限，停用的菜单及其全部下级不提供权限
      *
      * @param roleId 角色ID
      * @return 权限列表
      */
     Set<String> selectMenuPermsByRoleId(@Param("roleId") Long roleId);
+
+    /**
+     * 查询分配了指定菜单或其任一下级的角色
+     *
+     * @param menuId 菜单ID
+     * @return 角色ID列表
+     */
+    List<Long> selectRoleIdsByMenuTree(@Param("menuId") Long menuId);
 
     /**
      * 根据用户ID查询菜单

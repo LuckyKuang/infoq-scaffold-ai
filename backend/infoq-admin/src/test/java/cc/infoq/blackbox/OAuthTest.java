@@ -331,18 +331,40 @@ class OAuthTest extends BlackboxCase {
     @Test
     void linuxDoProfileVariantsAreUnderstood() {
         openRegistration();
-        platform.answer("/user", "{\"id\":7,\"username\":\"penguin\",\"avatar_url\":\"http://avatar/7\"}");
+        platform.answer("/user", "{\"id\":7,\"active\":true,\"username\":\"penguin\",\"avatar_url\":\"http://avatar/7\"}");
         ok(exchange(anonymous, ticket("linuxdo")));
         assertThat(registered("7")).containsEntry("nick_name", "penguin").containsEntry("email", "linuxdo-7@linuxdo-connect.invalid");
-        platform.answer("/user", "{\"id\":8,\"login\":\"tux\",\"name\":\"Tux\",\"email\":\"tux@example.com\",\"avatar\":\"http://avatar/8\"}");
+        assertThat(value("select email_verified from sys_oauth_identity where provider_subject = '7'", String.class)).isEqualTo("N");
+        platform.answer("/user", "{\"id\":8,\"active\":true,\"login\":\"tux\",\"name\":\"Tux\",\"email\":\"tux@example.com\",\"avatar\":\"http://avatar/8\"}");
         ok(exchange(anonymous, ticket("linuxdo")));
         assertThat(registered("8")).containsEntry("nick_name", "Tux").containsEntry("email", "tux@example.com");
-        assertThat(row("select * from sys_oauth_identity where provider_subject = '8'")).containsEntry("provider_username", "tux").containsEntry("provider_avatar", "http://avatar/8").containsEntry("email_verified", "N")
+        assertThat(row("select * from sys_oauth_identity where provider_subject = '8'")).containsEntry("provider_username", "tux").containsEntry("provider_avatar", "http://avatar/8").containsEntry("email_verified", "Y")
             .containsEntry("open_id", "8").containsEntry("status", "0").containsEntry("del_flag", "0")
             .hasEntrySatisfying("last_login_time", time -> assertThat(time).isNotNull())
-            .hasEntrySatisfying("metadata_json", metadata -> assertThat(new String((byte[]) metadata, java.nio.charset.StandardCharsets.UTF_8)).contains("tux"));
+            .hasEntrySatisfying("metadata_json", metadata -> assertThat(metadata instanceof byte[] json ? new String(json, StandardCharsets.UTF_8) : metadata.toString()).contains("tux"));
         platform.answer("/user", "{\"username\":\"nobody\"}");
         failed(callback("linuxdo", state("linuxdo")));
+    }
+
+    /** linux.do 未认证（active 不为 true）的账号不能注册，也不能占用它声称的邮箱。 */
+    @ParameterizedTest
+    @ValueSource(strings = {"\"active\":false,", "\"active\":null,", "\"active\":\"\",", ""})
+    void unverifiedLinuxDoAccountsCannotRegister(String active) {
+        openRegistration();
+        for (String email : List.of("", ",\"email\":\"tux@example.com\"")) {
+            platform.answer("/user", "{" + active + "\"id\":9,\"username\":\"tux\"" + email + "}");
+            failed(callback("linuxdo", state("linuxdo")));
+        }
+        assertThat(count("select count(*) from sys_oauth_identity")).isZero();
+        assertThat(count("select count(*) from sys_user where user_name like 'oauth_%' or email = 'tux@example.com'")).isZero();
+        assertThat(loginLogs("oauth:linuxdo", "1", "第三方账号未通过平台认证")).isEqualTo(2);
+    }
+
+    @Test
+    void linuxDoVerificationOnlyAppliesToRegistration() {
+        identity(3, 8301L, "linuxdo", "9", "0");
+        platform.answer("/user", "{\"id\":9,\"active\":false,\"username\":\"tux\"}");
+        assertThat(loggedIn(exchange(anonymous, ticket("linuxdo"))).get("/system/user/getInfo").data().path("user").path("userName").asString()).isEqualTo("alice");
     }
 
     private Api.Reply bind(Api user, String provider) {

@@ -4,6 +4,7 @@ import cc.infoq.common.constant.Constants;
 import cc.infoq.common.constant.SystemConstants;
 import cc.infoq.common.exception.ServiceException;
 import cc.infoq.common.security.auth.LoginUserContext;
+import cc.infoq.common.security.auth.SecurityTokenService;
 import cc.infoq.common.utils.MapstructUtils;
 import cc.infoq.common.utils.StreamUtils;
 import cc.infoq.common.utils.StringUtils;
@@ -47,6 +48,7 @@ public class SysMenuServiceImpl implements SysMenuService {
     private final SysMenuMapper sysMenuMapper;
     private final SysRoleMapper sysRoleMapper;
     private final SysRoleMenuMapper sysRoleMenuMapper;
+    private final SecurityTokenService securityTokenService;
 
     /**
      * 根据用户查询系统菜单列表
@@ -293,10 +295,25 @@ public class SysMenuServiceImpl implements SysMenuService {
      * @return 结果
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public int updateMenu(SysMenuBo bo) {
         checkParentIsNotDescendant(bo);
+        SysMenu existing = sysMenuMapper.selectById(bo.getMenuId());
         SysMenu menu = MapstructUtils.convert(bo, SysMenu.class);
-        return sysMenuMapper.updateById(menu);
+        int rows = sysMenuMapper.updateById(menu);
+        if (rows > 0 && SystemConstants.DISABLE.equals(menu.getStatus()) && !SystemConstants.DISABLE.equals(existing.getStatus())) {
+            revokeSessionsGrantedByMenu(menu.getMenuId());
+        }
+        return rows;
+    }
+
+    /**
+     * 会话保存了登录时的权限，菜单停用后必须撤销受影响角色的会话才能立即生效；超级管理员的权限不来自菜单
+     */
+    private void revokeSessionsGrantedByMenu(Long menuId) {
+        sysMenuMapper.selectRoleIdsByMenuTree(menuId).stream()
+            .filter(roleId -> !SystemConstants.SUPER_ADMIN_ID.equals(roleId))
+            .forEach(securityTokenService::revokeByRoleId);
     }
 
     /**

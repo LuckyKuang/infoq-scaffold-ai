@@ -125,6 +125,25 @@ class NoticeAndMessageTest extends BlackboxCase {
     }
 
     @Test
+    void closedNoticesAreStoredWithoutNotifyingAnyone() {
+        ok(admin.post("/system/notice", with(draft, "noticeTitle", "草稿", "status", "1")));
+        assertThat(row("select status from sys_notice where notice_title = '草稿'")).containsEntry("status", "1");
+        assertThat(count("select count(*) from sys_message")).isZero();
+        assertThat(count("select count(*) from sys_message_recipient")).isZero();
+        assertThat(alice.get("/system/message/unread-count").data().asLong()).isZero();
+    }
+
+    @Test
+    void expiredMessagesAreNotCountedAsUnread() {
+        for (int i = 1; i <= 4; i++) {
+            jdbc.update("insert into sys_message(message_id, message_type, message_level, title, source, create_time, expire_time) values (?, '1', 'info', ?, 't', now(), ?)",
+                i, "m" + i, i == 1 ? null : LocalDateTime.now().plusDays(i == 2 ? 1 : -1));
+            jdbc.update("insert into sys_message_recipient(recipient_id, message_id, user_id, read_time) values (?, ?, 7001, null)", i, i);
+        }
+        assertThat(alice.get("/system/message/unread-count").data().asLong()).isEqualTo(2).isEqualTo(alice.get("/system/message/list?readStatus=unread").total());
+    }
+
+    @Test
     void noticeMaintenance() {
         publish("停机通知");
         Long id = value("select notice_id from sys_notice where notice_title = '停机通知'", Long.class);

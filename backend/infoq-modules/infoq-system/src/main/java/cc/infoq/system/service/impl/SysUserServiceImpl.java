@@ -303,10 +303,21 @@ public class SysUserServiceImpl implements SysUserService, UserService {
         if (ObjectUtil.isNull(userId)) {
             return;
         }
+        checkUserDataScope(Set.of(userId));
+    }
+
+    /**
+     * 校验是否对全部用户都有数据权限
+     *
+     * @param userIds 用户ID列表
+     */
+    @Override
+    public void checkUserDataScope(Collection<Long> userIds) {
         if (LoginUserContext.isSuperAdmin()) {
             return;
         }
-        if (sysUserMapper.countUserById(userId) == 0) {
+        Set<Long> distinctIds = new HashSet<>(userIds);
+        if (sysUserMapper.countUserByIds(distinctIds) != distinctIds.size()) {
             throw new ServiceException("没有权限访问用户数据！");
         }
     }

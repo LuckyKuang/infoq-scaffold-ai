@@ -240,10 +240,22 @@ class FileStorageTest extends BlackboxCase {
 
     @Test
     void editingTheDefaultConfigAppliesToTheNextUpload() {
-        ok(admin.put("/resource/oss/config", with(draft, "ossConfigId", 1, "configKey", "renamed", "endpoint", storage.endpoint(), "bucketName", "moved", "prefix", "docs")));
+        ok(admin.put("/resource/oss/config", with(draft, "ossConfigId", 1, "configKey", "minio", "endpoint", storage.endpoint(), "bucketName", "moved", "prefix", "docs")));
         long id = uploaded("a.txt", "x");
-        assertThat(row("select service, url from sys_oss where oss_id = ?", id)).containsEntry("service", "renamed")
+        assertThat(row("select service, url from sys_oss where oss_id = ?", id)).containsEntry("service", "minio")
             .hasEntrySatisfying("url", url -> assertThat((String) url).contains("/moved/docs/"));
+    }
+
+    /** 文件只记录配置 key：改名会让历史文件再也找不到存储位置。 */
+    @Test
+    void configKeysCannotBeChangedOnceCreated() {
+        long file = uploaded("a.txt", "x");
+        for (String key : List.of("renamed", "MINIO", "qiniu")) {
+            rejected(admin.put("/resource/oss/config", with(draft, "ossConfigId", 1, "configKey", key, "bucketName", "moved")), "配置key创建后不可修改");
+        }
+        assertThat(row("select config_key, bucket_name from sys_oss_config where oss_config_id = 1")).containsEntry("config_key", "minio")
+            .hasEntrySatisfying("bucket_name", bucket -> assertThat(bucket).isNotEqualTo("moved"));
+        ok(admin.get("/resource/oss/listByIds/" + file));
     }
 
     @Test
@@ -265,7 +277,6 @@ class FileStorageTest extends BlackboxCase {
     @Test
     void configValidation() {
         rejected(admin.post("/resource/oss/config", with(draft, "configKey", "minio")), "配置key已存在");
-        rejected(admin.put("/resource/oss/config", with(draft, "ossConfigId", 2, "configKey", "minio")), "配置key已存在");
         rejected(admin.put("/resource/oss/config", with(draft, "ossConfigId", 999)), "OSS配置不存在");
         rejected(admin.post("/resource/oss/config", with(draft, "configKey", "a")), "长度必须介于2和20");
         rejected(admin.post("/resource/oss/config", with(draft, "configKey", "k".repeat(21))), "长度必须介于2和20");

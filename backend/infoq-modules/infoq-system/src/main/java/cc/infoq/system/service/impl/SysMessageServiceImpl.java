@@ -67,8 +67,7 @@ public class SysMessageServiceImpl implements SysMessageService {
 
     @Override
     public long countUnread(Long userId) {
-        return recipientMapper.selectCount(new LambdaQueryWrapper<SysMessageRecipient>().eq(SysMessageRecipient::getUserId, userId)
-            .isNull(SysMessageRecipient::getReadTime).isNull(SysMessageRecipient::getDeleteTime));
+        return recipientMapper.countUnread(userId);
     }
 
     @Override

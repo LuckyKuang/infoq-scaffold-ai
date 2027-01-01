@@ -190,6 +190,76 @@ class MenuManagementTest extends BlackboxCase {
         assertThat(asUser(4002L).get("/system/menu/getRouters").data().size()).isZero();
     }
 
+    private final Map<String, Object> userMenu = with(Map.of(), "menuId", 100, "parentId", 1, "menuName", "用户管理", "orderNum", 1, "path", "user",
+        "component", "system/user/index", "isFrame", "1", "isCache", "0", "menuType", "C", "visible", "0", "perms", "system:user:list");
+
+    private List<String> permissions(long user) {
+        return asUser(user).get("/system/user/getInfo").data().path("permissions").valueStream().map(JsonNode::asString).toList();
+    }
+
+    /** 停用菜单等于收回它和全部下级提供的接口权限，已登录的人也不例外。 */
+    @Test
+    void disablingAMenuWithdrawsItsPermissionsImmediately() {
+        accounts.role(4007L, "grants", "1", "system:user:list", "system:user:add", "system:post:list");
+        accounts.user(4007L, "grants", 103L, 4007L);
+        accounts.role(4008L, "buttons", "1", "system:user:add", "system:post:list");
+        accounts.user(4008L, "buttons", 103L, 4008L);
+        accounts.role(4009L, "posts", "1", "system:post:list");
+        accounts.user(4009L, "posts", 103L, 4009L);
+        Api granted = asUser(4007L);
+        Api button = asUser(4008L);
+        Api unrelated = asUser(4009L);
+        jdbc.update("insert into sys_role_menu(role_id, menu_id) values (1, 100)");
+        ok(granted.get("/system/user/list"));
+
+        ok(admin.put("/system/menu", with(userMenu, "status", "1")));
+        assertThat(granted.get("/system/user/list").status()).isEqualTo(401);
+        assertThat(button.get("/system/user/getInfo").status()).as("only holds a button below the menu").isEqualTo(401);
+        ok(unrelated.get("/system/post/list"));
+        ok(admin.get("/system/user/list"));
+        assertThat(asUser(4007L).get("/system/user/list").status()).isEqualTo(403);
+        assertThat(permissions(4007L)).containsExactly("system:post:list");
+        assertThat(permissions(4008L)).containsExactly("system:post:list");
+        assertThat(menus.selectMenuPermsByRoleId(4007L)).containsExactly("system:post:list");
+
+        Api again = asUser(4007L);
+        ok(admin.put("/system/menu", with(userMenu, "status", "1", "orderNum", 2)));
+        ok(again.get("/system/post/list"));
+        ok(admin.put("/system/menu", with(userMenu, "status", "0")));
+        ok(again.get("/system/post/list"));
+        assertThat(permissions(4007L)).containsExactlyInAnyOrder("system:user:list", "system:user:add", "system:post:list");
+    }
+
+    @Test
+    void disabledDirectoriesWithdrawEverythingBelowThem() {
+        accounts.role(4007L, "grants", "1", "system:user:add", "monitor:operLog:list", "monitor:online:list");
+        accounts.user(4007L, "grants", 103L, 4007L);
+        jdbc.update("update sys_menu set status = '1' where menu_id = 1");
+        assertThat(permissions(4007L)).containsExactly("monitor:online:list");
+        assertThat(asUser(4007L).get("/monitor/operLog/list").status()).isEqualTo(403);
+    }
+
+    @Test
+    void aPermissionSurvivesWhileAnotherEnabledMenuStillGrantsIt() {
+        accounts.role(4007L, "grants", "1", "system:user:list", "system:post:list");
+        accounts.user(4007L, "grants", 103L, 4007L);
+        jdbc.update("update sys_menu set perms = 'system:user:list' where menu_id = 104");
+        ok(admin.put("/system/menu", with(userMenu, "status", "1")));
+        assertThat(permissions(4007L)).containsExactly("system:user:list");
+    }
+
+    @Test
+    void aMenuStaysEnabledWhenExistingSessionsCannotBeEnded() {
+        accounts.role(4007L, "grants", "1", "system:user:list");
+        accounts.user(4007L, "grants", 103L, 4007L);
+        Api granted = asUser(4007L);
+        redis.failKeys(cc.infoq.common.security.auth.SecurityAuthNames.TOKEN_ROLE_INDEX_KEY_PREFIX);
+        assertThat(admin.put("/system/menu", with(userMenu, "status", "1")).code()).isEqualTo(503);
+        redis.recover();
+        assertThat(value("select status from sys_menu where menu_id = 100", String.class)).isEqualTo("0");
+        ok(granted.get("/system/user/list"));
+    }
+
     @Test
     void deleteIsBlockedByChildrenAndRoleGrants() {
         rejected(admin.delete("/system/menu/100"), "存在子菜单,不允许删除");

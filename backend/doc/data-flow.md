@@ -412,7 +412,7 @@ OptionalSseHelper.publishToUsers(List.of(userId), welcomeMessage)
 
 ## 10. 持久化消息盒子与提交后 Push
 
-公告创建成功后，`SysNoticeServiceImpl` 在同一 MySQL 事务内调用 `SysMessageService.publishSystemNotice(...)`：一次查询所有正常用户、一次批量插入接收人记录，再发布事务事件。消息正文保存在 `sys_message`，每个用户的已读和软删除状态保存在 `sys_message_recipient`；`/system/message/*` 始终从当前认证用户推导范围，不能接受前端提供的 user ID。
+状态为正常的公告创建成功后（关闭状态只保存，不提醒），`SysNoticeServiceImpl` 在同一 MySQL 事务内调用 `SysMessageService.publishSystemNotice(...)`：一次查询所有正常用户、一次批量插入接收人记录，再发布事务事件。消息正文保存在 `sys_message`，每个用户的已读和软删除状态保存在 `sys_message_recipient`；`/system/message/*` 始终从当前认证用户推导范围，不能接受前端提供的 user ID。
 
 ```text
 POST /system/notice

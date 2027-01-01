@@ -1,5 +1,6 @@
 package cc.infoq.system.service.impl;
 
+import cc.infoq.common.constant.SystemConstants;
 import cc.infoq.common.mybatis.core.page.PageQuery;
 import cc.infoq.common.mybatis.core.page.TableDataInfo;
 import cc.infoq.common.utils.MapstructUtils;
@@ -97,7 +98,8 @@ public class SysNoticeServiceImpl implements SysNoticeService {
     public int insertNotice(SysNoticeBo bo) {
         SysNotice notice = MapstructUtils.convert(bo, SysNotice.class);
         int rows = sysNoticeMapper.insert(notice);
-        if (rows > 0) {
+        // 关闭状态的公告只保存，不提醒用户
+        if (rows > 0 && !SystemConstants.DISABLE.equals(notice.getStatus())) {
             sysMessageService.publishSystemNotice(notice.getNoticeTitle(), notice.getNoticeContent(), notice.getNoticeType(), "notice:" + notice.getNoticeId());
         }
         return rows;

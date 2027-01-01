@@ -11,7 +11,6 @@ import cc.infoq.common.oss.properties.OssProperties;
 import cc.infoq.common.redis.utils.CacheUtils;
 import cc.infoq.common.redis.utils.RedisUtils;
 import cc.infoq.common.utils.MapstructUtils;
-import cc.infoq.common.utils.ObjectUtils;
 import cc.infoq.common.utils.StringUtils;
 import cc.infoq.system.domain.bo.SysOssConfigBo;
 import cc.infoq.system.domain.entity.SysOssConfig;
@@ -85,7 +84,9 @@ public class SysOssConfigServiceImpl implements SysOssConfigService {
     @Override
     public Boolean insertByBo(SysOssConfigBo bo) {
         SysOssConfig config = MapstructUtils.convert(bo, SysOssConfig.class);
-        validEntityBeforeSave(config);
+        if (sysOssConfigMapper.exists(new LambdaQueryWrapper<SysOssConfig>().eq(SysOssConfig::getConfigKey, config.getConfigKey()))) {
+            throw new ServiceException("操作配置'{}'失败, 配置key已存在!", config.getConfigKey());
+        }
         // 默认配置只能通过 updateOssConfigStatus 切换，避免同时存在多个默认配置
         config.setStatus(SystemConstants.DISABLE);
         boolean flag = sysOssConfigMapper.insert(config) > 0;
@@ -100,10 +101,12 @@ public class SysOssConfigServiceImpl implements SysOssConfigService {
     @Override
     public Boolean updateByBo(SysOssConfigBo bo) {
         SysOssConfig config = MapstructUtils.convert(bo, SysOssConfig.class);
-        validEntityBeforeSave(config);
         SysOssConfig existing = sysOssConfigMapper.selectById(config.getOssConfigId());
         if (ObjectUtil.isNull(existing)) {
             throw new ServiceException("OSS配置不存在");
+        }
+        if (!StringUtils.equals(existing.getConfigKey(), config.getConfigKey())) {
+            throw new ServiceException("配置key创建后不可修改，已上传的文件依赖它查找存储配置");
         }
         // 默认配置只能通过 updateOssConfigStatus 切换，编辑时保持原状态
         config.setStatus(existing.getStatus());
@@ -115,27 +118,11 @@ public class SysOssConfigServiceImpl implements SysOssConfigService {
         luw.eq(SysOssConfig::getOssConfigId, config.getOssConfigId());
         boolean flag = sysOssConfigMapper.update(config, luw) > 0;
         if (flag) {
-            if (!StringUtils.equals(existing.getConfigKey(), config.getConfigKey())) {
-                CacheUtils.evict(CacheNames.SYS_OSS_CONFIG, existing.getConfigKey());
-                if (SystemConstants.NORMAL.equals(existing.getStatus())) {
-                    RedisUtils.setCacheObject(OssConstant.DEFAULT_CONFIG_KEY, config.getConfigKey());
-                }
-            }
             // 从数据库查询完整的数据做缓存
             config = sysOssConfigMapper.selectById(config.getOssConfigId());
             putConfigCache(config);
         }
         return flag;
-    }
-
-    /**
-     * 保存前的数据校验
-     */
-    private void validEntityBeforeSave(SysOssConfig entity) {
-        if (StringUtils.isNotEmpty(entity.getConfigKey())
-            && !checkConfigKeyUnique(entity)) {
-            throw new ServiceException("操作配置'{}'失败, 配置key已存在!", entity.getConfigKey());
-        }
     }
 
     @Override
@@ -155,20 +142,6 @@ public class SysOssConfigServiceImpl implements SysOssConfigService {
                 CacheUtils.evict(CacheNames.SYS_OSS_CONFIG, sysOssConfig.getConfigKey()));
         }
         return flag;
-    }
-
-    /**
-     * 判断configKey是否唯一
-     */
-    private boolean checkConfigKeyUnique(SysOssConfig sysOssConfig) {
-        long ossConfigId = ObjectUtils.notNull(sysOssConfig.getOssConfigId(), -1L);
-        SysOssConfig info = sysOssConfigMapper.selectOne(new LambdaQueryWrapper<SysOssConfig>()
-            .select(SysOssConfig::getOssConfigId, SysOssConfig::getConfigKey)
-            .eq(SysOssConfig::getConfigKey, sysOssConfig.getConfigKey()));
-        if (ObjectUtil.isNotNull(info) && info.getOssConfigId() != ossConfigId) {
-            return false;
-        }
-        return true;
     }
 
     /**

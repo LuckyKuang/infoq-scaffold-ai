@@ -56,9 +56,10 @@ class WriteFailureTest extends BlackboxCase {
         rejected(lost("SysConfigMapper.update", "PUT", "/system/config/updateByKey", Map.of("configKey", "sys.index.skinName", "configValue", "skin-blue")), "操作失败");
         assertThat(admin.get("/system/config/configKey/sys.index.skinName").data().asString()).isEqualTo("skin-purple");
         rejected(lost("SysConfigMapper.updateById", "PUT", "/system/config/reorder", List.of(Map.of("configId", 1, "groupKey", "theme", "displayOrder", 1))), "配置排序更新失败");
-        rejected(lost("SysOssConfigMapper.update", "PUT", "/resource/oss/config", with(OSS, "ossConfigId", 1, "configKey", "renamed")), "操作失败");
+        rejected(lost("SysOssConfigMapper.update", "PUT", "/resource/oss/config", with(OSS, "ossConfigId", 1, "configKey", "minio", "bucketName", "moved")), "操作失败");
         rejected(lost("SysOssConfigMapper.update", "PUT", "/resource/oss/config/changeStatus", Map.of("ossConfigId", 2, "status", "0")), "操作失败");
-        assertThat(admin.get("/resource/oss/config/1").data().path("configKey").asString()).isEqualTo("minio");
+        assertThat(admin.get("/resource/oss/config/1").data().path("bucketName").asString()).isNotEqualTo("moved");
+        assertThat(cc.infoq.common.redis.utils.CacheUtils.get(cc.infoq.common.constant.CacheNames.SYS_OSS_CONFIG, "minio", String.class)).contains("bucketName").doesNotContain("moved");
     }
 
     @Test

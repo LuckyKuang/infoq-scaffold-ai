@@ -295,6 +295,23 @@ class RoleManagementTest extends BlackboxCase {
     }
 
     @Test
+    void userAssignmentRequiresAccessToEveryUser() {
+        jdbc.update("update sys_role set create_dept = 104 where role_id = ?", SALES);
+        Api scoped = anonymous.bearer(accounts.tokenScoped("3", 104L, "system:role:edit"));
+        String both = "&userIds=" + OTHER + "," + MEMBER;
+        rejected(scoped.send("PUT", "/system/role/authUser/selectAll?roleId=" + AUDIT + both, null, null), "没有权限访问用户数据");
+        rejected(scoped.send("PUT", "/system/role/authUser/cancelAll?roleId=" + SALES + both, null, null), "没有权限访问用户数据");
+        rejected(scoped.put("/system/role/authUser/cancel", Map.of("userId", MEMBER, "roleId", SALES)), "没有权限访问用户数据");
+        assertThat(count("select count(*) from sys_user_role where role_id = ?", AUDIT)).isZero();
+        assertThat(count("select count(*) from sys_user_role where role_id = ?", SALES)).isEqualTo(2);
+
+        ok(scoped.send("PUT", "/system/role/authUser/selectAll?roleId=" + AUDIT + "&userIds=" + OTHER, null, null));
+        ok(scoped.send("PUT", "/system/role/authUser/cancelAll?roleId=" + AUDIT + "&userIds=" + OTHER + "," + OTHER, null, null));
+        ok(scoped.put("/system/role/authUser/cancel", Map.of("userId", OTHER, "roleId", SALES)));
+        assertThat(jdbc.queryForList("select user_id from sys_user_role where role_id in (?, ?)", Long.class, SALES, AUDIT)).containsExactly(MEMBER);
+    }
+
+    @Test
     void batchAssignmentWithoutUsersIsRejectedClearly() {
         rejected(admin.send("PUT", "/system/role/authUser/cancelAll?roleId=" + SALES, null, null), "用户ID不能为空");
         rejected(admin.send("PUT", "/system/role/authUser/selectAll?roleId=" + SALES, null, null), "用户ID不能为空");

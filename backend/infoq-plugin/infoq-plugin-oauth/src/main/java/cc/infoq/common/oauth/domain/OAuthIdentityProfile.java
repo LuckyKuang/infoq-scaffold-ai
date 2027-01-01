@@ -26,6 +26,11 @@ public class OAuthIdentityProfile {
 
     private Boolean emailVerified = false;
 
+    /**
+     * 平台是否确认该账号有效；未确认的账号不得自动注册本地账号
+     */
+    private boolean accountVerified = true;
+
     private String avatar;
 
     private Map<String, Object> rawAttributes = new LinkedHashMap<>();
