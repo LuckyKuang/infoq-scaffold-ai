@@ -137,7 +137,13 @@ export default function JobPage() {
       render: (_, record) => (
         <Space size={4}>
           {auth.hasPermiOr(['monitor:job:run']) && (
-            <Button className="table-action-link" type="link" icon={<PlayCircleOutlined />} onClick={() => handleRun(record.jobId, record.jobName)} />
+            <Button
+              className="table-action-link"
+              type="link"
+              icon={<PlayCircleOutlined />}
+              disabled={record.status !== '0'}
+              onClick={() => handleRun(record.jobId, record.jobName)}
+            />
           )}
           {auth.hasPermiOr(['monitor:job:edit']) && (
             <Button className="table-action-link" type="link" icon={<EditOutlined />} onClick={() => handleEdit(record.jobId)} />

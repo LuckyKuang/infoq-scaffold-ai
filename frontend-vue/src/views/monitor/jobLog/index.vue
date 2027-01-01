@@ -14,7 +14,7 @@
             </el-form-item>
             <el-form-item label="执行状态" prop="status">
               <el-select v-model="queryParams.status" placeholder="执行状态" clearable>
-                <el-option v-for="dict in sys_common_status" :key="dict.value" :label="dict.label" :value="dict.value" />
+                <el-option v-for="dict in statusOptions" :key="dict.value" :label="dict.label" :value="dict.value" />
               </el-select>
             </el-form-item>
             <el-form-item>
@@ -57,7 +57,7 @@
         <el-table-column label="触发来源" align="center" prop="triggerSource" width="110" />
         <el-table-column label="执行状态" align="center" width="110">
           <template #default="scope">
-            <dict-tag :options="sys_common_status" :value="scope.row.status" />
+            <dict-tag :options="statusOptions" :value="scope.row.status" />
           </template>
         </el-table-column>
         <el-table-column label="耗时(毫秒)" align="center" prop="durationMs" width="120" />
@@ -79,6 +79,8 @@ import { toDictRefs } from '@/utils/dict';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_common_status } = toDictRefs((proxy?.useDict('sys_common_status') ?? {}) as Record<'sys_common_status', DictDataOption[]>);
+// 执行中只用于任务日志，不属于通用的成功/失败字典
+const statusOptions = computed<DictDataOption[]>(() => [...(sys_common_status.value ?? []), { label: '执行中', value: '2', elTagType: 'info' }]);
 const { sys_job_group } = toDictRefs((proxy?.useDict('sys_job_group') ?? {}) as Record<'sys_job_group', DictDataOption[]>);
 
 const loading = ref(true);

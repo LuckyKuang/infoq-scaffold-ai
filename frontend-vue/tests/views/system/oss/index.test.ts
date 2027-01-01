@@ -273,7 +273,7 @@ describe('views/system/oss/index', () => {
         },
         directives: {
           loading: {},
-          hasPermi: {}
+          hasPermi: { mounted: (el: HTMLElement, binding) => el.setAttribute('data-perm', binding.value.join()) }
         },
         stubs: {
           transition: passthroughStub('Transition'),
@@ -384,7 +384,8 @@ describe('views/system/oss/index', () => {
     await flushPromises();
 
     const previewButton = wrapper.findAll('button.el-button-stub').find((button) => button.text().includes('预览开关'));
-    expect(previewButton).toBeDefined();
+    // 开关修改的是系统参数，需要与后端接口相同的权限
+    expect(previewButton!.attributes('data-perm')).toBe('system:config:edit');
     await previewButton!.trigger('click');
     await flushPromises();
 

@@ -291,6 +291,18 @@ describe('views/monitor/job/index', () => {
     expect(jobMocks.msgSuccess).toHaveBeenCalledWith('执行请求已提交');
   });
 
+  it('does not run a paused job', async () => {
+    jobMocks.listJob.mockResolvedValue({ rows: [{ ...jobMocks.rows[0], status: '1' }], total: 1 });
+    const wrapper = mountView();
+    await flushPromises();
+
+    const runButton = wrapper.findAll('button.el-button-stub').find((button) => button.attributes('data-icon') === 'VideoPlay');
+    expect(runButton!.attributes('disabled')).toBeDefined();
+    await runButton!.trigger('click');
+    await flushPromises();
+    expect(jobMocks.runJob).not.toHaveBeenCalled();
+  });
+
   it('exports job list', async () => {
     const wrapper = mountView();
     await flushPromises();

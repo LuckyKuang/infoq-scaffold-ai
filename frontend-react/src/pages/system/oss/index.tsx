@@ -479,7 +479,7 @@ export default function OssPage() {
                 删除
               </Button>
             )}
-            {auth.hasPermiOr(['system:oss:edit']) && (
+            {auth.hasPermiOr(['system:config:edit']) && (
               <Button
                 icon={previewListResource ? <EyeInvisibleOutlined /> : <EyeOutlined />}
                 loading={previewLoading}

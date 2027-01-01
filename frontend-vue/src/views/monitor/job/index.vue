@@ -85,7 +85,14 @@
         <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="180">
           <template #default="scope">
             <el-tooltip content="执行一次" placement="top">
-              <el-button v-hasPermi="['monitor:job:run']" link type="primary" icon="VideoPlay" @click="handleRun(scope.row)"></el-button>
+              <el-button
+                v-hasPermi="['monitor:job:run']"
+                link
+                type="primary"
+                icon="VideoPlay"
+                :disabled="scope.row.status !== '0'"
+                @click="handleRun(scope.row)"
+              ></el-button>
             </el-tooltip>
             <el-tooltip content="修改" placement="top">
               <el-button v-hasPermi="['monitor:job:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)"></el-button>

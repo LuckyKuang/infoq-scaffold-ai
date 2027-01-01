@@ -30,6 +30,8 @@ export default function JobLogPage() {
   const [total, setTotal] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Array<string | number>>([]);
   const dict = useDictOptions('sys_job_group', 'sys_common_status');
+  // 执行中只用于任务日志，不属于通用的成功/失败字典
+  const statusOptions: DictDataOption[] = [...(dict.sys_common_status || []), { label: '执行中', value: '2', elTagType: 'info' }];
 
   const loadList = useCallback(async (nextQuery: JobLogQuery) => {
     setLoading(true);
@@ -61,7 +63,7 @@ export default function JobLogPage() {
       title: '执行状态',
       dataIndex: 'status',
       align: 'center',
-      render: (value: string) => <DictTag options={dict.sys_common_status || []} value={value} />
+      render: (value: string) => <DictTag options={statusOptions} value={value} />
     },
     { title: '耗时(毫秒)', dataIndex: 'durationMs', align: 'center' },
     { title: '开始时间', dataIndex: 'startTime', align: 'center' },
@@ -144,7 +146,7 @@ export default function JobLogPage() {
                     placeholder="执行状态"
                     style={{ width: '100%' }}
                     value={query.status || undefined}
-                    options={(dict.sys_common_status || []).map((item) => ({ label: item.label, value: item.value }))}
+                    options={statusOptions.map((item) => ({ label: item.label, value: item.value }))}
                     onChange={(value) => setQuery((prev) => ({ ...prev, status: value || '' }))}
                   />
                 </Form.Item>

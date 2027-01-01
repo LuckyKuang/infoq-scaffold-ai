@@ -180,7 +180,7 @@ beforeEach(() => {
           cronExpression: '0 0/30 * * * ?',
           misfirePolicy: '0',
           concurrent: '1',
-          status: '1',
+          status: '0',
           remark: 'demo'
         }
       ],
@@ -270,6 +270,24 @@ describe('pages/monitor scheduler', () => {
     fireEvent.click(screen.getByRole('button', { name: /导出$/ }));
     expect(requestMocks.download).toHaveBeenCalledWith('/monitor/job/export', expect.any(Object), expect.stringMatching(/^job_\d+\.xlsx$/));
   }, 30000);
+
+  it('does not run a paused job', async () => {
+    const response = await jobApi.listJob({ pageNum: 1, pageSize: 10 } as Parameters<typeof jobApi.listJob>[0]);
+    vi.mocked(jobApi.listJob).mockResolvedValue({ ...response, rows: [{ ...response.rows[0], status: '1' }] });
+    renderWithRouter(<JobPage />, '/monitor/job');
+
+    expect(await screen.findByText('演示任务')).toBeInTheDocument();
+    const runButton = screen.getAllByRole('button').find((button) => button.querySelector('.anticon-play-circle'));
+    expect(runButton).toBeDisabled();
+  });
+
+  it('labels a running job', async () => {
+    const response = await jobLogApi.listJobLog({ pageNum: 1, pageSize: 10 } as Parameters<typeof jobLogApi.listJobLog>[0]);
+    vi.mocked(jobLogApi.listJobLog).mockResolvedValue({ ...response, rows: [{ ...response.rows[0], status: '2' }] });
+    renderWithRouter(<JobLogPage />, '/monitor/jobLog');
+
+    expect(await screen.findByText('执行中')).toBeInTheDocument();
+  });
 
   it('renders job log page and supports clean/delete/export', async () => {
     renderWithRouter(<JobLogPage />, '/monitor/jobLog');

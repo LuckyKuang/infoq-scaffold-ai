@@ -388,6 +388,18 @@ describe('pages/ops', () => {
     });
   });
 
+  it('offers the preview switch only to users who may edit system settings', async () => {
+    useUserStore.setState({ roles: ['ops'], permissions: ['system:oss:list', 'system:oss:edit'] });
+    const { unmount } = renderWithRouter(<OssPage />, '/system/oss');
+    expect(await screen.findByPlaceholderText('请输入文件名')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /预览开关/ })).not.toBeInTheDocument();
+    unmount();
+
+    useUserStore.setState({ roles: ['ops'], permissions: ['system:oss:list', 'system:config:edit'] });
+    renderWithRouter(<OssPage />, '/system/oss');
+    expect(await screen.findByRole('button', { name: /预览开关/ })).toBeInTheDocument();
+  });
+
   it('renders the oss page with list data', async () => {
     renderWithRouter(<OssPage />, '/system/oss');
 

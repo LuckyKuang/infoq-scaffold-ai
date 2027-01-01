@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { computed, defineComponent, h, inject, provide, reactive } from 'vue';
+import DictTag from '@/components/DictTag/index.vue';
 import JobLogView from '@/views/monitor/jobLog/index.vue';
 
 const jobLogMocks = vi.hoisted(() => ({
@@ -179,7 +180,8 @@ describe('views/monitor/jobLog/index', () => {
           'right-toolbar': true,
           'el-table': ElTableStub,
           'el-table-column': ElTableColumnStub,
-          'dict-tag': true,
+          'dict-tag': DictTag,
+          'el-tag': passthroughStub('ElTag'),
           pagination: true,
           'el-button': ElButtonStub
         }
@@ -196,6 +198,15 @@ describe('views/monitor/jobLog/index', () => {
         pageSize: 10
       })
     );
+  });
+
+  it('labels a running job and lets users filter by it', async () => {
+    jobLogMocks.listJobLog.mockResolvedValue({ rows: [{ ...jobLogMocks.rows[0], status: '2', endTime: null }], total: 1 });
+    const wrapper = mountView();
+    await flushPromises();
+
+    expect(wrapper.find('.el-table-stub').text()).toContain('执行中');
+    expect(wrapper.find('[label="执行中"]').attributes('value')).toBe('2');
   });
 
   it('deletes selected logs', async () => {
