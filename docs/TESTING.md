@@ -135,6 +135,18 @@ pnpm --dir frontend-react run test
 pnpm --dir frontend-react run test:coverage
 ```
 
+Vue 页面用例（`frontend-vue/tests/pages`）运行真实的页面、Element Plus、路由、Pinia、权限指令和请求封装，只在网络边界替换后端应答，并按用户看到的名称操作和断言。未登记的接口、Vue 警告、未处理的异常都会使用例失败。
+
+覆盖率只说明代码被执行过，不说明用例能发现错误。修改 Vue 页面或其用例后，用改坏检查核对：它逐处改动页面（去掉权限、去掉校验规则、反转判断、删除调用等，不修改源文件），再运行该页面的用例，列出没有被发现的改动。
+
+```bash
+pnpm --dir frontend-vue run test:mutation system/user/index login          # 指定页面，检查全部改动
+pnpm --dir frontend-vue run test:mutation --jobs=4                         # 全部页面，每页抽取 20 处
+pnpm --dir frontend-vue run test:mutation src/utils/request.ts --tests=session   # 页面以外的源文件需指明相关用例
+```
+
+登录、权限、用户、角色、菜单、部门、任务、邀请码页面的检出率应不低于 90%。该检查耗时较长，只在本地手动运行，不进入 CI。
+
 ### 6.3 界面测试
 
 使用真实 backend、真实 MySQL/Redis、真实验证码登录和 Playwright Chromium：
