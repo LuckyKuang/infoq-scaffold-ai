@@ -121,7 +121,7 @@ node deploy/bin/migrate-permissions.mjs --service redis --image-user redis --uid
 
 ## 可复用隔离回归 SOP
 
-触发条件：修改生产预检、TLS 渲染、Compose 端口/secret、MinIO 策略或权限工具。先执行主流程，再覆盖错误边界，最后语法、编码与 diff：
+触发条件：修改生产预检、TLS 渲染、Compose 端口/secret、MinIO 策略或权限工具。先执行主流程，再覆盖错误边界，最后语法、编码与 diff。`test-production-runtime.mjs` 用 `python3` 解析 Compose 文件，需先安装 PyYAML：
 
 ```bash
 node deploy/bin/test-production-runtime.mjs
