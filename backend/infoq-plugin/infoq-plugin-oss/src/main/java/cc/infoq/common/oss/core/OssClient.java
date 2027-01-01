@@ -130,7 +130,7 @@ public class OssClient {
     }
 
     /**
-     * 上传文件到 Amazon S3，并返回上传结果
+     * 上传文件到 Amazon S3，并返回上传结果；本地文件归调用方所有，上传后不会删除
      *
      * @param filePath    本地文件路径
      * @param key         在 Amazon S3 中的对象键
@@ -168,9 +168,6 @@ public class OssClient {
         } catch (Exception e) {
             // 捕获异常并抛出自定义异常
             throw new OssException("上传文件失败，请检查配置信息:[" + e.getMessage() + "]");
-        } finally {
-            // 无论上传是否成功，最终都会删除临时文件
-            FileUtils.del(filePath);
         }
     }
 

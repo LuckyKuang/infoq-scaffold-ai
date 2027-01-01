@@ -69,6 +69,8 @@ class ServletUtilsTest {
         assertEquals("1,2", paramMap.get("ids"));
         assertEquals("a b", ServletUtils.getHeader(request, "token"));
         assertEquals("", ServletUtils.getHeader(request, "missing"));
+        request.addHeader("discount", "100%");
+        assertEquals("100%", ServletUtils.getHeader(request, "discount"));
         assertEquals("trace-1", headers.get("x-trace-id"));
     }
 

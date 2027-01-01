@@ -190,7 +190,12 @@ public class ServletUtils extends JakartaServletUtil {
         if (StringUtils.isEmpty(value)) {
             return StringUtils.EMPTY;
         }
-        return urlDecode(value);
+        try {
+            return urlDecode(value);
+        } catch (IllegalArgumentException e) {
+            // 请求头由客户端决定，不是合法的 URL 编码时按原文返回
+            return value;
+        }
     }
 
     /**

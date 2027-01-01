@@ -19,6 +19,9 @@ final class MqttInboundMessageDispatcher {
     private MqttInboundMessageDispatcher() {
     }
 
+    /**
+     * 单个处理器失败只计数并记录日志：异常一旦抛给 Paho，客户端会断开连接，其他处理器和后续消息都会受影响
+     */
     static void dispatch(MqttProtocol protocol,
                          MqttInboundMessage message,
                          List<MqttMessageHandler> handlers,
@@ -32,7 +35,6 @@ final class MqttInboundMessageDispatcher {
                 monitor.consumeFailed(protocol, ex, System.nanoTime() - startedAt);
                 log.warn("MQTT inbound handler failed: protocol={}, topicHash={}, failure={}", protocol,
                     topicHash(message.topic()), ex.getClass().getSimpleName());
-                throw ex;
             }
         }
     }

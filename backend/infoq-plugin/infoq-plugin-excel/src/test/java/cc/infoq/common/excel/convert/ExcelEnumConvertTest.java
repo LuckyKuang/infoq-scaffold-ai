@@ -48,6 +48,17 @@ class ExcelEnumConvertTest {
     }
 
     @Test
+    @DisplayName("convertToJavaData: should reject unknown text but accept an empty cell")
+    void convertToJavaDataShouldRejectUnknownText() throws Exception {
+        ExcelContentProperty contentProperty = property("gender");
+
+        assertEquals("无法识别的选项: 其他", assertThrows(IllegalArgumentException.class,
+            () -> converter.convertToJavaData(new ReadCellData<>("其他"), contentProperty, null)).getMessage());
+        assertNull(converter.convertToJavaData(new ReadCellData<>(""), contentProperty, null));
+        assertNull(converter.convertToJavaData(new ReadCellData<>(" "), contentProperty, null));
+    }
+
+    @Test
     @DisplayName("convertToExcelData: should map enum code to display text")
     void convertToExcelDataShouldMapCodeToDisplayText() throws Exception {
         ExcelContentProperty contentProperty = property("gender");

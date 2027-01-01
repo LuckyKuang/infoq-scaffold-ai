@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.RunnableFuture;
 import java.util.concurrent.ScheduledExecutorService;
@@ -25,10 +26,11 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -76,13 +78,13 @@ class ThreadPoolConfigTest {
         ThreadPoolConfig config = new ThreadPoolConfig();
         ScheduledExecutorService pool = mock(ScheduledExecutorService.class);
         when(pool.isShutdown()).thenReturn(false);
-        when(pool.awaitTermination(120, TimeUnit.SECONDS)).thenReturn(true);
+        when(pool.awaitTermination(anyLong(), eq(TimeUnit.SECONDS))).thenReturn(true);
         setPool(config, pool);
 
         config.destroy();
 
         verify(pool).shutdown();
-        verify(pool).awaitTermination(120, TimeUnit.SECONDS);
+        verify(pool).awaitTermination(anyLong(), eq(TimeUnit.SECONDS));
         verify(pool, never()).shutdownNow();
     }
 
@@ -92,13 +94,19 @@ class ThreadPoolConfigTest {
         ThreadPoolConfig config = new ThreadPoolConfig();
         ScheduledExecutorService pool = mock(ScheduledExecutorService.class);
         when(pool.isShutdown()).thenReturn(false);
-        when(pool.awaitTermination(120, TimeUnit.SECONDS)).thenReturn(false, false);
+        List<Long> waits = new ArrayList<>();
+        when(pool.awaitTermination(anyLong(), eq(TimeUnit.SECONDS))).thenAnswer(call -> {
+            waits.add(call.getArgument(0));
+            return false;
+        });
         setPool(config, pool);
 
         config.destroy();
 
         verify(pool).shutdown();
-        verify(pool, times(2)).awaitTermination(120, TimeUnit.SECONDS);
+        assertEquals(2, waits.size());
+        // 容器 45 秒后强制结束进程，其中优雅停机最多占用 30 秒
+        assertTrue(waits.stream().mapToLong(Long::longValue).sum() < 15, "waits " + waits);
         verify(pool).shutdownNow();
     }
 
@@ -108,7 +116,7 @@ class ThreadPoolConfigTest {
         ThreadPoolConfig config = new ThreadPoolConfig();
         ScheduledExecutorService pool = mock(ScheduledExecutorService.class);
         when(pool.isShutdown()).thenReturn(false);
-        when(pool.awaitTermination(120, TimeUnit.SECONDS)).thenThrow(new InterruptedException("interrupted"));
+        when(pool.awaitTermination(anyLong(), eq(TimeUnit.SECONDS))).thenThrow(new InterruptedException("interrupted"));
         setPool(config, pool);
 
         config.destroy();

@@ -313,11 +313,25 @@ class ExcelFileTest {
             Sheet sheet = workbook.getSheetAt(0);
             assertEquals(List.of("低", "高", "", ""), IntStream.rangeClosed(1, 4).mapToObj(i -> sheet.getRow(i).getCell(3).getStringCellValue()).toList());
             sheet.getRow(3).getCell(3).setCellValue(100);
-            sheet.getRow(4).getCell(3).setCellValue(true);
             workbook.write(edited);
         }
         assertEquals(Arrays.asList("1", "2", "3", null),
             ExcelUtil.importExcel(new ByteArrayInputStream(edited.toByteArray()), Member.class).stream().map(Member::getLevel).toList());
+    }
+
+    @Test
+    @DisplayName("enum: text outside the options is reported instead of being read as empty")
+    void unknownEnumLabelsAreReported() throws Exception {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        ExcelUtil.exportExcel(List.of(new Member("A", "x"), new Member("B", "y")), "s", Member.class, output);
+        ByteArrayOutputStream edited = new ByteArrayOutputStream();
+        try (Workbook workbook = WorkbookFactory.create(new ByteArrayInputStream(output.toByteArray()))) {
+            workbook.getSheetAt(0).getRow(2).getCell(3).setCellValue("最高");
+            workbook.write(edited);
+        }
+        String message = assertThrows(ExcelAnalysisException.class,
+            () -> ExcelUtil.importExcel(new ByteArrayInputStream(edited.toByteArray()), Member.class, false)).getMessage();
+        assertTrue(message.contains("第3行-第4列"), message);
     }
 
     @Test
@@ -367,7 +381,10 @@ class ExcelFileTest {
             assertEquals("北京", options.getRow(1).getCell(1).getStringCellValue());
             assertNull(options.getRow(1).getCell(2));
             assertTrue(workbook.isSheetHidden(workbook.getSheetIndex(options)));
-            assertFalse(workbook.getSheetAt(0).getDataValidations().isEmpty());
+            List<String> children = workbook.getSheetAt(0).getDataValidations().stream()
+                .filter(item -> item.getRegions().getCellRangeAddresses()[0].getFirstColumn() == 1)
+                .map(item -> item.getValidationConstraint().getFormula1() + "@" + item.getRegions().getCellRangeAddresses()[0].formatAsString()).toList();
+            assertEquals(List.of("INDIRECT(A2)@B2:B1001"), children, "每一行的二级下拉都引用本行的一级选项，且与一级下拉覆盖相同的行");
         });
         assertEquals(List.of("上海", "杭州"), linked.getNextOptions().get("华东"));
     }

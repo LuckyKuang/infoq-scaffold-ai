@@ -235,10 +235,12 @@ class MqttProtocolTest {
         assertNull(PahoV5MqttClient.fromPahoProperties(null));
     }
 
-    @Test
-    @DisplayName("handlers: failures should be counted and the client should recover for later messages")
-    void handlerFailuresAreCounted() throws Exception {
-        use(MqttProtocol.V5, "device/+");
+    @ParameterizedTest
+    @EnumSource(MqttProtocol.class)
+    @DisplayName("handlers: failures should be counted without dropping the connection")
+    void handlerFailuresAreCounted(MqttProtocol protocol) throws Exception {
+        byte[] properties5 = protocol == MqttProtocol.V5 ? new byte[0] : null;
+        use(protocol, "device/+");
         List<String> seen = new ArrayList<>();
         monitor = new MqttPluginMonitor(properties);
         registry = new MqttClientRegistry(properties, monitor, List.of(message -> {
@@ -247,11 +249,12 @@ class MqttProtocolTest {
                 throw new IllegalStateException("broken payload");
             }
         }));
-        broker.deliver("device/bad", "x", 0, new byte[0]);
-        await("失败计数", () -> status(MqttProtocol.V5).consumeFailures() == 1);
-        await("恢复连接", () -> status(MqttProtocol.V5).connected());
-        broker.deliver("device/good", "x", 0, new byte[0]);
-        await("后续消息", () -> status(MqttProtocol.V5).consumed() == 1);
+        broker.deliver("device/bad", "x", 0, properties5);
+        broker.deliver("device/good", "x", 0, properties5);
+        await("后续消息", () -> status(protocol).consumed() == 1);
         assertEquals(List.of("device/bad", "device/good"), seen);
+        assertEquals(1, status(protocol).consumeFailures());
+        assertEquals(1, broker.connects.size());
+        assertTrue(status(protocol).connected());
     }
 }

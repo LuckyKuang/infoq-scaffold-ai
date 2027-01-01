@@ -1,6 +1,7 @@
 package cc.infoq.common.excel.convert;
 
 import cc.infoq.common.excel.annotation.ExcelEnumFormat;
+import cc.infoq.common.utils.StringUtils;
 import cc.infoq.common.utils.reflect.ReflectUtils;
 import cn.hutool.core.annotation.AnnotationUtil;
 import cn.hutool.core.convert.Convert;
@@ -37,21 +38,20 @@ public class ExcelEnumConvert implements Converter<Object> {
 
     @Override
     public Object convertToJavaData(ReadCellData<?> cellData, ExcelContentProperty contentProperty, GlobalConfiguration globalConfiguration) {
-        cellData.checkEmpty();
         // Excel中填入的是枚举中指定的描述
-        // 用户在 Excel 中重新填写后，纯数字的文本会变成数值单元格
-        String textValue = switch (cellData.getType()) {
-            case STRING, DIRECT_STRING, RICH_TEXT_STRING -> cellData.getStringValue();
-            case NUMBER -> cellData.getNumberValue().stripTrailingZeros().toPlainString();
-            case BOOLEAN -> String.valueOf(cellData.getBooleanValue());
-            default -> throw new IllegalArgumentException("单元格类型异常!");
-        };
+        String textValue = ExcelCellText.read(cellData);
+        if (StringUtils.isBlank(textValue)) {
+            return null;
+        }
         Map<Object, String> enumCodeToTextMap = beforeConvert(contentProperty);
         // 从Java输出至Excel是code转text
         // 因此从Excel转Java应该将text与code对调
         Map<Object, Object> enumTextToCodeMap = new HashMap<>();
         enumCodeToTextMap.forEach((key, value) -> enumTextToCodeMap.put(value, key));
-        // 应该从text -> code中查找
+        // 应该从text -> code中查找，找不到时必须报错，不能当作没有填写
+        if (!enumTextToCodeMap.containsKey(textValue)) {
+            throw ExcelCellText.unknownOption(textValue);
+        }
         Object codeValue = enumTextToCodeMap.get(textValue);
         return Convert.convert(contentProperty.getField().getType(), codeValue);
     }

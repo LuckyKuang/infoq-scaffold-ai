@@ -160,7 +160,7 @@ class ElasticsearchProtocolTest {
     }
 
     @Test
-    @DisplayName("startup: an unreachable optional server is tolerated, a required one is not")
+    @DisplayName("startup: an unreachable optional server is used as soon as it is back, a required one stops the application")
     void startupAvailability() {
         pingStatus = 503;
         application().run(context -> {
@@ -168,6 +168,10 @@ class ElasticsearchProtocolTest {
             assertFalse(operations.status().available());
             assertEquals(1, operations.status().connectionFailures());
             assertThrows(ElasticsearchUnavailableException.class, () -> operations.deleteIndex("message-v1"));
+            pingStatus = 200;
+            operations.deleteIndex("message-v1");
+            assertTrue(operations.status().available());
+            assertTrue(requests.contains("DELETE /message-v1"));
         });
         pingStatus = 404;
         application("infoq.elasticsearch.required=true").run(context -> {

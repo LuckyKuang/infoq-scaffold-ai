@@ -30,36 +30,35 @@ public class ElasticsearchAutoConfiguration {
                                                             ElasticsearchClientCreator clientCreator) {
         ElasticsearchPropertiesValidator.validate(properties);
         ElasticsearchPluginMonitor monitor = new ElasticsearchPluginMonitor();
-        ElasticsearchClientResources resources = null;
+        ElasticsearchClientResources resources;
         try {
             resources = clientCreator.create(properties);
-            DefaultElasticsearchOperations operations = new DefaultElasticsearchOperations(resources, monitor);
-            operations.verifyConnection();
-            return operations;
-        } catch (ElasticsearchUnavailableException ex) {
-            closeResources(resources);
-            return unavailableOrFail(properties, monitor, ex);
         } catch (RuntimeException ex) {
             monitor.connectionFailed(ex);
-            closeResources(resources);
-            return unavailableOrFail(properties, monitor, ex);
+            failIfRequired(properties, ex);
+            return new UnavailableElasticsearchOperations(monitor);
         }
+        DefaultElasticsearchOperations operations = new DefaultElasticsearchOperations(resources, monitor);
+        try {
+            operations.verifyConnection();
+        } catch (ElasticsearchUnavailableException ex) {
+            if (properties.isRequired()) {
+                closeResources(resources);
+            }
+            failIfRequired(properties, ex);
+        }
+        // 可选模式下节点暂不可达也保留客户端：每次操作前会重新探测，节点恢复后自动可用
+        return operations;
     }
 
-    private ElasticsearchOperations unavailableOrFail(ElasticsearchProperties properties,
-                                                       ElasticsearchPluginMonitor monitor,
-                                                       RuntimeException failure) {
+    private void failIfRequired(ElasticsearchProperties properties, RuntimeException failure) {
         if (properties.isRequired()) {
             throw new ElasticsearchUnavailableException("Elasticsearch client initialization failed", failure);
         }
-        log.warn("Elasticsearch client initialization unavailable: {}", failure.getClass().getSimpleName());
-        return new UnavailableElasticsearchOperations(monitor);
+        log.warn("Elasticsearch is unavailable at startup: {}", failure.getClass().getSimpleName());
     }
 
     private void closeResources(ElasticsearchClientResources resources) {
-        if (resources == null) {
-            return;
-        }
         try {
             resources.close();
         } catch (RuntimeException ex) {

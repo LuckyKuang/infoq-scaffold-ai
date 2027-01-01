@@ -20,6 +20,12 @@ import java.util.concurrent.*;
 public class ThreadPoolConfig {
 
     /**
+     * 容器停止时限为 45 秒，其中优雅停机最多占用 30 秒；两次等待合计必须小于剩余时间，否则进程会被强制结束
+     */
+    private static final int SHUTDOWN_WAIT_SECONDS = 10;
+    private static final int FORCED_SHUTDOWN_WAIT_SECONDS = 3;
+
+    /**
      * 核心线程数 = cpu 核心数 + 1
      */
     private final int core = Runtime.getRuntime().availableProcessors() + 1;
@@ -67,9 +73,9 @@ public class ThreadPoolConfig {
             if (pool != null && !pool.isShutdown()) {
                 pool.shutdown();
                 try {
-                    if (!pool.awaitTermination(120, TimeUnit.SECONDS)) {
+                    if (!pool.awaitTermination(SHUTDOWN_WAIT_SECONDS, TimeUnit.SECONDS)) {
                         pool.shutdownNow();
-                        if (!pool.awaitTermination(120, TimeUnit.SECONDS)) {
+                        if (!pool.awaitTermination(FORCED_SHUTDOWN_WAIT_SECONDS, TimeUnit.SECONDS)) {
                             log.info("Pool did not terminate");
                         }
                     }

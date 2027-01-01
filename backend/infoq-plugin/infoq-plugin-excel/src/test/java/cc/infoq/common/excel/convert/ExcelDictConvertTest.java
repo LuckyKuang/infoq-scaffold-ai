@@ -12,9 +12,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.support.GenericApplicationContext;
 
 import java.lang.reflect.Field;
+import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -59,6 +61,24 @@ class ExcelDictConvertTest {
         } finally {
             context.close();
         }
+    }
+
+    @Test
+    @DisplayName("convertToJavaData: should reject every unknown option and keep empty cells empty")
+    void convertToJavaDataShouldRejectUnknownOptions() throws Exception {
+        ExcelContentProperty single = property("genderByExp");
+        ExcelContentProperty multiple = property("tags");
+
+        assertEquals("10,20", converter.convertToJavaData(new ReadCellData<>("红,100"), multiple, null));
+        assertEquals("20", converter.convertToJavaData(new ReadCellData<>(new BigDecimal("100")), multiple, null));
+        assertEquals("", converter.convertToJavaData(new ReadCellData<>(""), multiple, null));
+        assertNull(converter.convertToJavaData(new ReadCellData<>(""), single, null));
+        assertEquals("无法识别的选项: 其他", assertThrows(IllegalArgumentException.class,
+            () -> converter.convertToJavaData(new ReadCellData<>("其他"), single, null)).getMessage());
+        assertEquals("无法识别的选项: 蓝", assertThrows(IllegalArgumentException.class,
+            () -> converter.convertToJavaData(new ReadCellData<>("红,蓝"), multiple, null)).getMessage());
+        assertEquals("无法识别的选项: 7", assertThrows(IllegalArgumentException.class,
+            () -> converter.convertToJavaData(new ReadCellData<>(new BigDecimal("7")), multiple, null)).getMessage());
     }
 
     @Test
@@ -111,6 +131,9 @@ class ExcelDictConvertTest {
 
         @ExcelDictFormat(readConverterExp = "0=男,1=女")
         private Integer genderByExp;
+
+        @ExcelDictFormat(readConverterExp = "10=红,20=100")
+        private String tags;
 
         @ExcelDictFormat(dictType = "sys_user_sex")
         private String genderByDict;

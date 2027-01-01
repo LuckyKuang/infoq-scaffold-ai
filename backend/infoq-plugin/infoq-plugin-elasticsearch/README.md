@@ -17,7 +17,7 @@ infoq:
 
 - 关闭时不创建 `ElasticsearchClient`、不探测节点、不注册健康检查、不创建索引或同步任务。
 - 启用后 URI、账号和密码只能从环境变量或部署 Secret 注入。TLS 使用 `https` URI 与部署进程配置的 JDK trust store；应用级自定义 trust store 不在本模块范围内。
-- `required=true` 时连接、认证或 TLS 失败阻止启动；`required=false` 时主应用可运行，但插件状态和操作调用会明确标识不可用。
+- `required=true` 时连接、认证或 TLS 失败阻止启动；`required=false` 时主应用可运行，但插件状态和操作调用会明确标识不可用；每次操作前会重新探测，节点恢复后无需重启应用。
 - 仅连接或 I/O 传输失败会将插件标为不可用并抛出 `ElasticsearchUnavailableException`；mapping、索引/别名冲突或 bulk item 错误抛出 `ElasticsearchOperationException`，不会把健康节点误报为不可用。
 
 ## 3. 基础操作边界

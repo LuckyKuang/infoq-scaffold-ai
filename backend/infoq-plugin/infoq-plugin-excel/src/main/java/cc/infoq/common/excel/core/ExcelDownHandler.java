@@ -237,16 +237,10 @@ public class ExcelDownHandler implements SheetWriteHandler {
             );
             // 设置名称管理器的引用位置
             sonName.setRefersToFormula(sonFunction);
-            // 数据验证为序列模式，引用到每一个主表中的二级选项位置
-            // 创建子项的名称管理器，只是为了使得Excel可以识别到数据
-            String mainSheetFirstOptionsColumnName = getExcelColumnName(options.getIndex());
-            for (int i = 0; i < 100; i++) {
-                // 以一级选项对应的主体所在位置创建二级下拉
-                String secondOptionsFunction = String.format("=INDIRECT(%s%d)", mainSheetFirstOptionsColumnName, i + 1);
-                // 二级只能主表每一行的每一列添加二级校验
-                markLinkedOptionsToSheet(helper, sheet, i, options.getNextIndex(), helper.createFormulaListConstraint(secondOptionsFunction));
-            }
         }
+        // 二级下拉引用同一行的一级选项；公式写首个数据行的相对地址，Excel 会按行自动偏移
+        this.markOptionsToSheet(helper, sheet, options.getNextIndex(),
+            helper.createFormulaListConstraint(String.format("INDIRECT(%s2)", getExcelColumnName(options.getIndex()))));
 
         // 填充第二级选项数据，每一列对应一个一级选项
         List<List<String>> columns = columnNames.stream()
@@ -312,22 +306,12 @@ public class ExcelDownHandler implements SheetWriteHandler {
     }
 
     /**
-     * 挂载下拉的列，仅限一级选项
+     * 挂载下拉的列，覆盖前 1000 行数据
      */
     private void markOptionsToSheet(DataValidationHelper helper, Sheet sheet, Integer celIndex,
                                     DataValidationConstraint constraint) {
         // 设置数据有效性加载在哪个单元格上,四个参数分别是：起始行、终止行、起始列、终止列
         CellRangeAddressList addressList = new CellRangeAddressList(1, 1000, celIndex, celIndex);
-        markDataValidationToSheet(helper, sheet, constraint, addressList);
-    }
-
-    /**
-     * 挂载下拉的列，仅限二级选项
-     */
-    private void markLinkedOptionsToSheet(DataValidationHelper helper, Sheet sheet, Integer rowIndex,
-                                          Integer celIndex, DataValidationConstraint constraint) {
-        // 设置数据有效性加载在哪个单元格上,四个参数分别是：起始行、终止行、起始列、终止列
-        CellRangeAddressList addressList = new CellRangeAddressList(rowIndex, rowIndex, celIndex, celIndex);
         markDataValidationToSheet(helper, sheet, constraint, addressList);
     }
 

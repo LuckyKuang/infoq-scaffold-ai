@@ -166,12 +166,13 @@ class OssClientTest {
 
         assertEquals("dir/demo.txt", result.getFilename());
         assertTrue(result.getUrl().endsWith("/dir/demo.txt"));
-        assertFalse(Files.exists(tempFile));
+        assertEquals("payload", Files.readString(tempFile), "本地文件归调用方所有");
+        Files.delete(tempFile);
     }
 
     @Test
-    @DisplayName("upload(path): should wrap exception and still delete temp file")
-    void uploadPathShouldWrapExceptionAndDeleteFile() throws Exception {
+    @DisplayName("upload(path): should wrap exception and leave the local file alone")
+    void uploadPathShouldWrapExceptionAndKeepFile() throws Exception {
         OssClient client = new OssClient("minio", baseProperties());
         S3TransferManager transferManager = Mockito.mock(S3TransferManager.class);
         doThrow(new RuntimeException("upload fail"))
@@ -186,7 +187,8 @@ class OssClientTest {
         } finally {
             closeClient(client);
         }
-        assertFalse(Files.exists(tempFile));
+        assertEquals("payload", Files.readString(tempFile), "本地文件归调用方所有");
+        Files.delete(tempFile);
     }
 
     @Test

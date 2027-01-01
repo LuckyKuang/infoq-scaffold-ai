@@ -17,6 +17,9 @@ import cn.idev.excel.metadata.property.ExcelContentProperty;
 import lombok.extern.slf4j.Slf4j;
 
 import java.lang.reflect.Field;
+import java.util.Arrays;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * 字典格式化转换处理
@@ -39,15 +42,21 @@ public class ExcelDictConvert implements Converter<Object> {
     @Override
     public Object convertToJavaData(ReadCellData<?> cellData, ExcelContentProperty contentProperty, GlobalConfiguration globalConfiguration) {
         ExcelDictFormat anno = getAnnotation(contentProperty.getField());
-        String type = anno.dictType();
-        String label = cellData.getStringValue();
-        String value;
-        if (StringUtils.isBlank(type)) {
-            value = ExcelUtil.reverseByExp(label, anno.readConverterExp(), anno.separator());
-        } else {
-            value = SpringUtils.getBean(DictService.class).getDictValue(type, label, anno.separator());
-        }
+        String label = ExcelCellText.read(cellData);
+        // 多选时逐项转换，任何一项无法识别都必须报错，不能当作没有填写
+        String value = StringUtils.isBlank(label) ? StringUtils.EMPTY
+            : Arrays.stream(label.split(Pattern.quote(anno.separator()))).map(item -> toValue(item, anno)).collect(Collectors.joining(anno.separator()));
         return Convert.convert(contentProperty.getField().getType(), value);
+    }
+
+    private String toValue(String label, ExcelDictFormat anno) {
+        String value = StringUtils.isBlank(anno.dictType())
+            ? ExcelUtil.reverseByExp(label, anno.readConverterExp(), anno.separator())
+            : SpringUtils.getBean(DictService.class).getDictValue(anno.dictType(), label, anno.separator());
+        if (StringUtils.isBlank(value)) {
+            throw ExcelCellText.unknownOption(label);
+        }
+        return value;
     }
 
     @Override
