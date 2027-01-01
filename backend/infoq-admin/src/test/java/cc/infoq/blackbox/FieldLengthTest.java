@@ -53,11 +53,11 @@ class FieldLengthTest extends BlackboxCase {
             assertThat(valid.isObject()).as("endpoint-bodies.json needs a valid body for %s", endpoint).isTrue();
             Map<String, Integer> lengths = jdbc.queryForList("""
                 select lower(column_name) as name, character_maximum_length as size from information_schema.columns
-                where lower(table_name) = ? and lower(table_schema) = 'public' and data_type like '%CHARACTER%'""", table.getTableName().toLowerCase())
+                where lower(table_name) = ? and lower(table_schema) in ('public', lower(database())) and character_maximum_length <= 10000""", table.getTableName().toLowerCase())
                 .stream().collect(Collectors.toMap(row -> (String) row.get("name"), row -> ((Number) row.get("size")).intValue()));
             for (var field : table.getFieldList()) {
                 Integer length = lengths.get(field.getColumn().toLowerCase());
-                if (length == null || length > 10_000 || field.getPropertyType() != String.class || !declares(body, field.getProperty())) {
+                if (length == null || field.getPropertyType() != String.class || !declares(body, field.getProperty())) {
                     continue;
                 }
                 ObjectNode request = ((ObjectNode) valid).deepCopy();

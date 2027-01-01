@@ -33,6 +33,17 @@ Surefire groups 跟随 Maven profile：`dev` 执行完整业务单测，`prod` �
 
 黑盒测试按类名首字母分三组依次运行，每组 4 个进程；任何一组接近 60 秒上限时继续拆分，不得提高超时。用 `-Dtest` 指定测试时不分组。
 
+黑盒测试默认使用 H2。涉及 SQL、字符集、时间精度或锁的改动，还要在真实 MySQL 8.4 上跑同一套用例：准备一个可丢弃的 MySQL（启动参数与 `deploy/docker/docker-compose.yml` 一致，只监听本机端口），设置环境变量后照常构建：
+
+```bash
+export BLACKBOX_DATABASE_DRIVER=com.mysql.cj.jdbc.Driver
+export BLACKBOX_DATABASE_USERNAME=root BLACKBOX_DATABASE_PASSWORD='<password>'
+export BLACKBOX_DATABASE_URL='jdbc:mysql://127.0.0.1:33306/blackbox_${PID}?createDatabaseIfNotExist=true&serverTimezone=GMT%2B8&rewriteBatchedStatements=true&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true'
+node tools/backend_mvn.mjs -- -B -ntp -DskipTests=false clean verify -P dev,coverage
+```
+
+`${PID}` 由 Spring 替换为进程号，必须用单引号原样传入，使每个测试进程使用独立的库，结束后自动删除。用例会清空整个库，因此只接受名称以 `blackbox_` 开头的空库，连到其他库会直接报错。
+
 `coverage` profile 在 `infoq-admin` 的 `verify` 阶段合并全部模块的 JaCoCo 执行数据并检查门槛；黑盒测试在 `infoq-admin` 运行却覆盖其他模块，单模块报告不能代表真实覆盖。门槛只能提高，不能为通过而降低或增加排除项：
 
 | 范围 | 行 | 分支 | 粒度 |

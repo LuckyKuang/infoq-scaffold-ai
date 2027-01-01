@@ -15,9 +15,9 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * 用仓库 {@code sql/} 下的真实发布脚本初始化 H2，使测试使用与生产一致的列、长度、唯一约束和基线数据。
+ * 用仓库 {@code sql/} 下的真实发布脚本初始化测试库，使测试使用与生产一致的列、长度、唯一约束和基线数据。
  *
- * <p>只转换 H2 不支持的 MySQL 方言，不改写业务数据。脚本只读，不会被修改。
+ * <p>MySQL 原样执行脚本；H2 只转换它不支持的方言，不改写业务数据。脚本只读，不会被修改。
  */
 public final class FrozenSchema {
 
@@ -31,13 +31,17 @@ public final class FrozenSchema {
     }
 
     public static void install(Connection connection) throws SQLException {
+        if (isMySql(connection)) {
+            installMySql(connection);
+            return;
+        }
         try (Statement statement = connection.createStatement()) {
             if (connection.getMetaData().getSchemas(null, BASELINE).next()) {
                 throw new IllegalStateException("a second application context was started in this JVM; every blackbox test must share the one defined by @BlackboxTest");
             }
             statement.execute("CREATE ALIAS IF NOT EXISTS FIND_IN_SET FOR \"" + FrozenSchema.class.getName() + ".findInSet\"");
             for (Path script : scripts()) {
-                for (String sql : split(read(script))) {
+                for (String sql : split(read(script), true)) {
                     String converted = convert(sql);
                     if (!converted.isBlank()) {
                         statement.execute(converted);
@@ -51,8 +55,72 @@ public final class FrozenSchema {
         }
     }
 
+    /** 用例会清空整个库，所以只接受名称以 blackbox_ 开头的空库，避免误连开发库或生产库。 */
+    private static void installMySql(Connection connection) throws SQLException {
+        String database = connection.getCatalog();
+        if (database == null || !database.startsWith("blackbox_") || !mySqlTables(connection).isEmpty()) {
+            throw new IllegalStateException("blackbox tests erase their database and only accept an empty one named blackbox_*, but got " + database);
+        }
+        try (Statement statement = connection.createStatement()) {
+            for (Path script : scripts()) {
+                for (String sql : split(read(script), false)) {
+                    if (!sql.isBlank()) {
+                        statement.execute(sql);
+                    }
+                }
+            }
+            statement.execute("CREATE DATABASE `" + database + "_baseline`");
+            for (String table : mySqlTables(connection)) {
+                statement.execute("CREATE TABLE `" + database + "_baseline`.`" + table + "` AS SELECT * FROM `" + table + "`");
+            }
+        }
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> dropMySql(database)));
+    }
+
+    private static void restoreMySql(Connection connection) throws SQLException {
+        String baseline = connection.getCatalog() + "_baseline";
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("SET FOREIGN_KEY_CHECKS = 0");
+            for (String table : mySqlTables(connection)) {
+                statement.addBatch("DELETE FROM `" + table + "`");
+                statement.addBatch("INSERT INTO `" + table + "` SELECT * FROM `" + baseline + "`.`" + table + "`");
+            }
+            statement.executeBatch();
+            statement.execute("SET FOREIGN_KEY_CHECKS = 1");
+        }
+    }
+
+    private static void dropMySql(String database) {
+        try (Connection connection = java.sql.DriverManager.getConnection(System.getenv("BLACKBOX_DATABASE_URL").replace("${PID}", String.valueOf(ProcessHandle.current().pid())),
+            System.getenv("BLACKBOX_DATABASE_USERNAME"), System.getenv("BLACKBOX_DATABASE_PASSWORD")); Statement statement = connection.createStatement()) {
+            statement.execute("DROP DATABASE `" + database + "_baseline`");
+            statement.execute("DROP DATABASE `" + database + "`");
+        } catch (SQLException e) {
+            System.err.println("cannot drop " + database + ": " + e.getMessage());
+        }
+    }
+
+    private static boolean isMySql(Connection connection) throws SQLException {
+        return "MySQL".equals(connection.getMetaData().getDatabaseProductName());
+    }
+
+    private static List<String> mySqlTables(Connection connection) throws SQLException {
+        List<String> tables = new ArrayList<>();
+        try (Statement statement = connection.createStatement();
+             ResultSet rows = statement.executeQuery("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name")) {
+            while (rows.next()) {
+                tables.add(rows.getString(1));
+            }
+        }
+        return tables;
+    }
+
     /** 恢复到发布脚本的初始数据，保证用例之间互不影响。 */
     public static void restore(Connection connection) throws SQLException {
+        if (isMySql(connection)) {
+            restoreMySql(connection);
+            return;
+        }
         try (Statement statement = connection.createStatement()) {
             statement.execute("SET REFERENTIAL_INTEGRITY FALSE");
             for (String table : tables(connection)) {
@@ -122,7 +190,7 @@ public final class FrozenSchema {
         }
     }
 
-    static List<String> split(String script) {
+    static List<String> split(String script, boolean standardEscapes) {
         List<String> statements = new ArrayList<>();
         StringBuilder current = new StringBuilder();
         boolean quoted = false;
@@ -133,8 +201,12 @@ public final class FrozenSchema {
             for (int i = 0; i < line.length(); i++) {
                 char c = line.charAt(i);
                 if (c == '\\' && quoted && i + 1 < line.length()) {
-                    // MySQL 反斜杠转义转换为标准 SQL
                     char next = line.charAt(++i);
+                    if (!standardEscapes) {
+                        current.append(c).append(next);
+                        continue;
+                    }
+                    // MySQL 反斜杠转义转换为标准 SQL
                     current.append(next == '\'' ? "''" : next == 'n' ? "\n" : String.valueOf(next));
                     continue;
                 }

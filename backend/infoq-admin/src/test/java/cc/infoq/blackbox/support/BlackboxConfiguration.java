@@ -14,7 +14,7 @@ import javax.sql.DataSource;
 import java.sql.Connection;
 import java.util.concurrent.Executor;
 
-/** 只替换进程外依赖：MySQL 换为 H2，Redis 换为内存实现；应用自身的 Bean 全部使用真实装配。 */
+/** 只替换进程外依赖：MySQL 默认换为 H2（可切回真实 MySQL），Redis 换为内存实现；应用自身的 Bean 全部使用真实装配。 */
 @TestConfiguration(proxyBeanMethods = false)
 public class BlackboxConfiguration {
 
@@ -40,7 +40,7 @@ public class BlackboxConfiguration {
                     try (Connection connection = dataSource.getConnection()) {
                         FrozenSchema.install(connection);
                     } catch (java.sql.SQLException e) {
-                        throw new IllegalStateException("cannot install frozen schema into H2", e);
+                        throw new IllegalStateException("cannot install the frozen schema", e);
                     }
                 }
                 return bean;

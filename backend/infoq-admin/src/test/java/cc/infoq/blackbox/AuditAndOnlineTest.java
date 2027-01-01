@@ -193,7 +193,7 @@ class AuditAndOnlineTest extends BlackboxCase {
         assertThat(data.path("summary").path("dataSourceCount").asInt()).isEqualTo(1);
         var pool = data.path("items").path(0);
         assertThat(pool.path("name").asString()).isEqualTo("master");
-        assertThat(pool.path("dbType").asString()).isEqualTo("H2");
+        assertThat(pool.path("dbType").asString()).isEqualTo(jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<String>) connection -> connection.getMetaData().getDatabaseProductName()));
         assertThat(pool.path("running").asBoolean()).isTrue();
         assertThat(pool.path("state").asString()).isEqualTo("RUNNING");
         assertThat(pool.path("activeConnections").asInt() + pool.path("idleConnections").asInt()).isEqualTo(pool.path("totalConnections").asInt());

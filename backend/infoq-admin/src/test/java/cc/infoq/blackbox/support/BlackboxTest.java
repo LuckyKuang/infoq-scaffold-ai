@@ -15,6 +15,8 @@ import java.lang.annotation.Target;
  * 启动真实 {@link SysAdminApplication}（真实配置、安全链、校验、AOP、事务和 SQL），通过 HTTP 或 Service 入口验证业务行为。
  *
  * <p>所有测试类共用一个上下文；每个用例前数据库恢复到发布脚本基线，Redis 清空。
+ *
+ * <p>默认使用 H2；设置环境变量 {@code BLACKBOX_DATABASE_URL}、{@code _USERNAME}、{@code _PASSWORD}、{@code _DRIVER} 后改用真实 MySQL 运行同一套用例。
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
@@ -24,11 +26,11 @@ import java.lang.annotation.Target;
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
         "spring.datasource.dynamic.p6spy=false",
-        "spring.datasource.dynamic.datasource.master.driverClassName=org.h2.Driver",
-        "spring.datasource.dynamic.datasource.master.url=jdbc:h2:mem:blackbox;MODE=MySQL;DATABASE_TO_LOWER=TRUE;"
-            + "CASE_INSENSITIVE_IDENTIFIERS=TRUE;IGNORECASE=TRUE;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=5000",
-        "spring.datasource.dynamic.datasource.master.username=sa",
-        "spring.datasource.dynamic.datasource.master.password=",
+        "spring.datasource.dynamic.datasource.master.driverClassName=${blackbox.database.driver:org.h2.Driver}",
+        "spring.datasource.dynamic.datasource.master.url=${blackbox.database.url:jdbc:h2:mem:blackbox;MODE=MySQL;DATABASE_TO_LOWER=TRUE;"
+            + "CASE_INSENSITIVE_IDENTIFIERS=TRUE;IGNORECASE=TRUE;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=5000}",
+        "spring.datasource.dynamic.datasource.master.username=${blackbox.database.username:sa}",
+        "spring.datasource.dynamic.datasource.master.password=${blackbox.database.password:}",
         "spring.datasource.dynamic.hikari.keepaliveTime=0",
         "spring.datasource.dynamic.hikari.registerMbeans=false",
         "spring.quartz.auto-startup=false",
