@@ -1,324 +1,58 @@
-# Mock 模式
+# Mock 边界
 
-## 目录
+原则：只替换浏览器和后端，不替换本项目的代码。页面用例运行真实的页面、子组件、Element Plus、路由、Pinia、权限指令、字典、请求封装和加密，因此一条用例失败就说明用户会遇到问题。
 
-- 1) API 模块 mock
-- 2) FileSaver mock
-- 3) Element Plus message mock（在 setup 中）
-- 4) Pinia store 基线
-- 5) Request interceptor 访问
-- 6) tagsView 路由对象辅助函数
-- 7) Router + tagsView 插件 mock（tab.ts）
-- 8) SSE / WebSocket mock（@vueuse/core）
-- 9) 业务缺陷回归示例（websocket ping）
-- 10) getCurrentInstance proxy 注入（views/401）
-- 11) requestAnimationFrame + fake timers（scroll-to）
-- 12) 对 mockReset 具备韧性的 class 风格构造器 mock（jsencrypt）
-- 13) 复杂页面指令桩（`v-loading`, `v-hasPermi`）
-- 14) 注入 `proxy.animate` 依赖用于过渡绑定
-- 15) `el-card` 命名插槽桩（`header` + `default`）
-- 16) `el-table` + `el-table-column` scoped slot 桥接（provide/inject）
-- 17) 在模块级强制替换本地导入组件（`vue-cropper`）
-- 18) 子弹窗 ref/expose mock（`openDialog`/`closeDialog`）
-- 19) 监控看板 ECharts 模块 mock
-- 20) 可选字段表格列兜底行
+## 允许替换的内容
 
-## 1) API 模块 mock
+| 边界 | 位置 |
+| --- | --- |
+| 后端应答（axios、fetch、上传用的 XMLHttpRequest） | `tests/support/backend.ts` |
+| jsdom 没有实现的浏览器能力：下载、外部跳转、SSE、WebSocket、布局尺寸 | `tests/support/browser.ts` |
+| 当前日期与定时器 | `vi.useFakeTimers` / `vi.setSystemTime` |
+| 需要 canvas 的第三方库，例如 `vue-cropper` | 用例内 `vi.mock`，并断言传给它的参数 |
+
+## 禁止
+
+- mock `@/api/**`、store、router、插件、指令或子组件；用桩代替 `el-table`、`el-form` 等组件。
+- 调用组件内部方法、读取 `wrapper.vm`，或通过类名判断业务结果。
+- 取出拦截器的处理函数单独调用；应发起请求并检查实际发出的内容与结果。
+- 关闭表单校验、过渡动画、Vue 警告或未处理异常的检查。
+
+## 写法
 
 ```ts
-vi.mock('@/api/login', () => ({
-  login: vi.fn(),
-  logout: vi.fn(() => Promise.resolve()),
-  getInfo: vi.fn()
-}));
-```
+import DictPage from '@/views/system/dict/index.vue';
+import { open } from '../../support/app';
+import { backend, fail, page } from '../../support/backend';
+import { messages } from '../../support/screen';
 
-## 2) FileSaver mock
+it('后端拒绝时保留已填写的内容', async () => {
+  backend.on('GET /system/dict/type/list', page([])).on('POST /system/dict/type', fail('字典类型已存在'));
+  const screen = await open(DictPage);
 
-```ts
-vi.mock('file-saver', () => ({
-  default: { saveAs: vi.fn() }
-}));
-```
+  await screen.click('新增');
+  await screen.dialog().fill({ 字典名称: '性别', 字典类型: 'sys_user_sex' });
+  await screen.dialog().click('确定');
 
-## 3) Element Plus message mock（在 setup 中）
-
-```ts
-vi.mock('element-plus/es', () => ({
-  ElMessage: Object.assign(vi.fn(), { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() }),
-  ElNotification: Object.assign(vi.fn(), { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() }),
-  ElMessageBox: { confirm: vi.fn(() => Promise.resolve()), alert: vi.fn(() => Promise.resolve()), prompt: vi.fn(() => Promise.resolve()) },
-  ElLoading: { service: vi.fn(() => ({ close: vi.fn() })) }
-}));
-
-vi.mock('element-plus', () => ({
-  ElMessage: Object.assign(vi.fn(), { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() }),
-  ElNotification: Object.assign(vi.fn(), { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() }),
-  ElMessageBox: { confirm: vi.fn(() => Promise.resolve()), alert: vi.fn(() => Promise.resolve()), prompt: vi.fn(() => Promise.resolve()) },
-  ElLoading: { service: vi.fn(() => ({ close: vi.fn() })) }
-}));
-```
-
-## 4) Pinia store 基线
-
-```ts
-beforeEach(() => {
-  setActivePinia(createPinia());
+  expect(messages()).toEqual(['字典类型已存在']);
+  expect(screen.dialog().values('字典名称', '字典类型')).toEqual({ 字典名称: '性别', 字典类型: 'sys_user_sex' });
 });
 ```
 
-## 5) Request interceptor 访问
+- `backend.on` 登记应答，`backend.last(...).body` / `.query` 核对实际提交的内容；未登记的接口会使用例失败。
+- `open` 的 `permissions`、`roles` 指定当前用户，`permissions: null` 表示未登录；整个主界面用 `tests/support/shell.ts` 的 `openShell`。
+- `Screen` 按按钮文字、表单标签、表头查找，找不到或不可点击时直接报错。
+- 等待用 `settle`，它会等跳转、请求、渲染和动画全部结束；不要写固定时长的等待。
 
-```ts
-const req = (service as any).interceptors.request.handlers[0].fulfilled;
-const resp = (service as any).interceptors.response.handlers[0].fulfilled;
-const respErr = (service as any).interceptors.response.handlers[0].rejected;
-```
+## 权限与后端对照
 
-## 6) tagsView 路由对象辅助函数
+`backend.ts` 按后端清单检查每次请求：接口不存在、当前用户没有权限，或写操作所需的权限与所点按钮的 `v-hasPermi` 不一致，用例都会失败。
 
-```ts
-const route = {
-  path: '/system/user',
-  name: 'SysUser',
-  meta: { title: '用户管理' },
-  matched: [],
-  fullPath: '/system/user',
-  hash: '',
-  query: {},
-  params: {},
-  redirectedFrom: undefined,
-  href: '/system/user'
-} as unknown as RouteLocationNormalized;
-```
+操作由 `v-if`、`checkPermi` 或上级页面控制时，工具无法从按钮得知权限，用 `backend.guardedBy(['system:user:import'])` 说明，并另写一条用例证明没有该权限时不能操作。
 
-## 7) Router + tagsView 插件 mock（tab.ts）
+## 已知的坑
 
-```ts
-const tabMocks = vi.hoisted(() => ({
-  store: {
-    delCachedView: vi.fn(),
-    delView: vi.fn(),
-    delAllViews: vi.fn(),
-    delLeftTags: vi.fn(),
-    delRightTags: vi.fn(),
-    delOthersViews: vi.fn(),
-    updateVisitedView: vi.fn()
-  },
-  router: {
-    currentRoute: { value: { path: '/system/user', query: {}, matched: [] } },
-    replace: vi.fn(),
-    push: vi.fn()
-  }
-}));
-
-vi.mock('@/router', () => ({ default: tabMocks.router }));
-vi.mock('@/store/modules/tagsView', () => ({ useTagsViewStore: vi.fn(() => tabMocks.store) }));
-```
-
-## 8) SSE / WebSocket mock（@vueuse/core）
-
-```ts
-const wsMocks = vi.hoisted(() => ({
-  useEventSource: vi.fn(),
-  useWebSocket: vi.fn(),
-  getToken: vi.fn(),
-  refresh: vi.fn()
-}));
-
-vi.mock('@vueuse/core', () => ({
-  useEventSource: wsMocks.useEventSource,
-  useWebSocket: wsMocks.useWebSocket
-}));
-vi.mock('@/utils/auth', () => ({ getToken: wsMocks.getToken }));
-vi.mock('@/store/modules/notice', () => ({ useNoticeStore: vi.fn(() => ({ refresh: wsMocks.refresh })) }));
-```
-
-## 9) 业务缺陷回归示例（websocket ping）
-
-```ts
-initWebSocket('/ws/notice');
-const [, options] = wsMocks.useWebSocket.mock.calls[0] as [string, any];
-options.onMessage({}, { data: 'ping' });
-expect(wsMocks.refresh).not.toHaveBeenCalled();
-
-options.onMessage({}, { data: JSON.stringify({ type: 'message', messageId: 'fixture-id' }) });
-expect(wsMocks.refresh).toHaveBeenCalledTimes(1);
-```
-
-## 10) getCurrentInstance proxy 注入（views/401）
-
-```ts
-mount(Error401View, {
-  global: {
-    config: {
-      globalProperties: {
-        $route: { query: { noGoBack: true } },
-        $router: { push: vi.fn(), go: vi.fn() }
-      }
-    }
-  }
-});
-```
-
-## 11) requestAnimationFrame + fake timers（scroll-to）
-
-```ts
-vi.useFakeTimers();
-vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: any) => {
-  return window.setTimeout(() => cb(), 0);
-});
-scrollTo(120, 40, done);
-vi.runAllTimers();
-```
-
-## 12) 对 mockReset 具备韧性的 class 风格构造器 mock（jsencrypt）
-
-```ts
-vi.mock('jsencrypt', () => {
-  class MockJSEncrypt {
-    setPublicKey(key: string) { setPublicKeySpy(key); }
-    encrypt(txt: string) { return encryptSpy(txt); }
-    setPrivateKey(key: string) { setPrivateKeySpy(key); }
-    decrypt(txt: string) { return decryptSpy(txt); }
-  }
-  return { default: MockJSEncrypt };
-});
-```
-
-## 13) 复杂页面指令桩（`v-loading`, `v-hasPermi`）
-
-```ts
-mount(ViewComp, {
-  global: {
-    directives: {
-      loading: {},
-      hasPermi: {}
-    }
-  }
-});
-```
-
-## 14) 注入 `proxy.animate` 依赖用于过渡绑定
-
-```ts
-mount(ViewComp, {
-  global: {
-    config: {
-      globalProperties: {
-        animate: {
-          searchAnimate: { enter: '', leave: '' }
-        }
-      }
-    }
-  }
-});
-```
-
-## 15) `el-card` 命名插槽桩（`header` + `default`）
-
-```ts
-const ElCardStub = defineComponent({
-  name: 'ElCard',
-  setup(_, { slots }) {
-    return () => h('div', [slots.header?.(), slots.default?.()]);
-  }
-});
-```
-
-## 16) `el-table` + `el-table-column` scoped slot 桥接（provide/inject）
-
-```ts
-const TABLE_DATA_SYMBOL = Symbol('table-data');
-
-const ElTableStub = defineComponent({
-  name: 'ElTable',
-  props: { data: { type: Array, default: () => [] } },
-  setup(props, { slots }) {
-    provide(TABLE_DATA_SYMBOL, computed(() => props.data as any[]));
-    return () => h('div', slots.default?.());
-  }
-});
-
-const ElTableColumnStub = defineComponent({
-  name: 'ElTableColumn',
-  setup(_, { slots }) {
-    const rows = inject(TABLE_DATA_SYMBOL, computed(() => [] as any[]));
-    return () => h('div', (slots.default && slots.default({ row: rows.value[0] || {}, $index: 0 })) || []);
-  }
-});
-```
-
-## 17) 在模块级强制替换本地导入组件（`vue-cropper`）
-
-```ts
-const mocks = vi.hoisted(() => ({
-  getCropBlob: vi.fn()
-}));
-
-vi.mock('vue-cropper', () => ({
-  VueCropper: {
-    name: 'VueCropper',
-    setup(_: unknown, { expose }: { expose: (obj: Record<string, unknown>) => void }) {
-      expose({ getCropBlob: mocks.getCropBlob });
-      return () => null;
-    }
-  }
-}));
-```
-
-## 18) 子弹窗 ref/expose mock（`openDialog`/`closeDialog`）
-
-```ts
-const mocks = vi.hoisted(() => ({
-  openDialog: vi.fn()
-}));
-
-vi.mock('@/views/monitor/operLog/oper-info-dialog.vue', () => ({
-  default: defineComponent({
-    name: 'OperInfoDialog',
-    setup(_, { expose }) {
-      expose({ openDialog: mocks.openDialog });
-      return () => h('div');
-    }
-  })
-}));
-```
-
-## 19) 监控看板 ECharts 模块 mock
-
-```ts
-const chartMocks = vi.hoisted(() => ({
-  init: vi.fn(),
-  setOption: vi.fn(),
-  resize: vi.fn()
-}));
-
-vi.mock('@/utils/echarts', () => ({ init: chartMocks.init }));
-
-chartMocks.init.mockReturnValue({
-  setOption: chartMocks.setOption,
-  resize: chartMocks.resize
-});
-```
-
-## 20) 可选字段表格列兜底行
-
-```ts
-const ElTableColumnStub = defineComponent({
-  name: 'ElTableColumn',
-  setup(_, { slots }) {
-    const rows = inject(TABLE_DATA_SYMBOL, computed(() => [] as any[]));
-    return () =>
-      h(
-        'div',
-        (slots.default &&
-          slots.default({
-            row: rows.value[0] || { fileSuffix: '', url: '', createTime: '' },
-            $index: 0
-          })) ||
-          []
-      );
-  }
-});
-```
+- `element-plus` 必须由 Vitest 内联，否则 `async-validator` 按 CommonJS 加载失败，所有表单校验都会“通过”。
+- 校验提示比校验结果晚 100 毫秒显示，用 `await form.errors()` 读取。
+- 日期固定时，Vue 会忽略与事件绑定同一时刻的点击；`settle` 已推进 1 毫秒。
+- 同一用例里登记的路由 `name` 不能重复，否则其中一个页面会变成 404。

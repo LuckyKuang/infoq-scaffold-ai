@@ -393,6 +393,17 @@ function fileExistsAny(rootDir, components, extension) {
   return componentCandidates(components).some((component) => fileExists(rootDir, component, extension));
 }
 
+const importedPages = new Map();
+
+/** 用例直接引入的页面；文件名与页面不同名，或一个文件覆盖多个页面时据此关联。 */
+function pagesImportedBy(file) {
+  if (!importedPages.has(file)) {
+    const imports = fs.readFileSync(file, 'utf8').matchAll(/from '[^']*\/(?:views|pages)\/([^']+)'/gu);
+    importedPages.set(file, new Set([...imports].map(([, page]) => normalizeComponent(page).replace(/\/index$/u, '').toLowerCase())));
+  }
+  return importedPages.get(file);
+}
+
 function routeHasTests(component, moduleKey, testFiles) {
   const needles = new Set();
   for (const item of componentCandidates(component).filter(Boolean)) {
@@ -405,11 +416,12 @@ function routeHasTests(component, moduleKey, testFiles) {
   }
 
   return testFiles
-    .map(rel)
     .filter((file) => {
-      const normalizedFile = file.toLowerCase();
-      return [...needles].some((needle) => needle && normalizedFile.includes(needle));
-    });
+      const normalizedFile = rel(file).toLowerCase();
+      const pages = pagesImportedBy(file);
+      return [...needles].some((needle) => needle && (normalizedFile.includes(needle) || pages.has(needle)));
+    })
+    .map(rel);
 }
 
 function operationFromPermission(permission, name) {

@@ -20,6 +20,19 @@ const common = {
   css: false
 } as const;
 
+/** 登录、权限、用户、角色、菜单、部门、任务、邀请码和第三方登录：行和分支必须全部覆盖。 */
+const core = [
+  'src/permission.ts',
+  'src/api/login.ts',
+  'src/directive/permission/**',
+  'src/plugins/auth.ts',
+  'src/store/modules/{user,permission}.ts',
+  'src/utils/{auth,auth-redirect,crypto,jsencrypt,permission,request}.ts',
+  'src/views/{login,register,forgot-password,oauth-callback}.vue',
+  'src/views/monitor/job/**',
+  'src/views/system/{user,role,menu,dept,invite}/**'
+];
+
 export default defineConfig({
   test: {
     // 接口失败和会话失效已由拦截器处理，取消确认框也无需处理；其他未处理异常一律视为失败
@@ -32,7 +45,14 @@ export default defineConfig({
       reporter: ['text', 'html', 'lcov'],
       reportsDirectory: './coverage',
       include: ['src/**/*.{ts,tsx,vue}'],
-      exclude: ['src/assets/**', 'src/types/**/*.d.ts']
+      // main.ts 只负责装配，由生产构建和浏览器冒烟测试检查
+      exclude: ['src/assets/**', 'src/types/**/*.d.ts', 'src/main.ts'],
+      // 与后端标准一致；只能提高，不能为通过而降低或增加排除项
+      thresholds: {
+        lines: 95,
+        branches: 90,
+        ...Object.fromEntries(core.map((files) => [files, { lines: 100, branches: 100 }]))
+      }
     },
     projects: [
       {
@@ -71,6 +91,8 @@ export default defineConfig({
         ],
         test: {
           ...common,
+          // 侧栏颜色由脚本从样式文件读取
+          css: { include: [/variables\.module\.scss/] },
           name: 'pages',
           setupFiles: ['./tests/support/setup.ts'],
           include: ['tests/pages/**/*.test.ts'],

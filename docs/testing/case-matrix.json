@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-18T08:01:19.710Z",
+  "generatedAt": "2027-01-01T18:17:52.933Z",
   "repoRoot": ".",
   "sources": {
     "sqlFiles": [
@@ -89,6 +89,7 @@
       "frontend-vue/src/views/system/user/profile/userInfo.vue"
     ],
     "reactTests": [
+      "frontend-react/tests/api/browser-session.test.ts",
       "frontend-react/tests/api/login.test.ts",
       "frontend-react/tests/api/system/invite.test.ts",
       "frontend-react/tests/api/type-contract.test.ts",
@@ -97,9 +98,13 @@
       "frontend-react/tests/components/bridge-components.test.tsx",
       "frontend-react/tests/components/common-components.test.tsx",
       "frontend-react/tests/components/CrudModal.test.tsx",
+      "frontend-react/tests/components/image-upload-preview.test.tsx",
       "frontend-react/tests/components/svg-icon.test.tsx",
       "frontend-react/tests/components/upload-editor.test.tsx",
+      "frontend-react/tests/config/runtime.test.ts",
+      "frontend-react/tests/hooks/useDictOptions.test.tsx",
       "frontend-react/tests/layout/keep-alive.test.tsx",
+      "frontend-react/tests/layout/main-layout-behavior.test.tsx",
       "frontend-react/tests/layout/main-layout-icons.test.tsx",
       "frontend-react/tests/layout/tags-view-bar.test.tsx",
       "frontend-react/tests/pages/cache-page.test.tsx",
@@ -111,12 +116,15 @@
       "frontend-react/tests/pages/login.test.tsx",
       "frontend-react/tests/pages/monitor-auth-profile.test.tsx",
       "frontend-react/tests/pages/monitor-scheduler.test.tsx",
+      "frontend-react/tests/pages/oauth-callback.test.tsx",
       "frontend-react/tests/pages/ops-pages.test.tsx",
       "frontend-react/tests/pages/register.test.tsx",
       "frontend-react/tests/pages/server-page.test.tsx",
       "frontend-react/tests/pages/system-config.test.tsx",
       "frontend-react/tests/pages/system-invite.test.tsx",
       "frontend-react/tests/pages/system-pages.test.tsx",
+      "frontend-react/tests/pages/system/role-payload.test.tsx",
+      "frontend-react/tests/pages/system/user-import.test.tsx",
       "frontend-react/tests/pages/system/user/profile/oauth-identity.test.tsx",
       "frontend-react/tests/router/app-router.test.tsx",
       "frontend-react/tests/router/auth-permission.test.tsx",
@@ -128,112 +136,81 @@
       "frontend-react/tests/store/notice.test.ts",
       "frontend-react/tests/store/permission-store.test.ts",
       "frontend-react/tests/store/user.test.ts",
+      "frontend-react/tests/utils/auth-redirect.test.ts",
       "frontend-react/tests/utils/auth.test.ts",
       "frontend-react/tests/utils/crypto.test.ts",
       "frontend-react/tests/utils/modal.test.ts",
       "frontend-react/tests/utils/realtime.test.ts",
       "frontend-react/tests/utils/request.test.ts",
-      "frontend-react/tests/utils/scaffold-lang.test.ts"
+      "frontend-react/tests/utils/scaffold-lang.test.ts",
+      "frontend-react/tests/utils/scaffold.test.ts",
+      "frontend-react/tests/utils/validate.test.ts"
     ],
     "vueTests": [
-      "frontend-vue/tests/animate.test.ts",
-      "frontend-vue/tests/api/login.test.ts",
-      "frontend-vue/tests/api/menu.test.ts",
-      "frontend-vue/tests/api/system/invite.test.ts",
-      "frontend-vue/tests/api/system/user-oauth-identity.test.ts",
-      "frontend-vue/tests/app.test.ts",
-      "frontend-vue/tests/components/Breadcrumb.test.ts",
-      "frontend-vue/tests/components/DictTag.test.ts",
-      "frontend-vue/tests/components/Editor.test.ts",
-      "frontend-vue/tests/components/Hamburger.test.ts",
-      "frontend-vue/tests/components/IconSelect.test.ts",
-      "frontend-vue/tests/components/InfoQGit.test.ts",
-      "frontend-vue/tests/components/LangSelect.test.ts",
-      "frontend-vue/tests/components/OssUpload.test.ts",
-      "frontend-vue/tests/components/Pagination.test.ts",
-      "frontend-vue/tests/components/requireIcons.test.ts",
-      "frontend-vue/tests/components/RightToolbar.test.ts",
-      "frontend-vue/tests/components/ScreenFull.test.ts",
-      "frontend-vue/tests/components/SizeSelect.test.ts",
-      "frontend-vue/tests/components/TopNav.test.ts",
-      "frontend-vue/tests/directive/copyText.test.ts",
+      "frontend-vue/tests/config/runtime.test.ts",
       "frontend-vue/tests/directive/permission.test.ts",
-      "frontend-vue/tests/layout/components/AppMain.test.ts",
-      "frontend-vue/tests/layout/components/Navbar.test.ts",
-      "frontend-vue/tests/layout/components/notice.test.ts",
-      "frontend-vue/tests/layout/components/ScrollPane.test.ts",
-      "frontend-vue/tests/layout/components/Settings.test.ts",
-      "frontend-vue/tests/layout/components/TagsViewIndex.test.ts",
-      "frontend-vue/tests/layout/components/TopBarSearch.test.ts",
-      "frontend-vue/tests/permission.guard.test.ts",
+      "frontend-vue/tests/lang/index.test.ts",
+      "frontend-vue/tests/pages/components/display.test.ts",
+      "frontend-vue/tests/pages/components/editor.test.ts",
+      "frontend-vue/tests/pages/components/plugins.test.ts",
+      "frontend-vue/tests/pages/components/upload.test.ts",
+      "frontend-vue/tests/pages/contract/api.test.ts",
+      "frontend-vue/tests/pages/contract/field-rules.test.ts",
+      "frontend-vue/tests/pages/contract/permissions.test.ts",
+      "frontend-vue/tests/pages/layout/navbar.test.ts",
+      "frontend-vue/tests/pages/layout/pages.test.ts",
+      "frontend-vue/tests/pages/layout/push.test.ts",
+      "frontend-vue/tests/pages/layout/secure.test.ts",
+      "frontend-vue/tests/pages/layout/settings.test.ts",
+      "frontend-vue/tests/pages/layout/sidebar.test.ts",
+      "frontend-vue/tests/pages/layout/tabs.test.ts",
+      "frontend-vue/tests/pages/monitor/job-log.test.ts",
+      "frontend-vue/tests/pages/monitor/job.test.ts",
+      "frontend-vue/tests/pages/monitor/login-info.test.ts",
+      "frontend-vue/tests/pages/monitor/online.test.ts",
+      "frontend-vue/tests/pages/monitor/oper-log.test.ts",
+      "frontend-vue/tests/pages/monitor/status.test.ts",
+      "frontend-vue/tests/pages/session/app.test.ts",
+      "frontend-vue/tests/pages/session/browser-session.test.ts",
+      "frontend-vue/tests/pages/session/encryption.test.ts",
+      "frontend-vue/tests/pages/session/forgot-password.test.ts",
+      "frontend-vue/tests/pages/session/login.test.ts",
+      "frontend-vue/tests/pages/session/menus.test.ts",
+      "frontend-vue/tests/pages/session/oauth-callback.test.ts",
+      "frontend-vue/tests/pages/session/register.test.ts",
+      "frontend-vue/tests/pages/session/request.test.ts",
+      "frontend-vue/tests/pages/system/client.test.ts",
+      "frontend-vue/tests/pages/system/config.test.ts",
+      "frontend-vue/tests/pages/system/dept.test.ts",
+      "frontend-vue/tests/pages/system/dict-data.test.ts",
+      "frontend-vue/tests/pages/system/dict.test.ts",
+      "frontend-vue/tests/pages/system/invite.test.ts",
+      "frontend-vue/tests/pages/system/menu.test.ts",
+      "frontend-vue/tests/pages/system/message-center.test.ts",
+      "frontend-vue/tests/pages/system/notice.test.ts",
+      "frontend-vue/tests/pages/system/oss-config.test.ts",
+      "frontend-vue/tests/pages/system/oss.test.ts",
+      "frontend-vue/tests/pages/system/post.test.ts",
+      "frontend-vue/tests/pages/system/profile.test.ts",
+      "frontend-vue/tests/pages/system/role-users.test.ts",
+      "frontend-vue/tests/pages/system/role.test.ts",
+      "frontend-vue/tests/pages/system/user-roles.test.ts",
+      "frontend-vue/tests/pages/system/user.test.ts",
       "frontend-vue/tests/plugins/auth.test.ts",
       "frontend-vue/tests/plugins/cache.test.ts",
-      "frontend-vue/tests/plugins/download.test.ts",
-      "frontend-vue/tests/plugins/modal.test.ts",
-      "frontend-vue/tests/plugins/svgicon.test.ts",
-      "frontend-vue/tests/plugins/tab.test.ts",
       "frontend-vue/tests/router/index.test.ts",
-      "frontend-vue/tests/store/app.test.ts",
-      "frontend-vue/tests/store/dict.test.ts",
-      "frontend-vue/tests/store/notice.test.ts",
-      "frontend-vue/tests/store/permission-store.test.ts",
-      "frontend-vue/tests/store/permission-utils.test.ts",
-      "frontend-vue/tests/store/settings.test.ts",
-      "frontend-vue/tests/store/tagsView.test.ts",
-      "frontend-vue/tests/store/user.test.ts",
+      "frontend-vue/tests/router/public-routes.test.ts",
+      "frontend-vue/tests/utils/auth-redirect.test.ts",
       "frontend-vue/tests/utils/auth.test.ts",
       "frontend-vue/tests/utils/createCustomNameComponent.test.ts",
       "frontend-vue/tests/utils/crypto.test.ts",
       "frontend-vue/tests/utils/devtools-protection.test.ts",
-      "frontend-vue/tests/utils/dict.test.ts",
-      "frontend-vue/tests/utils/dynamicTitle.test.ts",
-      "frontend-vue/tests/utils/jsencrypt.test.ts",
       "frontend-vue/tests/utils/permission.test.ts",
       "frontend-vue/tests/utils/propTypes.test.ts",
-      "frontend-vue/tests/utils/request.test.ts",
       "frontend-vue/tests/utils/scaffold.test.ts",
       "frontend-vue/tests/utils/scroll-to.test.ts",
-      "frontend-vue/tests/utils/sse.test.ts",
       "frontend-vue/tests/utils/theme.test.ts",
-      "frontend-vue/tests/utils/validate.test.ts",
-      "frontend-vue/tests/utils/websocket.test.ts",
-      "frontend-vue/tests/views/error401.test.ts",
-      "frontend-vue/tests/views/error404.test.ts",
-      "frontend-vue/tests/views/forgot-password.test.ts",
-      "frontend-vue/tests/views/index.test.ts",
-      "frontend-vue/tests/views/login.test.ts",
-      "frontend-vue/tests/views/monitor/cache/index.test.ts",
-      "frontend-vue/tests/views/monitor/dataSource/index.test.ts",
-      "frontend-vue/tests/views/monitor/job/index.test.ts",
-      "frontend-vue/tests/views/monitor/jobLog/index.test.ts",
-      "frontend-vue/tests/views/monitor/loginInfo/index.test.ts",
-      "frontend-vue/tests/views/monitor/online/index.test.ts",
-      "frontend-vue/tests/views/monitor/operLog/index.test.ts",
-      "frontend-vue/tests/views/monitor/operLog/oper-info-dialog.test.ts",
-      "frontend-vue/tests/views/monitor/server/index.test.ts",
-      "frontend-vue/tests/views/redirect.test.ts",
-      "frontend-vue/tests/views/register.test.ts",
-      "frontend-vue/tests/views/system/client/index.test.ts",
-      "frontend-vue/tests/views/system/config/index.test.ts",
-      "frontend-vue/tests/views/system/dept/index.test.ts",
-      "frontend-vue/tests/views/system/dict/data.test.ts",
-      "frontend-vue/tests/views/system/dict/index.test.ts",
-      "frontend-vue/tests/views/system/invite/index.test.ts",
-      "frontend-vue/tests/views/system/menu/index.test.ts",
-      "frontend-vue/tests/views/system/notice/index.test.ts",
-      "frontend-vue/tests/views/system/oss/config.test.ts",
-      "frontend-vue/tests/views/system/oss/index.test.ts",
-      "frontend-vue/tests/views/system/post/index.test.ts",
-      "frontend-vue/tests/views/system/role/authUser.test.ts",
-      "frontend-vue/tests/views/system/role/index.test.ts",
-      "frontend-vue/tests/views/system/role/selectUser.test.ts",
-      "frontend-vue/tests/views/system/user/authRole.test.ts",
-      "frontend-vue/tests/views/system/user/index.test.ts",
-      "frontend-vue/tests/views/system/user/profile/index.test.ts",
-      "frontend-vue/tests/views/system/user/profile/onlineDevice.test.ts",
-      "frontend-vue/tests/views/system/user/profile/resetPwd.test.ts",
-      "frontend-vue/tests/views/system/user/profile/userAvatar.test.ts",
-      "frontend-vue/tests/views/system/user/profile/userInfo.test.ts"
+      "frontend-vue/tests/utils/validate.test.ts"
     ]
   },
   "summary": {
@@ -287,7 +264,8 @@
       "cleanup": "无需业务数据清理。",
       "existingTests": [
         "frontend-react/tests/pages/forgot-password.test.tsx",
-        "frontend-vue/tests/views/forgot-password.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/session/forgot-password.test.ts"
       ],
       "gaps": [],
       "sourceFile": ""
@@ -332,9 +310,9 @@
       "existingTests": [
         "frontend-react/tests/api/login.test.ts",
         "frontend-react/tests/pages/login.test.tsx",
-        "frontend-vue/tests/api/login.test.ts",
-        "frontend-vue/tests/views/login.test.ts",
-        "frontend-vue/tests/views/monitor/loginInfo/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/monitor/login-info.test.ts",
+        "frontend-vue/tests/pages/session/login.test.ts"
       ],
       "gaps": [],
       "sourceFile": ""
@@ -375,7 +353,10 @@
       ],
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
-      "existingTests": [],
+      "existingTests": [
+        "frontend-react/tests/pages/oauth-callback.test.tsx",
+        "frontend-vue/tests/pages/session/oauth-callback.test.ts"
+      ],
       "gaps": [],
       "sourceFile": ""
     },
@@ -418,7 +399,8 @@
       "cleanup": "无需业务数据清理。",
       "existingTests": [
         "frontend-react/tests/pages/register.test.tsx",
-        "frontend-vue/tests/views/register.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/session/register.test.ts"
       ],
       "gaps": [],
       "sourceFile": ""
@@ -544,29 +526,10 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/layout/components/TagsViewIndex.test.ts",
-        "frontend-vue/tests/router/index.test.ts",
-        "frontend-vue/tests/views/index.test.ts",
-        "frontend-vue/tests/views/monitor/cache/index.test.ts",
-        "frontend-vue/tests/views/monitor/dataSource/index.test.ts",
-        "frontend-vue/tests/views/monitor/job/index.test.ts",
-        "frontend-vue/tests/views/monitor/jobLog/index.test.ts",
-        "frontend-vue/tests/views/monitor/loginInfo/index.test.ts",
-        "frontend-vue/tests/views/monitor/online/index.test.ts",
-        "frontend-vue/tests/views/monitor/operLog/index.test.ts",
-        "frontend-vue/tests/views/monitor/server/index.test.ts",
-        "frontend-vue/tests/views/system/client/index.test.ts",
-        "frontend-vue/tests/views/system/config/index.test.ts",
-        "frontend-vue/tests/views/system/dept/index.test.ts",
-        "frontend-vue/tests/views/system/dict/index.test.ts",
-        "frontend-vue/tests/views/system/invite/index.test.ts",
-        "frontend-vue/tests/views/system/menu/index.test.ts",
-        "frontend-vue/tests/views/system/notice/index.test.ts",
-        "frontend-vue/tests/views/system/oss/index.test.ts",
-        "frontend-vue/tests/views/system/post/index.test.ts",
-        "frontend-vue/tests/views/system/role/index.test.ts",
-        "frontend-vue/tests/views/system/user/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/index.test.ts"
+        "frontend-react/tests/pages/home.test.tsx",
+        "frontend-vue/tests/lang/index.test.ts",
+        "frontend-vue/tests/pages/layout/pages.test.ts",
+        "frontend-vue/tests/router/index.test.ts"
       ],
       "gaps": [],
       "sourceFile": ""
@@ -607,7 +570,9 @@
       ],
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
-      "existingTests": [],
+      "existingTests": [
+        "frontend-vue/tests/pages/system/message-center.test.ts"
+      ],
       "gaps": [],
       "sourceFile": ""
     },
@@ -655,15 +620,12 @@
       "existingTests": [
         "frontend-react/tests/pages/monitor-auth-profile.test.tsx",
         "frontend-react/tests/pages/monitor-scheduler.test.tsx",
-        "frontend-vue/tests/views/monitor/cache/index.test.ts",
-        "frontend-vue/tests/views/monitor/dataSource/index.test.ts",
-        "frontend-vue/tests/views/monitor/job/index.test.ts",
-        "frontend-vue/tests/views/monitor/jobLog/index.test.ts",
-        "frontend-vue/tests/views/monitor/loginInfo/index.test.ts",
-        "frontend-vue/tests/views/monitor/online/index.test.ts",
-        "frontend-vue/tests/views/monitor/operLog/index.test.ts",
-        "frontend-vue/tests/views/monitor/operLog/oper-info-dialog.test.ts",
-        "frontend-vue/tests/views/monitor/server/index.test.ts"
+        "frontend-vue/tests/pages/monitor/job-log.test.ts",
+        "frontend-vue/tests/pages/monitor/job.test.ts",
+        "frontend-vue/tests/pages/monitor/login-info.test.ts",
+        "frontend-vue/tests/pages/monitor/online.test.ts",
+        "frontend-vue/tests/pages/monitor/oper-log.test.ts",
+        "frontend-vue/tests/pages/monitor/status.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -712,7 +674,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/cache/index.test.ts"
+        "frontend-vue/tests/pages/monitor/status.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -760,7 +722,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/dataSource/index.test.ts"
+        "frontend-vue/tests/pages/monitor/status.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -807,7 +769,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/dataSource/index.test.ts"
+        "frontend-vue/tests/pages/monitor/status.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -856,8 +818,9 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/job/index.test.ts",
-        "frontend-vue/tests/views/monitor/jobLog/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/monitor/job-log.test.ts",
+        "frontend-vue/tests/pages/monitor/job.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -905,8 +868,9 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/job/index.test.ts",
-        "frontend-vue/tests/views/monitor/jobLog/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/monitor/job-log.test.ts",
+        "frontend-vue/tests/pages/monitor/job.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -957,8 +921,9 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/job/index.test.ts",
-        "frontend-vue/tests/views/monitor/jobLog/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/monitor/job-log.test.ts",
+        "frontend-vue/tests/pages/monitor/job.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1009,8 +974,9 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/job/index.test.ts",
-        "frontend-vue/tests/views/monitor/jobLog/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/monitor/job-log.test.ts",
+        "frontend-vue/tests/pages/monitor/job.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1061,8 +1027,9 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/job/index.test.ts",
-        "frontend-vue/tests/views/monitor/jobLog/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/monitor/job-log.test.ts",
+        "frontend-vue/tests/pages/monitor/job.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1113,8 +1080,9 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/job/index.test.ts",
-        "frontend-vue/tests/views/monitor/jobLog/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/monitor/job-log.test.ts",
+        "frontend-vue/tests/pages/monitor/job.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1165,8 +1133,9 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/job/index.test.ts",
-        "frontend-vue/tests/views/monitor/jobLog/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/monitor/job-log.test.ts",
+        "frontend-vue/tests/pages/monitor/job.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1217,8 +1186,9 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/job/index.test.ts",
-        "frontend-vue/tests/views/monitor/jobLog/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/monitor/job-log.test.ts",
+        "frontend-vue/tests/pages/monitor/job.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1267,7 +1237,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/jobLog/index.test.ts"
+        "frontend-vue/tests/pages/monitor/job-log.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1315,7 +1285,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/jobLog/index.test.ts"
+        "frontend-vue/tests/pages/monitor/job-log.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1366,7 +1336,7 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/jobLog/index.test.ts"
+        "frontend-vue/tests/pages/monitor/job-log.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1417,7 +1387,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/jobLog/index.test.ts"
+        "frontend-vue/tests/pages/monitor/job-log.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1468,7 +1438,7 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/jobLog/index.test.ts"
+        "frontend-vue/tests/pages/monitor/job-log.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1516,7 +1486,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/loginInfo/index.test.ts"
+        "frontend-vue/tests/pages/monitor/login-info.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1567,7 +1537,7 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/loginInfo/index.test.ts"
+        "frontend-vue/tests/pages/monitor/login-info.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1618,7 +1588,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/loginInfo/index.test.ts"
+        "frontend-vue/tests/pages/monitor/login-info.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1669,7 +1639,7 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/loginInfo/index.test.ts"
+        "frontend-vue/tests/pages/monitor/login-info.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1718,7 +1688,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/loginInfo/index.test.ts"
+        "frontend-vue/tests/pages/monitor/login-info.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1766,7 +1736,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/online/index.test.ts"
+        "frontend-vue/tests/pages/monitor/online.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1817,7 +1787,7 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/online/index.test.ts"
+        "frontend-vue/tests/pages/monitor/online.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1868,7 +1838,7 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/online/index.test.ts"
+        "frontend-vue/tests/pages/monitor/online.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1917,7 +1887,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/online/index.test.ts"
+        "frontend-vue/tests/pages/monitor/online.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -1965,8 +1935,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/operLog/index.test.ts",
-        "frontend-vue/tests/views/monitor/operLog/oper-info-dialog.test.ts"
+        "frontend-vue/tests/pages/monitor/oper-log.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2017,8 +1986,7 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/operLog/index.test.ts",
-        "frontend-vue/tests/views/monitor/operLog/oper-info-dialog.test.ts"
+        "frontend-vue/tests/pages/monitor/oper-log.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2069,8 +2037,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/operLog/index.test.ts",
-        "frontend-vue/tests/views/monitor/operLog/oper-info-dialog.test.ts"
+        "frontend-vue/tests/pages/monitor/oper-log.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2119,8 +2086,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/operLog/index.test.ts",
-        "frontend-vue/tests/views/monitor/operLog/oper-info-dialog.test.ts"
+        "frontend-vue/tests/pages/monitor/oper-log.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2168,7 +2134,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/server/index.test.ts"
+        "frontend-vue/tests/pages/monitor/status.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2215,7 +2181,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/monitor/server/index.test.ts"
+        "frontend-vue/tests/pages/monitor/status.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2257,7 +2223,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/redirect.test.ts"
+        "frontend-react/tests/utils/auth-redirect.test.ts",
+        "frontend-vue/tests/utils/auth-redirect.test.ts"
       ],
       "gaps": [],
       "sourceFile": ""
@@ -2308,30 +2275,26 @@
         "frontend-react/tests/pages/system-config.test.tsx",
         "frontend-react/tests/pages/system-invite.test.tsx",
         "frontend-react/tests/pages/system-pages.test.tsx",
+        "frontend-react/tests/pages/system/role-payload.test.tsx",
+        "frontend-react/tests/pages/system/user-import.test.tsx",
         "frontend-react/tests/pages/system/user/profile/oauth-identity.test.tsx",
-        "frontend-vue/tests/api/system/invite.test.ts",
-        "frontend-vue/tests/api/system/user-oauth-identity.test.ts",
-        "frontend-vue/tests/views/system/client/index.test.ts",
-        "frontend-vue/tests/views/system/config/index.test.ts",
-        "frontend-vue/tests/views/system/dept/index.test.ts",
-        "frontend-vue/tests/views/system/dict/data.test.ts",
-        "frontend-vue/tests/views/system/dict/index.test.ts",
-        "frontend-vue/tests/views/system/invite/index.test.ts",
-        "frontend-vue/tests/views/system/menu/index.test.ts",
-        "frontend-vue/tests/views/system/notice/index.test.ts",
-        "frontend-vue/tests/views/system/oss/config.test.ts",
-        "frontend-vue/tests/views/system/oss/index.test.ts",
-        "frontend-vue/tests/views/system/post/index.test.ts",
-        "frontend-vue/tests/views/system/role/authUser.test.ts",
-        "frontend-vue/tests/views/system/role/index.test.ts",
-        "frontend-vue/tests/views/system/role/selectUser.test.ts",
-        "frontend-vue/tests/views/system/user/authRole.test.ts",
-        "frontend-vue/tests/views/system/user/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/onlineDevice.test.ts",
-        "frontend-vue/tests/views/system/user/profile/resetPwd.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userAvatar.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userInfo.test.ts"
+        "frontend-vue/tests/pages/system/client.test.ts",
+        "frontend-vue/tests/pages/system/config.test.ts",
+        "frontend-vue/tests/pages/system/dept.test.ts",
+        "frontend-vue/tests/pages/system/dict-data.test.ts",
+        "frontend-vue/tests/pages/system/dict.test.ts",
+        "frontend-vue/tests/pages/system/invite.test.ts",
+        "frontend-vue/tests/pages/system/menu.test.ts",
+        "frontend-vue/tests/pages/system/message-center.test.ts",
+        "frontend-vue/tests/pages/system/notice.test.ts",
+        "frontend-vue/tests/pages/system/oss-config.test.ts",
+        "frontend-vue/tests/pages/system/oss.test.ts",
+        "frontend-vue/tests/pages/system/post.test.ts",
+        "frontend-vue/tests/pages/system/profile.test.ts",
+        "frontend-vue/tests/pages/system/role-users.test.ts",
+        "frontend-vue/tests/pages/system/role.test.ts",
+        "frontend-vue/tests/pages/system/user-roles.test.ts",
+        "frontend-vue/tests/pages/system/user.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2378,7 +2341,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/client/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/client.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2428,7 +2392,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/client/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/client.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2478,7 +2443,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/client/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/client.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2528,7 +2494,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/client/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/client.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2578,7 +2545,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/client/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/client.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2626,7 +2594,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/client/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/client.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2674,7 +2643,8 @@
       "cleanup": "无需业务数据清理。",
       "existingTests": [
         "frontend-react/tests/pages/system-config.test.tsx",
-        "frontend-vue/tests/views/system/config/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/config.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2725,7 +2695,8 @@
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
         "frontend-react/tests/pages/system-config.test.tsx",
-        "frontend-vue/tests/views/system/config/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/config.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2776,7 +2747,8 @@
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
         "frontend-react/tests/pages/system-config.test.tsx",
-        "frontend-vue/tests/views/system/config/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/config.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2827,7 +2799,8 @@
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
         "frontend-react/tests/pages/system-config.test.tsx",
-        "frontend-vue/tests/views/system/config/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/config.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2878,7 +2851,8 @@
       "cleanup": "无需业务数据清理。",
       "existingTests": [
         "frontend-react/tests/pages/system-config.test.tsx",
-        "frontend-vue/tests/views/system/config/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/config.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2927,7 +2901,8 @@
       "cleanup": "无需业务数据清理。",
       "existingTests": [
         "frontend-react/tests/pages/system-config.test.tsx",
-        "frontend-vue/tests/views/system/config/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/config.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -2974,7 +2949,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/dept/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/dept.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3024,7 +3000,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/dept/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/dept.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3074,7 +3051,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/dept/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/dept.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3124,7 +3102,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/dept/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/dept.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3172,7 +3151,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/dept/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/dept.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3219,8 +3199,9 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/dict/data.test.ts",
-        "frontend-vue/tests/views/system/dict/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/dict-data.test.ts",
+        "frontend-vue/tests/pages/system/dict.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3270,8 +3251,9 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/dict/data.test.ts",
-        "frontend-vue/tests/views/system/dict/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/dict-data.test.ts",
+        "frontend-vue/tests/pages/system/dict.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3321,8 +3303,9 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/dict/data.test.ts",
-        "frontend-vue/tests/views/system/dict/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/dict-data.test.ts",
+        "frontend-vue/tests/pages/system/dict.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3372,8 +3355,9 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/dict/data.test.ts",
-        "frontend-vue/tests/views/system/dict/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/dict-data.test.ts",
+        "frontend-vue/tests/pages/system/dict.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3423,8 +3407,9 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/dict/data.test.ts",
-        "frontend-vue/tests/views/system/dict/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/dict-data.test.ts",
+        "frontend-vue/tests/pages/system/dict.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3472,8 +3457,9 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/dict/data.test.ts",
-        "frontend-vue/tests/views/system/dict/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/dict-data.test.ts",
+        "frontend-vue/tests/pages/system/dict.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3522,7 +3508,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/dict/data.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/dict-data.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3574,8 +3561,8 @@
       "existingTests": [
         "frontend-react/tests/api/system/invite.test.ts",
         "frontend-react/tests/pages/system-invite.test.tsx",
-        "frontend-vue/tests/api/system/invite.test.ts",
-        "frontend-vue/tests/views/system/invite/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/invite.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3627,8 +3614,8 @@
       "existingTests": [
         "frontend-react/tests/api/system/invite.test.ts",
         "frontend-react/tests/pages/system-invite.test.tsx",
-        "frontend-vue/tests/api/system/invite.test.ts",
-        "frontend-vue/tests/views/system/invite/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/invite.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3680,8 +3667,8 @@
       "existingTests": [
         "frontend-react/tests/api/system/invite.test.ts",
         "frontend-react/tests/pages/system-invite.test.tsx",
-        "frontend-vue/tests/api/system/invite.test.ts",
-        "frontend-vue/tests/views/system/invite/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/invite.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3733,8 +3720,8 @@
       "existingTests": [
         "frontend-react/tests/api/system/invite.test.ts",
         "frontend-react/tests/pages/system-invite.test.tsx",
-        "frontend-vue/tests/api/system/invite.test.ts",
-        "frontend-vue/tests/views/system/invite/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/invite.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3784,8 +3771,8 @@
       "existingTests": [
         "frontend-react/tests/api/system/invite.test.ts",
         "frontend-react/tests/pages/system-invite.test.tsx",
-        "frontend-vue/tests/api/system/invite.test.ts",
-        "frontend-vue/tests/views/system/invite/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/invite.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3877,7 +3864,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/menu/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/menu.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3927,7 +3915,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/menu/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/menu.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -3977,7 +3966,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/menu/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/menu.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4027,7 +4017,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/menu/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/menu.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4075,7 +4066,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/menu/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/menu.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4122,7 +4114,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/notice/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/notice.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4172,7 +4165,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/notice/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/notice.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4222,7 +4216,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/notice/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/notice.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4272,7 +4267,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/notice/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/notice.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4320,7 +4316,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/notice/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/notice.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4370,8 +4367,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/oss/config.test.ts",
-        "frontend-vue/tests/views/system/oss/index.test.ts"
+        "frontend-vue/tests/pages/system/oss-config.test.ts",
+        "frontend-vue/tests/pages/system/oss.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4420,8 +4417,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/oss/config.test.ts",
-        "frontend-vue/tests/views/system/oss/index.test.ts"
+        "frontend-vue/tests/pages/system/oss-config.test.ts",
+        "frontend-vue/tests/pages/system/oss.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4473,8 +4470,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/oss/config.test.ts",
-        "frontend-vue/tests/views/system/oss/index.test.ts"
+        "frontend-vue/tests/pages/system/oss-config.test.ts",
+        "frontend-vue/tests/pages/system/oss.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4526,8 +4523,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/oss/config.test.ts",
-        "frontend-vue/tests/views/system/oss/index.test.ts"
+        "frontend-vue/tests/pages/system/oss-config.test.ts",
+        "frontend-vue/tests/pages/system/oss.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4579,8 +4576,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/oss/config.test.ts",
-        "frontend-vue/tests/views/system/oss/index.test.ts"
+        "frontend-vue/tests/pages/system/oss-config.test.ts",
+        "frontend-vue/tests/pages/system/oss.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4629,8 +4626,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/oss/config.test.ts",
-        "frontend-vue/tests/views/system/oss/index.test.ts"
+        "frontend-vue/tests/pages/system/oss-config.test.ts",
+        "frontend-vue/tests/pages/system/oss.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4682,8 +4679,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/oss/config.test.ts",
-        "frontend-vue/tests/views/system/oss/index.test.ts"
+        "frontend-vue/tests/pages/system/oss-config.test.ts",
+        "frontend-vue/tests/pages/system/oss.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4735,8 +4732,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/oss/config.test.ts",
-        "frontend-vue/tests/views/system/oss/index.test.ts"
+        "frontend-vue/tests/pages/system/oss-config.test.ts",
+        "frontend-vue/tests/pages/system/oss.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4788,8 +4785,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/oss/config.test.ts",
-        "frontend-vue/tests/views/system/oss/index.test.ts"
+        "frontend-vue/tests/pages/system/oss-config.test.ts",
+        "frontend-vue/tests/pages/system/oss.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4840,7 +4837,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/oss/config.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/oss-config.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4887,7 +4885,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/post/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/post.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4937,7 +4936,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/post/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/post.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -4987,7 +4987,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/post/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/post.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5037,7 +5038,8 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/post/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/post.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5087,7 +5089,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/post/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/post.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5135,7 +5138,8 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/post/index.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/post.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5182,9 +5186,10 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/role/authUser.test.ts",
-        "frontend-vue/tests/views/system/role/index.test.ts",
-        "frontend-vue/tests/views/system/role/selectUser.test.ts"
+        "frontend-react/tests/pages/system/role-payload.test.tsx",
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/role-users.test.ts",
+        "frontend-vue/tests/pages/system/role.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5234,9 +5239,10 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/role/authUser.test.ts",
-        "frontend-vue/tests/views/system/role/index.test.ts",
-        "frontend-vue/tests/views/system/role/selectUser.test.ts"
+        "frontend-react/tests/pages/system/role-payload.test.tsx",
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/role-users.test.ts",
+        "frontend-vue/tests/pages/system/role.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5284,9 +5290,10 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/role/authUser.test.ts",
-        "frontend-vue/tests/views/system/role/index.test.ts",
-        "frontend-vue/tests/views/system/role/selectUser.test.ts"
+        "frontend-react/tests/pages/system/role-payload.test.tsx",
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/role-users.test.ts",
+        "frontend-vue/tests/pages/system/role.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5336,9 +5343,10 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/role/authUser.test.ts",
-        "frontend-vue/tests/views/system/role/index.test.ts",
-        "frontend-vue/tests/views/system/role/selectUser.test.ts"
+        "frontend-react/tests/pages/system/role-payload.test.tsx",
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/role-users.test.ts",
+        "frontend-vue/tests/pages/system/role.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5388,9 +5396,10 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/role/authUser.test.ts",
-        "frontend-vue/tests/views/system/role/index.test.ts",
-        "frontend-vue/tests/views/system/role/selectUser.test.ts"
+        "frontend-react/tests/pages/system/role-payload.test.tsx",
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/role-users.test.ts",
+        "frontend-vue/tests/pages/system/role.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5440,9 +5449,10 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-vue/tests/views/system/role/authUser.test.ts",
-        "frontend-vue/tests/views/system/role/index.test.ts",
-        "frontend-vue/tests/views/system/role/selectUser.test.ts"
+        "frontend-react/tests/pages/system/role-payload.test.tsx",
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/role-users.test.ts",
+        "frontend-vue/tests/pages/system/role.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5491,7 +5501,7 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/role/authUser.test.ts"
+        "frontend-vue/tests/pages/system/role-users.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5539,15 +5549,11 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
+        "frontend-react/tests/pages/system/user-import.test.tsx",
         "frontend-react/tests/pages/system/user/profile/oauth-identity.test.tsx",
-        "frontend-vue/tests/api/system/user-oauth-identity.test.ts",
-        "frontend-vue/tests/views/system/user/authRole.test.ts",
-        "frontend-vue/tests/views/system/user/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/onlineDevice.test.ts",
-        "frontend-vue/tests/views/system/user/profile/resetPwd.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userAvatar.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userInfo.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/user-roles.test.ts",
+        "frontend-vue/tests/pages/system/user.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5594,15 +5600,11 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
+        "frontend-react/tests/pages/system/user-import.test.tsx",
         "frontend-react/tests/pages/system/user/profile/oauth-identity.test.tsx",
-        "frontend-vue/tests/api/system/user-oauth-identity.test.ts",
-        "frontend-vue/tests/views/system/user/authRole.test.ts",
-        "frontend-vue/tests/views/system/user/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/onlineDevice.test.ts",
-        "frontend-vue/tests/views/system/user/profile/resetPwd.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userAvatar.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userInfo.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/user-roles.test.ts",
+        "frontend-vue/tests/pages/system/user.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5652,15 +5654,11 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
+        "frontend-react/tests/pages/system/user-import.test.tsx",
         "frontend-react/tests/pages/system/user/profile/oauth-identity.test.tsx",
-        "frontend-vue/tests/api/system/user-oauth-identity.test.ts",
-        "frontend-vue/tests/views/system/user/authRole.test.ts",
-        "frontend-vue/tests/views/system/user/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/onlineDevice.test.ts",
-        "frontend-vue/tests/views/system/user/profile/resetPwd.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userAvatar.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userInfo.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/user-roles.test.ts",
+        "frontend-vue/tests/pages/system/user.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5710,15 +5708,11 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
+        "frontend-react/tests/pages/system/user-import.test.tsx",
         "frontend-react/tests/pages/system/user/profile/oauth-identity.test.tsx",
-        "frontend-vue/tests/api/system/user-oauth-identity.test.ts",
-        "frontend-vue/tests/views/system/user/authRole.test.ts",
-        "frontend-vue/tests/views/system/user/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/onlineDevice.test.ts",
-        "frontend-vue/tests/views/system/user/profile/resetPwd.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userAvatar.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userInfo.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/user-roles.test.ts",
+        "frontend-vue/tests/pages/system/user.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5768,15 +5762,11 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
+        "frontend-react/tests/pages/system/user-import.test.tsx",
         "frontend-react/tests/pages/system/user/profile/oauth-identity.test.tsx",
-        "frontend-vue/tests/api/system/user-oauth-identity.test.ts",
-        "frontend-vue/tests/views/system/user/authRole.test.ts",
-        "frontend-vue/tests/views/system/user/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/onlineDevice.test.ts",
-        "frontend-vue/tests/views/system/user/profile/resetPwd.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userAvatar.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userInfo.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/user-roles.test.ts",
+        "frontend-vue/tests/pages/system/user.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5826,15 +5816,11 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
+        "frontend-react/tests/pages/system/user-import.test.tsx",
         "frontend-react/tests/pages/system/user/profile/oauth-identity.test.tsx",
-        "frontend-vue/tests/api/system/user-oauth-identity.test.ts",
-        "frontend-vue/tests/views/system/user/authRole.test.ts",
-        "frontend-vue/tests/views/system/user/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/onlineDevice.test.ts",
-        "frontend-vue/tests/views/system/user/profile/resetPwd.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userAvatar.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userInfo.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/user-roles.test.ts",
+        "frontend-vue/tests/pages/system/user.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5884,15 +5870,11 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
+        "frontend-react/tests/pages/system/user-import.test.tsx",
         "frontend-react/tests/pages/system/user/profile/oauth-identity.test.tsx",
-        "frontend-vue/tests/api/system/user-oauth-identity.test.ts",
-        "frontend-vue/tests/views/system/user/authRole.test.ts",
-        "frontend-vue/tests/views/system/user/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/onlineDevice.test.ts",
-        "frontend-vue/tests/views/system/user/profile/resetPwd.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userAvatar.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userInfo.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/user-roles.test.ts",
+        "frontend-vue/tests/pages/system/user.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5942,15 +5924,11 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
+        "frontend-react/tests/pages/system/user-import.test.tsx",
         "frontend-react/tests/pages/system/user/profile/oauth-identity.test.tsx",
-        "frontend-vue/tests/api/system/user-oauth-identity.test.ts",
-        "frontend-vue/tests/views/system/user/authRole.test.ts",
-        "frontend-vue/tests/views/system/user/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/onlineDevice.test.ts",
-        "frontend-vue/tests/views/system/user/profile/resetPwd.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userAvatar.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userInfo.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/user-roles.test.ts",
+        "frontend-vue/tests/pages/system/user.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -5999,7 +5977,7 @@
       "testData": "使用 e2e_ 前缀测试数据，并避免污染系统基础数据。",
       "cleanup": "必须在用例内清理测试数据；失败时记录人工回滚提示。",
       "existingTests": [
-        "frontend-vue/tests/views/system/user/authRole.test.ts"
+        "frontend-vue/tests/pages/system/user-roles.test.ts"
       ],
       "gaps": [],
       "sourceFile": "sql/infoq_scaffold_3.0.0.sql"
@@ -6044,11 +6022,8 @@
       "cleanup": "无需业务数据清理。",
       "existingTests": [
         "frontend-react/tests/pages/system/user/profile/oauth-identity.test.tsx",
-        "frontend-vue/tests/views/system/user/profile/index.test.ts",
-        "frontend-vue/tests/views/system/user/profile/onlineDevice.test.ts",
-        "frontend-vue/tests/views/system/user/profile/resetPwd.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userAvatar.test.ts",
-        "frontend-vue/tests/views/system/user/profile/userInfo.test.ts"
+        "frontend-vue/tests/pages/contract/field-rules.test.ts",
+        "frontend-vue/tests/pages/system/profile.test.ts"
       ],
       "gaps": [],
       "sourceFile": ""

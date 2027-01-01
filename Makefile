@@ -39,7 +39,7 @@ test-backend:
 
 test-vue:
 	cd frontend-vue && pnpm run lint:eslint
-	cd frontend-vue && pnpm run test:unit
+	cd frontend-vue && pnpm run test:unit:coverage
 	cd frontend-vue && pnpm run build:prod
 
 test-react:

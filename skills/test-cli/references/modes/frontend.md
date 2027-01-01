@@ -88,7 +88,7 @@ pnpm --dir frontend-vue run build:prod
 
 ```bash
 pnpm --dir frontend-react exec vitest --run tests/utils/validate.test.ts tests/utils/scaffold.test.ts tests/pages/login.test.tsx tests/api/login.test.ts tests/utils/request.test.ts
-pnpm --dir frontend-vue exec vitest --config vitest.config.ts --run tests/utils/validate.test.ts tests/utils/scaffold.test.ts tests/views/login.test.ts tests/api/login.test.ts tests/utils/request.test.ts
+pnpm --dir frontend-vue exec vitest --config vitest.config.ts --run tests/utils/validate.test.ts tests/utils/scaffold.test.ts tests/pages/session/login.test.ts tests/pages/session/browser-session.test.ts tests/pages/session/request.test.ts
 node skills/test-cli/scripts/test_browser_session.mjs
 node skills/test-cli/scripts/test_browser_runtime.mjs
 node skills/test-cli/scripts/test_redis_captcha_seed.mjs
@@ -105,7 +105,7 @@ node skills/test-cli/scripts/test_redis_captcha_seed.mjs
 
 ```bash
 pnpm --dir frontend-react exec vitest --run tests/utils/auth-redirect.test.ts tests/router/app-router.test.tsx tests/router/auth-permission.test.tsx tests/pages/login.test.tsx tests/pages/oauth-callback.test.tsx tests/pages/system/user/profile/oauth-identity.test.tsx
-pnpm --dir frontend-vue exec vitest --config vitest.config.ts --run tests/utils/auth-redirect.test.ts tests/router/index.test.ts tests/permission.guard.test.ts tests/views/login.test.ts tests/views/oauth-callback.test.ts tests/views/system/user/profile/index.test.ts
+pnpm --dir frontend-vue exec vitest --config vitest.config.ts --run tests/utils/auth-redirect.test.ts tests/router/index.test.ts tests/pages/session tests/pages/system/profile.test.ts
 # artifact-root 下放置真实生产构建的 react-sub-dist/vue-sub-dist
 node skills/test-cli/scripts/test_admin_routing.mjs --artifact-root tmp/routing-builds --output-dir tmp/test-cli/e2e/routing
 ```

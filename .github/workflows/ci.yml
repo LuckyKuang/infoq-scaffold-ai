@@ -170,7 +170,7 @@ jobs:
           - name: vue
             workspace: frontend-vue
             checks: |
-              pnpm run test:unit
+              pnpm run test:unit:coverage
               pnpm run lint:eslint
               pnpm run build:prod
     steps:

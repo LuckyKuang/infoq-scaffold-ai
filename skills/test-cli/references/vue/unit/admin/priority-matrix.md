@@ -1,69 +1,30 @@
 # 优先级矩阵
 
-## P0（必须优先）
+## P0：行与分支必须 100%
 
-- `src/utils/validate.ts`
-- `src/utils/scaffold.ts`
-- `src/utils/request.ts`
-- `src/utils/auth.ts`
-- `src/utils/dict.ts`
-- `src/utils/permission.ts`
-- `src/store/modules/user.ts`
-- `src/store/modules/permission.ts`
-- `src/store/modules/tagsView.ts`
-- `src/store/modules/dict.ts`
-- `src/plugins/auth.ts`
-- `src/plugins/cache.ts`
-- `src/directive/common/copyText.ts`
-- `src/directive/permission/index.ts`
+清单以 `frontend-vue/vitest.config.ts` 中的 `core` 为准。
+
+| 范围 | 用例 |
+| --- | --- |
+| 登录、注册、找回密码、第三方登录、会话恢复、请求封装、动态菜单与路由守卫 | `tests/pages/session` |
+| 用户、角色、菜单、部门、邀请码 | `tests/pages/system` |
+| 定时任务 | `tests/pages/monitor/job.test.ts` |
+| 权限指令、权限判断、安全回跳、加密 | `tests/directive`、`tests/plugins`、`tests/utils` |
 
 ## P1
 
-- `src/utils/sse.ts`
-- `src/utils/websocket.ts`
-- `src/plugins/download.ts`
-- `src/plugins/tab.ts`
-- `src/plugins/modal.ts`
-- `src/permission.ts`
-- `src/router/index.ts`
+- 其余系统与监控页面：`tests/pages/system`、`tests/pages/monitor`
+- 布局、标签页与页面缓存、菜单搜索、实时推送：`tests/pages/layout`
+- 上传、富文本、字典标签、下载等公共组件与插件：`tests/pages/components`
+- 与后端的对照：`tests/pages/contract`
 
-## P2
+## 单个页面的完成定义
 
-- 通用组件：`Pagination`, `RightToolbar`, `DictTag`, `IconSelect`, `Breadcrumb`
-- 先覆盖轻量页面：`views/error/401`, `views/error/404`, `views/redirect`, `views/index`
-- 再覆盖中等业务页：`system/user/authRole`, `system/role/authUser`, `system/role/selectUser`, `system/user/profile/*`
+- 列表：显示内容、全部查询条件、分页、重置、空数据、查询失败后可以继续操作。
+- 表单：默认值、提交的完整内容、每条校验规则的边界（恰好通过与恰好不通过）、后端拒绝后保留输入、先修改再新增时表单为空。
+- 删除等确认操作：确认、取消、后端拒绝。
+- 权限：逐个权限检查能看到和能操作的内容。
+- 导出：携带当前查询条件，文件名正确。
+- `pnpm run test:mutation <页面>` 的检出率：核心页面不低于 90%；没有被发现的改动要么补断言，要么确认是多余代码并删除。
 
-## P3
-
-- 重型业务页：`system/user/index`, `system/role/index`, `system/menu/index`, `system/dept/index`, `system/dict/*`, `monitor/*`
-- 每个业务域先选一个代表页，稳定 stubs/mocks 后再复制模式。
-
-### 已有测试入口（以 tests/ 实际断言为准）
-
-- 已有对应测试套件（不代表本次已运行或所有分支已覆盖）：
-  - `system/menu/index.vue`
-  - `system/user/index.vue`
-  - `system/role/index.vue`
-  - `system/dept/index.vue`
-  - `system/dict/index.vue`
-  - `system/dict/data.vue`
-  - `system/post/index.vue`
-  - `system/notice/index.vue`
-  - `system/config/index.vue`
-  - `system/client/index.vue`
-  - `system/oss/index.vue`
-  - `system/oss/config.vue`
-  - `monitor/online/index.vue`
-  - `monitor/loginInfo/index.vue`
-  - `monitor/cache/index.vue`
-  - `monitor/operLog/index.vue`
-  - `monitor/operLog/oper-info-dialog.vue`
-- 编辑器与上传已有行为测试：`tests/components/Editor.test.ts`、`tests/components/OssUpload.test.ts`，后者同时覆盖 `FileUpload` 与 `ImageUpload`。已有测试文件不代表全部分支已经覆盖，新增回归应检查具体断言。
-- 角色分配用户的选择页位于 `views/system/role/selectUser.vue`，对应 `tests/views/system/role/selectUser.test.ts`；当前没有独立的 `components/RoleSelect` 或 `components/UserSelect`，不能把不存在的组件列为待补测试。
-
-## 单文件完成定义
-
-- 主成功路径与核心错误路径
-- 边界分支至少一条断言
-- 副作用已验证（`store mutation`、`notification`、`redirect`、`download` 等）
-- 运行时依赖指令/属性已处理（`v-loading`、`v-hasPermi`、`proxy.animate`、命名插槽、table scoped slots）
+新增页面、表单或接口时，同步检查 `tests/pages/contract` 是否需要登记。

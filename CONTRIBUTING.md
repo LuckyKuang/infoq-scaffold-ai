@@ -54,7 +54,7 @@ node tools/backend_mvn.mjs -- test
 
 # Vue admin
 pnpm --dir frontend-vue run lint:eslint
-pnpm --dir frontend-vue run test:unit
+pnpm --dir frontend-vue run test:unit:coverage
 pnpm --dir frontend-vue run build:prod
 
 # React admin

@@ -39,6 +39,9 @@ try {
   assert.ok(messageCase.preconditions.some((value) => value.includes('有效登录态')));
   assert.ok(!matrix.gaps.some((gap) => gap.component === 'message-center/index'));
   assert.ok(fs.readFileSync(path.join(fixtureDir, 'case-matrix.md'), 'utf8').includes('FE-MESSAGE-CENTER'));
+  // 一个用例文件覆盖多个页面时，按它引入的页面关联
+  const cacheCase = matrix.cases.find((item) => item.component === 'monitor/cache/index');
+  assert.ok(cacheCase.existingTests.includes('frontend-vue/tests/pages/monitor/status.test.ts'));
   assert.equal(matrix.summary.totalCases, matrix.cases.length);
   const gatedWrites = matrix.cases.filter((item) => item.sideEffect && /^(?:monitor\.(?:job|cache)|system\.oss)(?:\.|$)/u.test(item.moduleKey));
   assert.ok(gatedWrites.length > 0);
