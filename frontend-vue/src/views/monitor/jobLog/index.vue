@@ -30,7 +30,7 @@
       <template #header>
         <el-row :gutter="10" class="mb8">
           <el-col :span="1.5">
-            <el-button v-hasPermi="['monitor:jobLog:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">
+            <el-button v-hasPermi="['monitor:jobLog:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete">
               删除
             </el-button>
           </el-col>
@@ -78,10 +78,10 @@ import type { JobLogQuery, JobLogVO } from '@/api/monitor/jobLog/types';
 import { toDictRefs } from '@/utils/dict';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { sys_common_status } = toDictRefs((proxy?.useDict('sys_common_status') ?? {}) as Record<'sys_common_status', DictDataOption[]>);
+const { sys_common_status } = toDictRefs(proxy!.useDict('sys_common_status') as Record<'sys_common_status', DictDataOption[]>);
 // 执行中只用于任务日志，不属于通用的成功/失败字典
-const statusOptions = computed<DictDataOption[]>(() => [...(sys_common_status.value ?? []), { label: '执行中', value: '2', elTagType: 'info' }]);
-const { sys_job_group } = toDictRefs((proxy?.useDict('sys_job_group') ?? {}) as Record<'sys_job_group', DictDataOption[]>);
+const statusOptions = computed<DictDataOption[]>(() => [...sys_common_status.value, { label: '执行中', value: '2', elTagType: 'info' }]);
+const { sys_job_group } = toDictRefs(proxy!.useDict('sys_job_group') as Record<'sys_job_group', DictDataOption[]>);
 
 const loading = ref(true);
 const showSearch = ref(true);
@@ -104,10 +104,13 @@ const queryParams = ref<JobLogQuery>({
 
 const getList = async () => {
   loading.value = true;
-  const res = await listJobLog(queryParams.value);
-  jobLogList.value = res.rows;
-  total.value = res.total;
-  loading.value = false;
+  try {
+    const res = await listJobLog(queryParams.value);
+    jobLogList.value = res.rows;
+    total.value = res.total;
+  } finally {
+    loading.value = false;
+  }
 };
 
 const handleQuery = () => {
@@ -125,10 +128,9 @@ const handleSelectionChange = (selection: JobLogVO[]) => {
   multiple.value = !selection.length;
 };
 
-const handleDelete = async (row?: JobLogVO) => {
-  const jobLogIds = row?.jobLogId || ids.value;
-  await proxy?.$modal.confirm('是否确认删除任务日志编号为"' + jobLogIds + '"的数据项？');
-  await delJobLog(jobLogIds);
+const handleDelete = async () => {
+  await proxy?.$modal.confirm('是否确认删除任务日志编号为"' + ids.value + '"的数据项？');
+  await delJobLog(ids.value);
   proxy?.$modal.msgSuccess('删除成功');
   await getList();
 };

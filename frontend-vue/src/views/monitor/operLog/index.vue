@@ -47,7 +47,7 @@
       <template #header>
         <el-row :gutter="10" class="mb8">
           <el-col :span="1.5">
-            <el-button v-hasPermi="['monitor:operLog:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">
+            <el-button v-hasPermi="['monitor:operLog:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete">
               删除
             </el-button>
           </el-col>
@@ -130,13 +130,13 @@
 
 <script setup name="OperLog" lang="ts">
 import { list, delOperLog, cleanOperLog } from '@/api/monitor/operLog';
-import { OperLogForm, OperLogQuery, OperLogVO } from '@/api/monitor/operLog/types';
+import { OperLogQuery, OperLogVO } from '@/api/monitor/operLog/types';
 import OperInfoDialog from './oper-info-dialog.vue';
 import { toDictRefs } from '@/utils/dict';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_oper_type, sys_common_status } = toDictRefs(
-  (proxy?.useDict('sys_oper_type', 'sys_common_status') ?? {}) as Record<'sys_oper_type' | 'sys_common_status', DictDataOption[]>
+  proxy!.useDict('sys_oper_type', 'sys_common_status') as Record<'sys_oper_type' | 'sys_common_status', DictDataOption[]>
 );
 
 const operLogList = ref<OperLogVO[]>([]);
@@ -151,54 +151,28 @@ const defaultSort = ref<{ prop: string; order: 'descending' | 'ascending' }>({ p
 const operLogTableRef = ref<ElTableInstance>();
 const queryFormRef = ref<ElFormInstance>();
 
-const data = reactive<PageData<OperLogForm, OperLogQuery>>({
-  form: {
-    operId: undefined,
-    title: '',
-    businessType: 0,
-    businessTypes: undefined,
-    method: '',
-    requestMethod: '',
-    operatorType: 0,
-    operName: '',
-    deptName: '',
-    operUrl: '',
-    operIp: '',
-    operLocation: '',
-    operParam: '',
-    jsonResult: '',
-    status: 0,
-    errorMsg: '',
-    operTime: '',
-    costTime: 0
-  },
-  queryParams: {
-    pageNum: 1,
-    pageSize: 10,
-    operIp: '',
-    title: '',
-    operName: '',
-    businessType: '',
-    status: '',
-    orderByColumn: defaultSort.value.prop,
-    isAsc: defaultSort.value.order
-  },
-  rules: {}
+const queryParams = ref<OperLogQuery>({
+  pageNum: 1,
+  pageSize: 10,
+  operIp: '',
+  title: '',
+  operName: '',
+  businessType: '',
+  status: '',
+  orderByColumn: defaultSort.value.prop,
+  isAsc: defaultSort.value.order
 });
-
-const { queryParams, form } = toRefs(data);
 
 /** 查询登录日志 */
 const getList = async () => {
   loading.value = true;
-  const res = await list(proxy?.addDateRange(queryParams.value, dateRange.value));
-  operLogList.value = res.rows;
-  total.value = res.total;
-  loading.value = false;
-};
-/** 操作日志类型字典翻译 */
-const typeFormat = (row: OperLogForm) => {
-  return proxy?.selectDictLabel(sys_oper_type.value, row.businessType) ?? '';
+  try {
+    const res = await list(proxy?.addDateRange(queryParams.value, dateRange.value));
+    operLogList.value = res.rows;
+    total.value = res.total;
+  } finally {
+    loading.value = false;
+  }
 };
 /** 搜索按钮操作 */
 const handleQuery = () => {
@@ -219,7 +193,7 @@ const handleSelectionChange = (selection: OperLogVO[]) => {
 };
 /** 排序触发事件 */
 const handleSortChange = (column: { prop: string; order: 'descending' | 'ascending' | null }) => {
-  if (!column.prop || !column.order) {
+  if (!column.order) {
     return;
   }
   queryParams.value.orderByColumn = column.prop;
@@ -230,14 +204,13 @@ const handleSortChange = (column: { prop: string; order: 'descending' | 'ascendi
 const operInfoDialogRef = ref<InstanceType<typeof OperInfoDialog>>();
 /** 详细按钮操作 */
 const handleView = (row: OperLogVO) => {
-  operInfoDialogRef.value.openDialog(row);
+  operInfoDialogRef.value!.openDialog(row);
 };
 
 /** 删除按钮操作 */
-const handleDelete = async (row?: OperLogVO) => {
-  const operIds = row?.operId || ids.value;
-  await proxy?.$modal.confirm('是否确认删除日志编号为"' + operIds + '"的数据项?');
-  await delOperLog(operIds);
+const handleDelete = async () => {
+  await proxy?.$modal.confirm('是否确认删除日志编号为"' + ids.value + '"的数据项?');
+  await delOperLog(ids.value);
   await getList();
   proxy?.$modal.msgSuccess('删除成功');
 };
@@ -252,13 +225,7 @@ const handleClean = async () => {
 
 /** 导出按钮操作 */
 const handleExport = () => {
-  proxy?.download(
-    'monitor/operLog/export',
-    {
-      ...queryParams.value
-    },
-    `config_${new Date().getTime()}.xlsx`
-  );
+  proxy?.download('monitor/operLog/export', proxy?.addDateRange({ ...queryParams.value }, dateRange.value), `operLog_${new Date().getTime()}.xlsx`);
 };
 onMounted(() => {
   getList();

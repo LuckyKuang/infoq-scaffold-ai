@@ -73,12 +73,13 @@
         <el-table-column label="任务状态" align="center" width="120">
           <template #default="scope">
             <el-switch
+              v-if="checkPermi(['monitor:job:changeStatus'])"
               v-model="scope.row.status"
               active-value="0"
               inactive-value="1"
-              v-hasPermi="['monitor:job:changeStatus']"
               @change="handleStatusChange(scope.row)"
             />
+            <dict-tag v-else :options="sys_job_status" :value="scope.row.status" />
           </template>
         </el-table-column>
         <el-table-column label="备注" align="center" prop="remark" min-width="150" :show-overflow-tooltip="true" />
@@ -161,12 +162,14 @@
 import { addJob, changeJobStatus, delJob, getJob, listJob, listJobHandlerKeys, runJob, updateJob } from '@/api/monitor/job';
 import type { JobForm, JobQuery, JobVO } from '@/api/monitor/job/types';
 import { toDictRefs } from '@/utils/dict';
+import { checkPermi } from '@/utils/permission';
+import { maxLength } from '@/utils/validate';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { sys_job_group } = toDictRefs((proxy?.useDict('sys_job_group') ?? {}) as Record<'sys_job_group', DictDataOption[]>);
-const { sys_job_status } = toDictRefs((proxy?.useDict('sys_job_status') ?? {}) as Record<'sys_job_status', DictDataOption[]>);
-const { sys_job_misfire_policy } = toDictRefs((proxy?.useDict('sys_job_misfire_policy') ?? {}) as Record<'sys_job_misfire_policy', DictDataOption[]>);
-const { sys_job_concurrent } = toDictRefs((proxy?.useDict('sys_job_concurrent') ?? {}) as Record<'sys_job_concurrent', DictDataOption[]>);
+const { sys_job_group } = toDictRefs(proxy!.useDict('sys_job_group') as Record<'sys_job_group', DictDataOption[]>);
+const { sys_job_status } = toDictRefs(proxy!.useDict('sys_job_status') as Record<'sys_job_status', DictDataOption[]>);
+const { sys_job_misfire_policy } = toDictRefs(proxy!.useDict('sys_job_misfire_policy') as Record<'sys_job_misfire_policy', DictDataOption[]>);
+const { sys_job_concurrent } = toDictRefs(proxy!.useDict('sys_job_concurrent') as Record<'sys_job_concurrent', DictDataOption[]>);
 
 const loading = ref(true);
 const buttonLoading = ref(false);
@@ -210,40 +213,39 @@ const data = reactive<PageData<JobForm, JobQuery>>({
     status: ''
   },
   rules: {
-    jobName: [{ required: true, message: '任务名称不能为空', trigger: 'blur' }],
+    jobName: [{ required: true, message: '任务名称不能为空', trigger: 'blur' }, maxLength('任务名称', 128)],
     jobGroup: [{ required: true, message: '任务分组不能为空', trigger: 'change' }],
     handlerKey: [{ required: true, message: '处理器标识不能为空', trigger: 'change' }],
     handlerParams: [{ required: true, message: '处理器参数不能为空', trigger: 'blur' }],
-    cronExpression: [{ required: true, message: 'Cron表达式不能为空', trigger: 'blur' }],
+    cronExpression: [{ required: true, message: 'Cron表达式不能为空', trigger: 'blur' }, maxLength('Cron表达式', 255)],
     misfirePolicy: [{ required: true, message: '错过策略不能为空', trigger: 'change' }],
     concurrent: [{ required: true, message: '并发策略不能为空', trigger: 'change' }],
-    status: [{ required: true, message: '任务状态不能为空', trigger: 'change' }]
+    status: [{ required: true, message: '任务状态不能为空', trigger: 'change' }],
+    remark: [maxLength('备注', 500)]
   }
 });
 
 const { queryParams, form, rules } = toRefs(data);
 
+/** 打开表单时才读取，只有列表权限的用户无权读取处理器 */
 const getHandlerOptions = async () => {
-  try {
-    const res = await listJobHandlerKeys();
-    if (!Array.isArray(res.data)) {
-      throw new Error('任务处理器响应 data 必须是数组');
-    }
-    handlerOptions.value = res.data;
-    if (!form.value.handlerKey && handlerOptions.value.length > 0) {
-      form.value.handlerKey = handlerOptions.value[0];
-    }
-  } catch (error) {
-    proxy?.$modal.msgError(error instanceof Error ? error.message : '任务处理器加载失败');
+  const { data } = await listJobHandlerKeys();
+  if (!Array.isArray(data)) {
+    proxy?.$modal.msgError('任务处理器响应 data 必须是数组');
+    return;
   }
+  handlerOptions.value = data;
 };
 
 const getList = async () => {
   loading.value = true;
-  const res = await listJob(queryParams.value);
-  jobList.value = res.rows;
-  total.value = res.total;
-  loading.value = false;
+  try {
+    const res = await listJob(queryParams.value);
+    jobList.value = res.rows;
+    total.value = res.total;
+  } finally {
+    loading.value = false;
+  }
 };
 
 const cancel = () => {
@@ -253,10 +255,7 @@ const cancel = () => {
 
 const reset = () => {
   form.value = { ...initFormData };
-  jobFormRef.value?.resetFields();
-  if (handlerOptions.value.length > 0) {
-    form.value.handlerKey = handlerOptions.value[0];
-  }
+  jobFormRef.value?.clearValidate();
 };
 
 const handleQuery = () => {
@@ -275,8 +274,10 @@ const handleSelectionChange = (selection: JobVO[]) => {
   multiple.value = !selection.length;
 };
 
-const handleAdd = () => {
+const handleAdd = async () => {
+  await getHandlerOptions();
   reset();
+  form.value.handlerKey = handlerOptions.value[0] ?? '';
   dialog.visible = true;
   dialog.title = '新增定时任务';
 };
@@ -284,7 +285,7 @@ const handleAdd = () => {
 const handleUpdate = async (row?: JobVO) => {
   reset();
   const jobId = row?.jobId || ids.value[0];
-  const res = await getJob(jobId);
+  const [res] = await Promise.all([getJob(jobId), getHandlerOptions()]);
   Object.assign(form.value, res.data);
   dialog.visible = true;
   dialog.title = '修改定时任务';
@@ -341,7 +342,7 @@ const handleStatusChange = async (row: JobVO) => {
     await proxy?.$modal.confirm('确认要' + text + '任务"' + row.jobName + '"吗？');
     await changeJobStatus(row.jobId, row.status);
     proxy?.$modal.msgSuccess(text + '成功');
-  } catch (error) {
+  } catch {
     row.status = row.status === '0' ? '1' : '0';
   }
 };
@@ -352,8 +353,7 @@ const handleRun = async (row: JobVO) => {
   proxy?.$modal.msgSuccess('执行请求已提交');
 };
 
-onMounted(async () => {
-  await getHandlerOptions();
-  await getList();
+onMounted(() => {
+  getList();
 });
 </script>

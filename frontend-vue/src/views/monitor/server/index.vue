@@ -164,82 +164,33 @@
 
 <script setup name="Server" lang="ts">
 import { getServer } from '@/api/monitor/server';
-import type { ServerCpu, ServerJvm, ServerMem, ServerMonitorVO, ServerSys, ServerSysFile } from '@/api/monitor/server/types';
+import type { ServerMonitorVO } from '@/api/monitor/server/types';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
-const createDefaultCpu = (): ServerCpu => ({
-  cpuNum: 0,
-  used: 0,
-  sys: 0,
-  wait: 0,
-  free: 0
-});
-
-const createDefaultMem = (): ServerMem => ({
-  total: 0,
-  used: 0,
-  free: 0,
-  usage: 0
-});
-
-const createDefaultJvm = (): ServerJvm => ({
-  total: 0,
-  max: 0,
-  used: 0,
-  free: 0,
-  usage: 0,
-  name: '',
-  version: '',
-  startTime: '',
-  runTime: ''
-});
-
-const createDefaultSys = (): ServerSys => ({
-  osName: '',
-  osArch: ''
-});
-
 const createDefaultServer = (): ServerMonitorVO => ({
-  cpu: createDefaultCpu(),
-  mem: createDefaultMem(),
-  jvm: createDefaultJvm(),
-  sys: createDefaultSys(),
+  cpu: { cpuNum: 0, used: 0, sys: 0, wait: 0, free: 0 },
+  mem: { total: 0, used: 0, free: 0, usage: 0 },
+  jvm: { total: 0, max: 0, used: 0, free: 0, usage: 0, name: '', version: '', startTime: '', runTime: '' },
+  sys: { osName: '', osArch: '' },
   sysFiles: []
 });
 
-const normalizeServer = (value?: Partial<ServerMonitorVO> | null): ServerMonitorVO => {
+const normalizeServer = (value: ServerMonitorVO): ServerMonitorVO => {
   if (!Array.isArray(value?.sysFiles)) {
     throw new Error('服务监控响应 sysFiles 必须是数组');
   }
-  const defaults = createDefaultServer();
-  return {
-    ...defaults,
-    ...value,
-    cpu: { ...defaults.cpu, ...(value?.cpu ?? {}) },
-    mem: { ...defaults.mem, ...(value?.mem ?? {}) },
-    jvm: { ...defaults.jvm, ...(value?.jvm ?? {}) },
-    sys: { ...defaults.sys, ...(value?.sys ?? {}) },
-    sysFiles: value.sysFiles.map((item: Partial<ServerSysFile>) => ({
-      dirName: item.dirName ?? '',
-      sysTypeName: item.sysTypeName ?? '',
-      typeName: item.typeName ?? '',
-      total: item.total ?? '',
-      free: item.free ?? '',
-      used: item.used ?? '',
-      usage: item.usage ?? 0
-    }))
-  };
+  return value;
 };
 
 const server = ref<ServerMonitorVO>(createDefaultServer());
 const errorMessage = ref('');
 
-const formatPercent = (value?: number | null) => `${Number(value ?? 0).toFixed(2)}%`;
+const formatPercent = (value: number) => `${value.toFixed(2)}%`;
 
-const displayText = (value?: string | null) => value || '-';
+const displayText = (value: string | null) => value || '-';
 
-const dangerClass = (value?: number | null) => ((value ?? 0) >= 80 ? 'text-danger' : '');
+const dangerClass = (value: number) => (value >= 80 ? 'text-danger' : '');
 
 const loadServer = async () => {
   proxy?.$modal.loading('正在加载服务监控数据，请稍候！');
@@ -248,7 +199,7 @@ const loadServer = async () => {
     const res = await getServer();
     server.value = normalizeServer(res.data);
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : '加载服务监控数据失败';
+    errorMessage.value = (error as Error).message;
   } finally {
     proxy?.$modal.closeLoading();
   }

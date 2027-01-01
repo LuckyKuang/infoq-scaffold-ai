@@ -49,11 +49,11 @@
           <tbody>
             <tr v-for="pool in monitor.items" :key="pool.name">
               <td>
-                <div class="font-semibold">{{ displayText(pool.name) }}</div>
-                <div class="sub-text">{{ displayText(pool.dbType) }}</div>
+                <div class="font-semibold">{{ pool.name }}</div>
+                <div class="sub-text">{{ pool.dbType }}</div>
               </td>
               <td>
-                <el-tag :type="stateTagType(pool.state)">{{ stateLabel(pool.state) }}</el-tag>
+                <el-tag :type="states[pool.state].type">{{ states[pool.state].label }}</el-tag>
                 <div class="sub-text">{{ pool.running ? '连接池已启动' : '连接池未启动' }}</div>
               </td>
               <td>
@@ -87,83 +87,45 @@
 
 <script setup name="DataSource" lang="ts">
 import { getDataSourceMonitor } from '@/api/monitor/dataSource';
-import type { DataSourceMonitorSummary, DataSourceMonitorVO, DataSourcePoolVO } from '@/api/monitor/dataSource/types';
+import type { DataSourceMonitorVO } from '@/api/monitor/dataSource/types';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
-const createDefaultSummary = (): DataSourceMonitorSummary => ({
-  dataSourceCount: 0,
-  activeConnections: 0,
-  idleConnections: 0,
-  totalConnections: 0,
-  maximumPoolSize: 0,
-  threadsAwaitingConnection: 0
-});
-
 const createDefaultMonitor = (): DataSourceMonitorVO => ({
-  summary: createDefaultSummary(),
+  summary: {
+    dataSourceCount: 0,
+    activeConnections: 0,
+    idleConnections: 0,
+    totalConnections: 0,
+    maximumPoolSize: 0,
+    threadsAwaitingConnection: 0
+  },
   items: []
 });
 
-const normalizePool = (pool?: Partial<DataSourcePoolVO>): DataSourcePoolVO => ({
-  name: pool?.name ?? '',
-  dbType: pool?.dbType ?? '',
-  metricsReady: pool?.metricsReady ?? false,
-  running: pool?.running ?? false,
-  activeConnections: pool?.activeConnections ?? null,
-  idleConnections: pool?.idleConnections ?? null,
-  totalConnections: pool?.totalConnections ?? null,
-  threadsAwaitingConnection: pool?.threadsAwaitingConnection ?? null,
-  maximumPoolSize: pool?.maximumPoolSize ?? null,
-  usagePercent: pool?.usagePercent ?? null,
-  state: pool?.state ?? 'UNINITIALIZED'
-});
-
-const normalizeMonitor = (value?: Partial<DataSourceMonitorVO> | null): DataSourceMonitorVO => {
+const normalizeMonitor = (value: DataSourceMonitorVO): DataSourceMonitorVO => {
   if (!Array.isArray(value?.items)) {
     throw new Error('连接池监控响应 items 必须是数组');
   }
-  return {
-    summary: {
-      ...createDefaultSummary(),
-      ...(value?.summary ?? {})
-    },
-    items: value.items.map((item) => normalizePool(item))
-  };
+  return value;
 };
 
 const monitor = ref<DataSourceMonitorVO>(createDefaultMonitor());
 const errorMessage = ref('');
 
-const displayText = (value?: string | null) => value || '-';
+/** 连接池尚未初始化时，后端返回的指标为空 */
+const displayCount = (value: number | null) => value ?? 0;
 
-const displayCount = (value?: number | null) => (value ?? 0).toString();
+const formatPercent = (value: number | null) => `${(value ?? 0).toFixed(2)}%`;
 
-const formatPercent = (value?: number | null) => `${Number(value ?? 0).toFixed(2)}%`;
+const states: Record<string, { label: string; type: 'success' | 'warning' | 'danger' | 'info' }> = {
+  RUNNING: { label: '运行中', type: 'success' },
+  BUSY: { label: '繁忙', type: 'warning' },
+  SATURATED: { label: '饱和', type: 'danger' },
+  UNINITIALIZED: { label: '未初始化', type: 'info' }
+};
 
-const stateLabel = (state?: string) =>
-  (
-    ({
-      RUNNING: '运行中',
-      BUSY: '繁忙',
-      SATURATED: '饱和',
-      UNINITIALIZED: '未初始化'
-    }) as Record<string, string>
-  )[state || ''] ||
-  state ||
-  '-';
-
-const stateTagType = (state?: string) =>
-  (
-    ({
-      RUNNING: 'success',
-      BUSY: 'warning',
-      SATURATED: 'danger',
-      UNINITIALIZED: 'info'
-    }) as Record<string, string>
-  )[state || ''] || 'info';
-
-const usageProgressStatus = (value?: number | null) => {
+const usageProgressStatus = (value: number | null) => {
   const usage = value ?? 0;
   if (usage >= 90) {
     return 'exception';
@@ -174,7 +136,7 @@ const usageProgressStatus = (value?: number | null) => {
   return 'success';
 };
 
-const dangerClass = (value?: number | null) => ((value ?? 0) >= 80 ? 'text-danger' : '');
+const dangerClass = (value: number | null) => ((value ?? 0) >= 80 ? 'text-danger' : '');
 
 const loadMonitor = async () => {
   proxy?.$modal.loading('正在加载连接池监控数据，请稍候！');
@@ -183,7 +145,7 @@ const loadMonitor = async () => {
     const res = await getDataSourceMonitor();
     monitor.value = normalizeMonitor(res.data);
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : '加载连接池监控数据失败';
+    errorMessage.value = (error as Error).message;
   } finally {
     proxy?.$modal.closeLoading();
   }

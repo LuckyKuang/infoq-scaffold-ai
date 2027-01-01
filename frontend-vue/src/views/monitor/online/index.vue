@@ -64,12 +64,10 @@
 <script setup name="Online" lang="ts">
 import { forceLogout, list as initData } from '@/api/monitor/online';
 import { OnlineQuery, OnlineVO } from '@/api/monitor/online/types';
-import api from '@/api/system/user';
-import { to } from 'await-to-js';
 import { toDictRefs } from '@/utils/dict';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { sys_device_type } = toDictRefs((proxy?.useDict('sys_device_type') ?? {}) as Record<'sys_device_type', DictDataOption[]>);
+const { sys_device_type } = toDictRefs(proxy!.useDict('sys_device_type') as Record<'sys_device_type', DictDataOption[]>);
 
 const onlineList = ref<OnlineVO[]>([]);
 const loading = ref(true);
@@ -87,10 +85,13 @@ const queryParams = ref<OnlineQuery>({
 /** 查询登录日志列表 */
 const getList = async () => {
   loading.value = true;
-  const res = await initData(queryParams.value);
-  onlineList.value = res.rows;
-  total.value = res.total;
-  loading.value = false;
+  try {
+    const res = await initData(queryParams.value);
+    onlineList.value = res.rows;
+    total.value = res.total;
+  } finally {
+    loading.value = false;
+  }
 };
 /** 搜索按钮操作 */
 const handleQuery = () => {
@@ -104,12 +105,10 @@ const resetQuery = () => {
 };
 /** 强退按钮操作 */
 const handleForceLogout = async (row: OnlineVO) => {
-  const [err] = await to(proxy?.$modal.confirm('是否确认强退名称为"' + row.userName + '"的用户?'));
-  if (!err) {
-    await forceLogout(row.tokenId);
-    await getList();
-    proxy?.$modal.msgSuccess('删除成功');
-  }
+  await proxy?.$modal.confirm('是否确认强退名称为"' + row.userName + '"的用户?');
+  await forceLogout(row.tokenId);
+  await getList();
+  proxy?.$modal.msgSuccess('强退成功');
 };
 
 onMounted(() => {

@@ -39,7 +39,7 @@
       <template #header>
         <el-row :gutter="10" class="mb8">
           <el-col :span="1.5">
-            <el-button v-hasPermi="['monitor:loginInfo:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">
+            <el-button v-hasPermi="['monitor:loginInfo:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete">
               删除
             </el-button>
           </el-col>
@@ -111,8 +111,8 @@ import { LoginInfoQuery, LoginInfoVO } from '@/api/monitor/loginInfo/types';
 import { toDictRefs } from '@/utils/dict';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { sys_device_type } = toDictRefs((proxy?.useDict('sys_device_type') ?? {}) as Record<'sys_device_type', DictDataOption[]>);
-const { sys_common_status } = toDictRefs((proxy?.useDict('sys_common_status') ?? {}) as Record<'sys_common_status', DictDataOption[]>);
+const { sys_device_type } = toDictRefs(proxy!.useDict('sys_device_type') as Record<'sys_device_type', DictDataOption[]>);
+const { sys_common_status } = toDictRefs(proxy!.useDict('sys_common_status') as Record<'sys_common_status', DictDataOption[]>);
 
 const loginInfoList = ref<LoginInfoVO[]>([]);
 const loading = ref(true);
@@ -141,10 +141,13 @@ const queryParams = ref<LoginInfoQuery>({
 /** 查询登录日志列表 */
 const getList = async () => {
   loading.value = true;
-  const res = await list(proxy?.addDateRange(queryParams.value, dateRange.value));
-  loginInfoList.value = res.rows;
-  total.value = res.total;
-  loading.value = false;
+  try {
+    const res = await list(proxy?.addDateRange(queryParams.value, dateRange.value));
+    loginInfoList.value = res.rows;
+    total.value = res.total;
+  } finally {
+    loading.value = false;
+  }
 };
 /** 搜索按钮操作 */
 const handleQuery = () => {
@@ -167,7 +170,7 @@ const handleSelectionChange = (selection: LoginInfoVO[]) => {
 };
 /** 排序触发事件 */
 const handleSortChange = (column: { prop: string; order: 'descending' | 'ascending' | null }) => {
-  if (!column.prop || !column.order) {
+  if (!column.order) {
     return;
   }
   queryParams.value.orderByColumn = column.prop;
@@ -175,10 +178,9 @@ const handleSortChange = (column: { prop: string; order: 'descending' | 'ascendi
   getList();
 };
 /** 删除按钮操作 */
-const handleDelete = async (row?: LoginInfoVO) => {
-  const infoIds = row?.infoId || ids.value;
-  await proxy?.$modal.confirm('是否确认删除访问编号为"' + infoIds + '"的数据项?');
-  await delLoginInfo(infoIds);
+const handleDelete = async () => {
+  await proxy?.$modal.confirm('是否确认删除访问编号为"' + ids.value + '"的数据项?');
+  await delLoginInfo(ids.value);
   await getList();
   proxy?.$modal.msgSuccess('删除成功');
 };
@@ -200,9 +202,7 @@ const handleUnlock = async () => {
 const handleExport = () => {
   proxy?.download(
     'monitor/loginInfo/export',
-    {
-      ...queryParams.value
-    },
+    proxy?.addDateRange({ ...queryParams.value }, dateRange.value),
     `loginInfo_${new Date().getTime()}.xlsx`
   );
 };

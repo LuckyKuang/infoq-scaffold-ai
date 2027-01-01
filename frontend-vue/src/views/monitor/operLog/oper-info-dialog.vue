@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="open" title="操作日志详细" width="700px" append-to-body close-on-click-modal @closed="info = null">
+  <el-dialog v-model="open" title="操作日志详细" width="700px" append-to-body close-on-click-modal>
     <el-descriptions v-if="info" :column="1" border>
       <el-descriptions-item label="操作状态">
         <template #default>
@@ -65,14 +65,7 @@ function openDialog(row: OperLogForm) {
   open.value = true;
 }
 
-function closeDialog() {
-  open.value = false;
-}
-
-defineExpose({
-  openDialog,
-  closeDialog
-});
+defineExpose({ openDialog });
 
 /**
  * json转为对象
@@ -81,7 +74,7 @@ defineExpose({
 function formatToJsonObject(data: string) {
   try {
     return JSON.parse(data);
-  } catch (error) {
+  } catch {
     return data;
   }
 }
@@ -90,10 +83,8 @@ function formatToJsonObject(data: string) {
  * 字典信息
  */
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { sys_oper_type } = toDictRefs((proxy?.useDict('sys_oper_type') ?? {}) as Record<'sys_oper_type', DictDataOption[]>);
-const typeFormat = (row: OperLogForm) => {
-  return proxy?.selectDictLabel(sys_oper_type.value, row.businessType) ?? '';
-};
+const { sys_oper_type } = toDictRefs(proxy!.useDict('sys_oper_type') as Record<'sys_oper_type', DictDataOption[]>);
+const typeFormat = (row: OperLogForm) => proxy!.selectDictLabel(sys_oper_type.value, row.businessType);
 </script>
 
 <style lang="scss" scoped>
