@@ -714,9 +714,26 @@ verify_volume_users() {
   INFOQ_DEPLOY_ROOT="${DEPLOY_ROOT}" node "${SCRIPT_DIR}/prepare-volume-users.mjs" "${args[@]}"
 }
 
+assert_mysql_upgrade_confirmed() {
+  local status=0
+  [[ "${INFOQ_MYSQL_UPGRADE_CONFIRMED:-0}" != "1" ]] || return 0
+
+  # MySQL 8.4 首次启动会不可逆地升级 8.0 数据目录；mysql_upgrade_history 只由 8.4 写入。
+  # 在容器内检查，避免部署账号无权读取数据目录时漏判。
+  compose run --rm --no-deps -T --entrypoint sh mysql -c \
+    'if [ -e /var/lib/mysql/mysql.ibd ] && [ ! -e /var/lib/mysql/mysql_upgrade_history ]; then exit 42; fi' </dev/null || status=$?
+  case "${status}" in
+    0) return 0 ;;
+    42) echo "[backend] 检测到 MySQL 8.0 数据目录，升级到 8.4 后无法降级；请先按 deploy/DEPLOYMENT_LIFECYCLE.md 备份，再设置 INFOQ_MYSQL_UPGRADE_CONFIRMED=1 重新执行" >&2 ;;
+    *) echo "[backend] 无法检查 MySQL 数据目录版本，已停止启动: exit=${status}" >&2 ;;
+  esac
+  return 1
+}
+
 start_dependencies() {
   require_runtime_env
   compose pull mysql redis minio
+  assert_mysql_upgrade_confirmed
   verify_volume_users mysql,redis,minio,infoq-admin
   compose up -d mysql redis minio
   wait_for_mysql

@@ -192,7 +192,7 @@ builder. Apple builds:
 3. Build `localhost/infoq-admin:3.1.0-apple` from `deploy/Dockerfile.apple`
 
 Runtime base image: `bellsoft/liberica-openjdk-rocky:25.0.5.1-cds`.
-MySQL: `mysql:8.0.46`. Redis: `redis:7.2.17`.
+MySQL: `mysql:8.4.13`. Redis: `redis:7.2.17`.
 
 ## Verify
 

@@ -322,6 +322,22 @@ await test('database mutations pass secrets via stdin with explicit SQL escaping
   assert.equal(result.status, 0, result.stderr); assert.equal(fs.readFileSync(path.join(root, 'escaped'), 'utf8'), "quote''and\\backslash");
   assert.ok(!fs.readFileSync(path.join(root, 'args'), 'utf8').includes(value)); assert.match(fs.readFileSync(path.join(root, 'sql'), 'utf8'), /^SET SESSION sql_mode='NO_BACKSLASH_ESCAPES';/u);
 });
+await test('MySQL 8.0 data directories require explicit confirmation before the irreversible 8.4 upgrade', () => {
+  const source = fs.readFileSync(path.join(repo, 'deploy/bin/infoq.sh'), 'utf8');
+  const start = source.indexOf('assert_mysql_upgrade_confirmed() {'); const guard = source.slice(start, source.indexOf('\n}', start) + 2);
+  const run = (files, confirmed = '') => {
+    const data = fixture(); for (const file of files) fs.writeFileSync(path.join(data, file), '');
+    // Execute the real in-container probe against a fixture data directory.
+    const script = `set -euo pipefail\n${guard}\ncompose() { sh -c "\${@: -1}"; }\nassert_mysql_upgrade_confirmed\necho STARTED\n`.replaceAll('/var/lib/mysql', data);
+    return spawnSync('/bin/bash', ['-c', script], {env: {...process.env, INFOQ_MYSQL_UPGRADE_CONFIRMED: confirmed}, encoding: 'utf8'});
+  };
+  for (const files of [[], ['mysql.ibd', 'mysql_upgrade_history']]) { const result = run(files); assert.equal(result.status, 0, result.stderr); assert.match(result.stdout, /STARTED/u); }
+  const blocked = run(['mysql.ibd']); assert.notEqual(blocked.status, 0); assert.doesNotMatch(blocked.stdout, /STARTED/u); assert.match(blocked.stderr, /INFOQ_MYSQL_UPGRADE_CONFIRMED=1/u);
+  assert.match(run(['mysql.ibd'], '1').stdout, /STARTED/u);
+  const broken = spawnSync('/bin/bash', ['-c', `set -euo pipefail\n${guard}\ncompose() { return 125; }\nassert_mysql_upgrade_confirmed\necho STARTED\n`], {encoding: 'utf8'});
+  assert.notEqual(broken.status, 0); assert.doesNotMatch(broken.stdout, /STARTED/u); assert.match(broken.stderr, /exit=125/u);
+  assert.ok(source.indexOf('  assert_mysql_upgrade_confirmed\n') < source.indexOf('  compose up -d mysql redis minio'));
+});
 await test('first deployment initializes only owned new empty volumes with actual image-user write probes', () => {
   const root = fixture(); const {env, source, state, calls} = dockerFixture(root, 'mysql'); fs.writeFileSync(path.join(root, 'data/mysql/.infoq-deploy-owner'), 'infoq-scaffold-ai\n');
   const saved = JSON.parse(fs.readFileSync(state, 'utf8')); saved.compose = {services: {mysql: {image: 'mysql:fixed', volumes: [{type: 'bind', source, target: '/var/lib/mysql', read_only: false}]}}}; fs.writeFileSync(state, JSON.stringify(saved));

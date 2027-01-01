@@ -48,12 +48,46 @@ Apple 与 WSL2/Linux 的运行态编排入口是 `node skills/deploy-cli/scripts
 
 安装器复用的环境文件会覆盖同名调用环境变量；为避免远程安装漂移到默认分支，源码下载前只安全读取 `INFOQ_VERSION` 并规范化为 `v<version>` tag，其余配置在源码 staging 后加载。升级仍需同时核对实际 checkout/tag、`INFOQ_VERSION` 和环境文件内的版本；本地 `INFOQ_SOURCE_DIR` 不会自动切换 checkout，不能只编辑版本字段就认为已切换源码。新批次的 `DEPLOY_ID` 必须受控更新。Docker 的 `prepare/start/deploy/restart` 使用受控 env 与证书重新渲染，持续保留 HTTPS；手工修改生成文件会被覆盖，应将变更迁移至受控输入和 renderer。
 
+### MySQL 8.0 升级到 8.4
+
+MySQL 8.0 已于 2026-04-30 停止维护，Compose 基线为 8.4 LTS。8.4 首次启动会自动升级数据目录，此后 8.0 无法再打开该目录，回滚只能使用升级前的备份。`infoq.sh` 检测到 8.0 数据目录时会拒绝启动，直到显式确认。
+
+1. 摘流量并停止应用，在 8.0 仍运行时导出逻辑备份，核对文件非空且以 `Dump completed` 结尾：
+
+   ```bash
+   docker stop infoq-admin
+   docker exec mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump --single-transaction --routines --events --triggers --hex-blob -uroot --databases infoq' > /absolute/private/infoq-8.0.sql
+   ```
+
+2. 停止 MySQL，并冷备份整个数据目录（保留属主与权限）：
+
+   ```bash
+   docker stop -t 60 mysql
+   sudo cp -a "${INFOQ_DEPLOY_ROOT:-/infoq}/mysql/data" "${INFOQ_DEPLOY_ROOT:-/infoq}/mysql/data-8.0-backup"
+   ```
+
+3. 仅在本次执行中确认升级，不要把该变量写入环境文件：
+
+   ```bash
+   INFOQ_MYSQL_UPGRADE_CONFIRMED=1 bash deploy/bin/infoq.sh deploy
+   ```
+
+   大库升级可能超过脚本等待时间；此时用 `docker logs mysql` 等待 `Server upgrade ... completed`，不要强制终止容器。
+
+4. 执行 readiness、登录与关键 API smoke，核对关键表行数。
+5. 8.0 时期的账号仍使用 `mysql_native_password`，由 `--mysql-native-password=ON` 保持可用。用 `SELECT user,host,plugin FROM mysql.user;` 列出后，逐个以原密码执行 `ALTER USER '<user>'@'<host>' IDENTIFIED WITH caching_sha2_password BY '<password>';`。全部迁移并验证登录后，再移除该启动参数。
+
+回滚：停止应用与 MySQL，把已升级的 `mysql/data` 改名保留，将 `data-8.0-backup` 复制回 `mysql/data`，恢复升级前的 checkout 后再启动。升级后写入的数据不会包含在备份中，执行前必须确认可接受的数据损失窗口。
+
+Apple container 的镜像由环境文件中的 `APPLE_CONTAINER_MYSQL_IMAGE` 固定，既有环境不会自动升级；修改该值前同样需要先备份数据卷。
+
 ## 4. 回滚
 
 | 场景 | 动作 |
 | --- | --- |
 | 应用启动失败 | 恢复上一镜像/jar，保留数据卷，重新执行 smoke |
 | 配置错误 | 恢复上一 `deploy.env`/配置文件，重启应用 |
+| MySQL 8.4 升级失败 | 按上文从升级前的冷备份恢复；不得用 8.0 镜像打开已升级的数据目录 |
 | 数据库迁移失败 | 停止应用，按迁移脚本的回滚说明恢复；不得直接改冻结基线 |
 | Apple container 状态异常 | 保留旧镜像与配置，受控恢复 `APPLE_CONTAINER_ADMIN_IMAGE` 后执行 `deploy-cli up --no-build --recreate`；这会重建三个容器，保留卷但存在停机 |
 | Release 后发现问题 | 不回滚 tag；发布 patch 版本 |

@@ -615,7 +615,7 @@ Docker credential helper 排查见第 2.2 节：macOS Colima 环境如果曾安�
 
 - 已替换默认数据库密码、Redis 密码、MinIO 密钥、`SECURITY_TOKEN_SECRET` 和 RSA 私钥。
 - `DEPLOY_ID` 在同一批后端节点中一致，并且新批次发布会换新值。
-- MySQL 数据有备份和回滚点。
+- MySQL 数据有备份和回滚点；从 8.0 升级须先按 [DEPLOYMENT_LIFECYCLE.md](DEPLOYMENT_LIFECYCLE.md#mysql-80-升级到-84) 备份。
 - Nginx HTTPS 证书、域名、安全组和防火墙策略已准备。
 - `/monitor/health/readiness` 作为接流量门禁，DB 或 Redis 不可用时能返回失败。
 - 滚动更新顺序明确：先摘流量，再停旧节点，新节点 readiness 通过后再接流量。

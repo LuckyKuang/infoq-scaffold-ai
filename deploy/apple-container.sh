@@ -461,7 +461,7 @@ NODE
     replace_env_value APPLE_CONTAINER_BIND_HOST "$(read_env_value APPLE_CONTAINER_BIND_HOST 127.0.0.1)"
     replace_env_value APPLE_CONTAINER_HOST_PORT "$(read_env_value APPLE_CONTAINER_HOST_PORT 19090)"
     replace_env_value APPLE_CONTAINER_NETWORK_SUBNET "$(read_env_value APPLE_CONTAINER_NETWORK_SUBNET 192.168.66.0/24)"
-    replace_env_value APPLE_CONTAINER_MYSQL_IMAGE "$(read_env_value APPLE_CONTAINER_MYSQL_IMAGE mysql:8.0.46)"
+    replace_env_value APPLE_CONTAINER_MYSQL_IMAGE "$(read_env_value APPLE_CONTAINER_MYSQL_IMAGE mysql:8.4.13)"
     replace_env_value APPLE_CONTAINER_REDIS_IMAGE "$(read_env_value APPLE_CONTAINER_REDIS_IMAGE redis:7.2.17)"
     replace_env_value APPLE_CONTAINER_ADMIN_IMAGE "$(read_env_value APPLE_CONTAINER_ADMIN_IMAGE localhost/infoq-admin:3.1.0-apple)"
     if [[ -z "$(read_env_value APPLE_CONTAINER_DEPLOY_ROOT)" ]]; then
@@ -478,7 +478,7 @@ prepare_environment() {
     validate_env_file_security
     require_command node
     node "${REPO_ROOT}/tools/production_config.mjs" check --scope apple --env-file "${ENV_FILE}"
-    MYSQL_IMAGE="$(read_env_value APPLE_CONTAINER_MYSQL_IMAGE mysql:8.0.46)"
+    MYSQL_IMAGE="$(read_env_value APPLE_CONTAINER_MYSQL_IMAGE mysql:8.4.13)"
     REDIS_IMAGE="$(read_env_value APPLE_CONTAINER_REDIS_IMAGE redis:7.2.17)"
     ADMIN_IMAGE="$(read_env_value APPLE_CONTAINER_ADMIN_IMAGE localhost/infoq-admin:3.1.0-apple)"
     BIND_HOST="$(read_env_value APPLE_CONTAINER_BIND_HOST 127.0.0.1)"
@@ -590,6 +590,8 @@ NODE
 
 create_mysql_container() {
     info "Creating MySQL container..."
+    # loose-: 既有环境文件可能仍固定 8.0 镜像，8.0 不认识该参数时只告警。
+    # shortcut: 仅为兼容 8.0 时期的 mysql_native_password 账号, 全部账号迁移到 caching_sha2_password 后移除。
     container create \
         --name "${MYSQL_CONTAINER}" \
         --label "${STACK_LABEL_KEY}=${STACK_LABEL_VALUE}" \
@@ -603,7 +605,7 @@ create_mysql_container() {
         --volume "${MYSQL_VOLUME}:/var/lib/mysql" \
         --mount "type=bind,source=${REPO_ROOT}/sql,target=/docker-entrypoint-initdb.d,readonly" \
         "${MYSQL_IMAGE}" \
-        --default-authentication-plugin=mysql_native_password \
+        --loose-mysql-native-password=ON \
         --character-set-server=utf8mb4 \
         --collation-server=utf8mb4_general_ci \
         --explicit_defaults_for_timestamp=true \

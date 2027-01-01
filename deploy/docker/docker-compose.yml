@@ -1,7 +1,7 @@
 x-infoq-sql-baseline: sql/infoq_scaffold_3.0.0.sql
 services:
   mysql:
-    image: mysql:8.0.46
+    image: mysql:8.4.13
     container_name: mysql
     restart: unless-stopped
     environment:
@@ -17,7 +17,8 @@ services:
       - ${INFOQ_DEPLOY_ROOT:-/infoq}/mysql/conf:/etc/mysql/conf.d
       - ../../sql:/docker-entrypoint-initdb.d:ro
     command:
-      - --default-authentication-plugin=mysql_native_password
+      # shortcut: 仅为让 8.0 时期创建的 mysql_native_password 账号在升级后仍可登录, 全部账号迁移到 caching_sha2_password 后移除。
+      - --mysql-native-password=ON
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_general_ci
       - --explicit_defaults_for_timestamp=true
