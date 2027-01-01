@@ -145,11 +145,12 @@
 import { addClient, changeStatus, delClient, getClient, listClient, updateClient } from '@/api/system/client';
 import { ClientForm, ClientQuery, ClientVO } from '@/api/system/client/types';
 import { toDictRefs } from '@/utils/dict';
+import { maxLength } from '@/utils/validate';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { sys_normal_disable } = toDictRefs((proxy?.useDict('sys_normal_disable') ?? {}) as Record<'sys_normal_disable', DictDataOption[]>);
-const { sys_grant_type } = toDictRefs((proxy?.useDict('sys_grant_type') ?? {}) as Record<'sys_grant_type', DictDataOption[]>);
-const { sys_device_type } = toDictRefs((proxy?.useDict('sys_device_type') ?? {}) as Record<'sys_device_type', DictDataOption[]>);
+const { sys_normal_disable } = toDictRefs(proxy!.useDict('sys_normal_disable') as Record<'sys_normal_disable', DictDataOption[]>);
+const { sys_grant_type } = toDictRefs(proxy!.useDict('sys_grant_type') as Record<'sys_grant_type', DictDataOption[]>);
+const { sys_device_type } = toDictRefs(proxy!.useDict('sys_device_type') as Record<'sys_device_type', DictDataOption[]>);
 
 const clientList = ref<ClientVO[]>([]);
 const buttonLoading = ref(false);
@@ -194,10 +195,8 @@ const data = reactive<PageData<ClientForm, ClientQuery>>({
     status: undefined
   },
   rules: {
-    id: [{ required: true, message: 'id不能为空', trigger: 'blur' }],
-    clientId: [{ required: true, message: '客户端id不能为空', trigger: 'blur' }],
-    clientKey: [{ required: true, message: '客户端key不能为空', trigger: 'blur' }],
-    clientSecret: [{ required: true, message: '客户端秘钥不能为空', trigger: 'blur' }],
+    clientKey: [{ required: true, message: '客户端key不能为空', trigger: 'blur' }, maxLength('客户端key', 32)],
+    clientSecret: [{ required: true, message: '客户端秘钥不能为空', trigger: 'blur' }, maxLength('客户端秘钥', 255)],
     grantTypeList: [{ required: true, message: '授权类型不能为空', trigger: 'change' }],
     deviceType: [{ required: true, message: '设备类型不能为空', trigger: 'change' }]
   }
@@ -208,10 +207,13 @@ const { queryParams, form, rules } = toRefs(data);
 /** 查询客户端管理列表 */
 const getList = async () => {
   loading.value = true;
-  const res = await listClient(queryParams.value);
-  clientList.value = res.rows;
-  total.value = res.total;
-  loading.value = false;
+  try {
+    const res = await listClient(queryParams.value);
+    clientList.value = res.rows;
+    total.value = res.total;
+  } finally {
+    loading.value = false;
+  }
 };
 
 /** 取消按钮 */
@@ -223,7 +225,7 @@ const cancel = () => {
 /** 表单重置 */
 const reset = () => {
   form.value = { ...initFormData };
-  clientFormRef.value?.resetFields();
+  clientFormRef.value?.clearValidate();
 };
 
 /** 搜索按钮操作 */
@@ -283,7 +285,7 @@ const submitForm = () => {
       } else {
         await addClient(payload).finally(() => (buttonLoading.value = false));
       }
-      proxy?.$modal.msgSuccess('修改成功');
+      proxy?.$modal.msgSuccess('操作成功');
       dialog.visible = false;
       await getList();
     }
@@ -293,7 +295,7 @@ const submitForm = () => {
 /** 删除按钮操作 */
 const handleDelete = async (row?: ClientVO) => {
   const _ids = row?.id || ids.value;
-  await proxy?.$modal.confirm('是否确认删除客户端管理编号为"' + _ids + '"的数据项？').finally(() => (loading.value = false));
+  await proxy?.$modal.confirm('是否确认删除客户端管理编号为"' + _ids + '"的数据项？');
   await delClient(_ids);
   proxy?.$modal.msgSuccess('删除成功');
   await getList();
@@ -317,7 +319,7 @@ const handleStatusChange = async (row: ClientVO) => {
     await proxy?.$modal.confirm('确认要"' + text + '"吗?');
     await changeStatus(row.clientId, row.status);
     proxy?.$modal.msgSuccess(text + '成功');
-  } catch (err) {
+  } catch {
     row.status = row.status === '0' ? '1' : '0';
   }
 };

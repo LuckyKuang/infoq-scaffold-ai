@@ -41,13 +41,13 @@
               删除
             </el-button>
           </el-col>
-          <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
+          <right-toolbar v-model:show-search="showSearch" :columns="columns" @query-table="getList"></right-toolbar>
         </el-row>
       </template>
 
       <el-table v-loading="loading" border :data="ossConfigList" @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="55" align="center" />
-        <el-table-column v-if="columns[0].visible" label="主建" align="center" prop="ossConfigId" />
+        <el-table-column v-if="columns[0].visible" label="主键" align="center" prop="ossConfigId" />
         <el-table-column v-if="columns[1].visible" label="配置key" align="center" prop="configKey" />
         <el-table-column v-if="columns[2].visible" label="访问站点" align="center" prop="endpoint" width="200" />
         <el-table-column v-if="columns[3].visible" label="自定义域名" align="center" prop="domain" width="200" />
@@ -145,9 +145,10 @@
 import { addOssConfig, changeOssConfigStatus, delOssConfig, getOssConfig, listOssConfig, updateOssConfig } from '@/api/system/ossConfig';
 import { OssConfigForm, OssConfigQuery, OssConfigVO } from '@/api/system/ossConfig/types';
 import { toDictRefs } from '@/utils/dict';
+import { maxLength } from '@/utils/validate';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { sys_yes_no } = toDictRefs((proxy?.useDict('sys_yes_no') ?? {}) as Record<'sys_yes_no', DictDataOption[]>);
+const { sys_yes_no } = toDictRefs(proxy!.useDict('sys_yes_no') as Record<'sys_yes_no', DictDataOption[]>);
 
 const ossConfigList = ref<OssConfigVO[]>([]);
 const buttonLoading = ref(false);
@@ -168,7 +169,7 @@ const dialog = reactive<DialogOption>({
 
 // 列显隐信息
 const columns = ref<FieldOption[]>([
-  { key: 0, label: `主建`, visible: false },
+  { key: 0, label: `主键`, visible: false },
   { key: 1, label: `配置key`, visible: true },
   { key: 2, label: `访问站点`, visible: true },
   { key: 3, label: `自定义域名`, visible: true },
@@ -176,7 +177,7 @@ const columns = ref<FieldOption[]>([
   { key: 5, label: `前缀`, visible: true },
   { key: 6, label: `域`, visible: true },
   { key: 7, label: `桶权限类型`, visible: true },
-  { key: 8, label: `状态`, visible: true }
+  { key: 8, label: `是否默认`, visible: true }
 ]);
 
 const initFormData: OssConfigForm = {
@@ -205,12 +206,15 @@ const data = reactive<PageData<OssConfigForm, OssConfigQuery>>({
     status: ''
   },
   rules: {
-    configKey: [{ required: true, message: 'configKey不能为空', trigger: 'blur' }],
+    configKey: [
+      { required: true, message: 'configKey不能为空', trigger: 'blur' },
+      { min: 2, max: 20, message: 'configKey长度必须介于 2 和 20 之间', trigger: 'blur' }
+    ],
     accessKey: [
       { required: true, message: 'accessKey不能为空', trigger: 'blur' },
       {
         min: 2,
-        max: 200,
+        max: 100,
         message: 'accessKey长度必须介于 2 和 100 之间',
         trigger: 'blur'
       }
@@ -238,11 +242,14 @@ const data = reactive<PageData<OssConfigForm, OssConfigQuery>>({
       {
         min: 2,
         max: 100,
-        message: 'endpoint名称长度必须介于 2 和 100 之间',
+        message: 'endpoint长度必须介于 2 和 100 之间',
         trigger: 'blur'
       }
     ],
-    accessPolicy: [{ required: true, message: 'accessPolicy不能为空', trigger: 'blur' }]
+    domain: [maxLength('自定义域名', 255)],
+    prefix: [maxLength('前缀', 255)],
+    region: [maxLength('域', 255)],
+    remark: [maxLength('备注', 500)]
   }
 });
 
@@ -253,10 +260,13 @@ const protocol = computed(() => (form.value.isHttps === 'Y' ? 'https://' : 'http
 /** 查询对象存储配置列表 */
 const getList = async () => {
   loading.value = true;
-  const res = await listOssConfig(queryParams.value);
-  ossConfigList.value = res.rows;
-  total.value = res.total;
-  loading.value = false;
+  try {
+    const res = await listOssConfig(queryParams.value);
+    ossConfigList.value = res.rows;
+    total.value = res.total;
+  } finally {
+    loading.value = false;
+  }
 };
 /** 取消按钮 */
 const cancel = () => {
@@ -266,7 +276,7 @@ const cancel = () => {
 /** 表单重置 */
 const reset = () => {
   form.value = { ...initFormData };
-  ossConfigFormRef.value?.resetFields();
+  ossConfigFormRef.value?.clearValidate();
 };
 /** 搜索按钮操作 */
 const handleQuery = () => {
@@ -324,7 +334,7 @@ const submitForm = () => {
       } else {
         await addOssConfig(payload).finally(() => (buttonLoading.value = false));
       }
-      proxy?.$modal.msgSuccess('新增成功');
+      proxy?.$modal.msgSuccess('操作成功');
       dialog.visible = false;
       await getList();
     }
@@ -339,8 +349,6 @@ const handleStatusChange = async (row: OssConfigVO) => {
     await getList();
     proxy?.$modal.msgSuccess(text + '成功');
   } catch {
-    return;
-  } finally {
     row.status = row.status === '0' ? '1' : '0';
   }
 };
@@ -348,8 +356,7 @@ const handleStatusChange = async (row: OssConfigVO) => {
 const handleDelete = async (row?: OssConfigVO) => {
   const ossConfigIds = row?.ossConfigId || ids.value;
   await proxy?.$modal.confirm('是否确认删除OSS配置编号为"' + ossConfigIds + '"的数据项?');
-  loading.value = true;
-  await delOssConfig(ossConfigIds).finally(() => (loading.value = false));
+  await delOssConfig(ossConfigIds);
   await getList();
   proxy?.$modal.msgSuccess('删除成功');
 };

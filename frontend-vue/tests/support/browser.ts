@@ -65,6 +65,7 @@ const recordedLocation = (location: Location) =>
   });
 
 const realLocation = window.location;
+const frames = new Set<number>();
 const blobs = new Map<string, Blob>();
 
 export const installBrowser = () => {
@@ -73,8 +74,20 @@ export const installBrowser = () => {
   }
   Object.assign(globalThis, { ResizeObserver: Observer, IntersectionObserver: Observer });
   // 动画帧不需要等待屏幕刷新
-  window.requestAnimationFrame = (callback) => window.setTimeout(() => callback(performance.now()));
+  window.requestAnimationFrame = (callback) => {
+    const id = window.setTimeout(() => {
+      frames.delete(id);
+      callback(performance.now());
+    });
+    frames.add(id);
+    return id;
+  };
   window.cancelAnimationFrame = (id) => window.clearTimeout(id);
+  // jsdom 不绘图；图表内容通过图表实例的配置检查
+  const brush = new Proxy({} as Record<PropertyKey, unknown>, {
+    get: (drawn, key) => (key === 'measureText' ? (text: string) => ({ width: text.length * 8 }) : (drawn[key] ?? (() => ({ addColorStop() {} }))))
+  });
+  HTMLCanvasElement.prototype.getContext = (() => brush) as never;
   Element.prototype.scrollIntoView = () => {};
   Element.prototype.scrollTo = () => {};
   window.scrollTo = () => {};
@@ -109,6 +122,9 @@ export const stubBrowser = () => {
 };
 
 afterEach(() => {
+  // 滚动等动画不延续到下一个用例
+  frames.forEach((id) => window.clearTimeout(id));
+  frames.clear();
   navigations.length = downloads.length = connections.length = 0;
   blobs.clear();
   localStorage.clear();

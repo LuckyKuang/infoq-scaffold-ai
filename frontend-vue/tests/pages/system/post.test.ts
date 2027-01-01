@@ -2,7 +2,7 @@ import PostPage from '@/views/system/post/index.vue';
 import { open } from '../../support/app';
 import { backend, fail, offline, ok, page } from '../../support/backend';
 import { downloads } from '../../support/browser';
-import { actions, expectLimits } from '../../support/form';
+import { actions, expectErrorsCleared, expectLimits } from '../../support/form';
 import { confirm, confirmation, dismiss, messages } from '../../support/screen';
 
 const ceo = {
@@ -241,6 +241,10 @@ describe('岗位管理', () => {
 
       expect(screen.dialog().values('岗位名称', '备注')).toEqual({ 岗位名称: '', 备注: '' });
       expect(backend.calls()).toEqual([]);
+    });
+
+    it('再次打开表单时不显示上次的校验提示', async () => {
+      await expectErrorsCleared(await openPage());
     });
   });
 

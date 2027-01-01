@@ -1,7 +1,7 @@
 import DeptPage from '@/views/system/dept/index.vue';
 import { open } from '../../support/app';
 import { backend, fail, offline, ok } from '../../support/backend';
-import { actions, expectLimits } from '../../support/form';
+import { actions, expectErrorsCleared, expectLimits } from '../../support/form';
 import { confirm, confirmation, dismiss, messages } from '../../support/screen';
 
 const head = {
@@ -204,6 +204,10 @@ describe('部门管理', () => {
 
       expect(messages()).toEqual(["新增部门'测试组'失败，部门名称已存在"]);
       expect(form.field('部门名称').value()).toBe('测试组');
+    });
+
+    it('再次打开表单时不显示上次的校验提示', async () => {
+      await expectErrorsCleared(await openPage());
     });
   });
 

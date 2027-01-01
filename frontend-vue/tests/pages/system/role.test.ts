@@ -1,8 +1,8 @@
 import RolePage from '@/views/system/role/index.vue';
 import { currentPath, open } from '../../support/app';
-import { backend, fail, offline, ok, page } from '../../support/backend';
+import { backend, fail, ok, page } from '../../support/backend';
 import { downloads } from '../../support/browser';
-import { actions, expectLimits } from '../../support/form';
+import { actions, expectErrorsCleared, expectLimits, expectListRecovers } from '../../support/form';
 import { confirm, confirmation, dismiss, messages } from '../../support/screen';
 
 const superAdmin = {
@@ -138,10 +138,7 @@ describe('角色管理', () => {
       const screen = await open(RolePage);
       expect(screen.find('.el-pagination')).toBeUndefined();
 
-      backend.on('GET /system/role/list', offline);
-      await screen.click('刷新');
-
-      await screen.loaded();
+      await expectListRecovers(screen, 'GET /system/role/list');
     });
 
     it('修改每页条数', async () => {
@@ -268,6 +265,10 @@ describe('角色管理', () => {
       await checkNode('系统管理');
 
       expect(checked()).toEqual(['系统管理']);
+    });
+
+    it('再次打开表单时不显示上次的校验提示', async () => {
+      await expectErrorsCleared(await openPage());
     });
   });
 

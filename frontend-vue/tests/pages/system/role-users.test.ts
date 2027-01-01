@@ -1,7 +1,7 @@
 import RoleUsersPage from '@/views/system/role/authUser.vue';
 import { currentPath, open } from '../../support/app';
-import { backend, fail, offline, page } from '../../support/backend';
-import { actions } from '../../support/form';
+import { backend, fail, page } from '../../support/backend';
+import { actions, expectListRecovers } from '../../support/form';
 import { confirm, confirmation, dismiss, messages } from '../../support/screen';
 
 const tom = {
@@ -83,10 +83,7 @@ describe('角色分配用户', () => {
     await screen.click('隐藏搜索');
     expect(screen.has('搜索')).toBe(false);
 
-    backend.on('GET /system/role/authUser/allocatedList', offline);
-    await screen.click('刷新');
-
-    await screen.loaded();
+    await expectListRecovers(screen, 'GET /system/role/authUser/allocatedList');
   });
 
   it('修改每页条数', async () => {

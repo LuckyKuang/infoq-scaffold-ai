@@ -7,8 +7,8 @@
           <div class="config-subtitle">按类型直接修改配置，恢复默认由后端读取 default_value 执行。</div>
         </div>
         <div class="config-hero-actions">
-          <el-button @click="handleRefreshCache">刷新缓存</el-button>
-          <el-button @click="handleExport">导出</el-button>
+          <el-button v-hasPermi="['system:config:remove']" @click="handleRefreshCache">刷新缓存</el-button>
+          <el-button v-hasPermi="['system:config:export']" @click="handleExport">导出</el-button>
           <el-button v-if="isSuperAdmin" type="primary" icon="Plus" @click="openAddDrawer">管理配置定义</el-button>
         </div>
       </div>
@@ -60,7 +60,7 @@
                       </div>
                       <div class="config-card-key">{{ item.configKey }}</div>
                       <div v-if="item.remark" class="config-card-desc">{{ item.remark }}</div>
-                      <div v-if="!item.editable" class="config-card-warning">{{ item.editableReason || '该配置不可编辑' }}</div>
+                      <div v-if="!item.editable" class="config-card-warning">{{ item.editableReason }}</div>
                     </div>
 
                     <div class="config-card-control">
@@ -82,7 +82,7 @@
                         class="config-value-select"
                         @change="(value) => saveItemValue(item, String(value))"
                       >
-                        <el-option v-for="option in item.options || []" :key="option.value" :label="option.label" :value="option.value" />
+                        <el-option v-for="option in item.options" :key="option.value" :label="option.label" :value="option.value" />
                       </el-select>
 
                       <template v-else-if="item.valueType === 'text' || item.valueType === 'password'">
@@ -103,7 +103,7 @@
                         </div>
                       </template>
 
-                      <el-tag v-else type="info">{{ item.valueType || 'text' }} 类型暂不支持面板编辑</el-tag>
+                      <el-tag v-else type="info">{{ item.valueType }} 类型暂不支持面板编辑</el-tag>
                     </div>
                   </div>
 
@@ -234,6 +234,7 @@
 
 <script setup name="Config" lang="ts">
 import { useUserStore } from '@/store/modules/user';
+import { maxLength } from '@/utils/validate';
 import {
   addConfig,
   delConfig,
@@ -271,16 +272,6 @@ const initialFormData: ConfigForm = {
   remark: ''
 };
 
-const assertConfigPanel = (value: unknown): ConfigPanel => {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error('配置面板响应 data 必须是对象');
-  }
-  if (!Array.isArray((value as ConfigPanel).groups)) {
-    throw new Error('配置面板响应 data.groups 必须是数组');
-  }
-  return value as ConfigPanel;
-};
-
 const panel = reactive<ConfigPanel>({ groups: [] });
 const loading = ref(false);
 const activeGroupKey = ref('all');
@@ -296,27 +287,21 @@ const configFormRef = ref<ElFormInstance>();
 const form = reactive<ConfigForm>({ ...initialFormData });
 
 const rules = {
-  configName: [{ required: true, message: '参数名称不能为空', trigger: 'blur' }],
-  configKey: [{ required: true, message: '参数键名不能为空', trigger: 'blur' }],
+  configName: [{ required: true, message: '参数名称不能为空', trigger: 'blur' }, maxLength('参数名称', 100)],
+  configKey: [{ required: true, message: '参数键名不能为空', trigger: 'blur' }, maxLength('参数键名', 100)],
   valueType: [{ required: true, message: '参数类型不能为空', trigger: 'change' }],
-  configValue: [{ required: true, message: '参数键值不能为空', trigger: 'blur' }],
-  groupKey: [{ required: true, message: '配置分组不能为空', trigger: 'change' }]
+  configValue: [{ required: true, message: '参数键值不能为空', trigger: 'blur' }, maxLength('参数键值', 500)],
+  groupKey: [{ required: true, message: '配置分组不能为空', trigger: 'change' }],
+  remark: [maxLength('备注', 500)]
 };
 
 const isSuperAdmin = computed(() => userStore.roles.includes('superadmin'));
 const allItems = computed(() => panel.groups.flatMap((group) => group.items));
 const groupOptions = computed(() => panel.groups.map((group) => ({ label: group.groupName, value: group.groupKey })));
 
-const filteredGroups = computed<ConfigPanelGroup[]>(() => {
-  return panel.groups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter((item) => {
-        return activeGroupKey.value === 'all' || item.groupKey === activeGroupKey.value;
-      })
-    }))
-    .filter((group) => group.items.length > 0 || activeGroupKey.value === group.groupKey);
-});
+const filteredGroups = computed<ConfigPanelGroup[]>(() =>
+  panel.groups.filter((group) => activeGroupKey.value === 'all' || group.groupKey === activeGroupKey.value)
+);
 
 const filteredItemTotal = computed(() => filteredGroups.value.reduce((total, group) => total + group.items.length, 0));
 
@@ -354,66 +339,35 @@ watch([listPage, listPageSize, activeGroupKey], () => {
 const loadPanel = async () => {
   loading.value = true;
   try {
-    const response = await getConfigPanel();
-    panel.groups = assertConfigPanel(response.data).groups;
-    orderRows.value = allItems.value.map((item) => ({
-      configId: item.configId,
-      groupKey: item.groupKey,
-      displayOrder: item.displayOrder || 0
-    }));
-  } catch (error) {
-    proxy?.$modal.msgError(error instanceof Error ? error.message : '配置面板加载失败');
+    const { data } = await getConfigPanel();
+    if (!Array.isArray(data?.groups)) {
+      proxy?.$modal.msgError('配置面板响应 data.groups 必须是数组');
+      return;
+    }
+    panel.groups = data.groups;
+    orderRows.value = allItems.value.map(({ configId, groupKey, displayOrder }) => ({ configId, groupKey, displayOrder }));
   } finally {
     loading.value = false;
   }
 };
 
-const setItemValue = (configKey: string, configValue: string) => {
-  panel.groups.forEach((group) => {
-    group.items.forEach((item) => {
-      if (item.configKey === configKey) {
-        item.configValue = configValue;
-      }
-    });
-  });
-};
-
-const saveItemValue = async (item: ConfigPanelItem, value: string | boolean) => {
-  const previous = item.configValue;
-  const nextValue = typeof value === 'boolean' ? String(value) : value;
-  setItemValue(item.configKey, nextValue);
+/** 保存期间禁用该配置项；成功后重新加载面板，失败时保持原值。 */
+const saveItem = async (item: ConfigPanelItem, save: () => Promise<unknown>, message: string) => {
   savingKeys[item.configKey] = true;
   try {
-    await updateConfigByKey(item.configKey, value);
+    await save();
+    proxy?.$modal.msgSuccess(message);
     await loadPanel();
-    proxy?.$modal.msgSuccess('保存成功');
-  } catch {
-    setItemValue(item.configKey, previous);
   } finally {
     savingKeys[item.configKey] = false;
   }
 };
+
+const saveItemValue = (item: ConfigPanelItem, value: string | boolean) => saveItem(item, () => updateConfigByKey(item.configKey, value), '保存成功');
 
 const hasDefaultValue = (item: ConfigPanelItem) => item.defaultValue !== null && item.defaultValue !== undefined;
 
-const restoreDefault = async (item: ConfigPanelItem) => {
-  if (!hasDefaultValue(item)) {
-    proxy?.$modal.msgWarning('该参数没有默认值');
-    return;
-  }
-  const previous = item.configValue;
-  savingKeys[item.configKey] = true;
-  try {
-    const response = await resetConfigByKey(item.configKey);
-    setItemValue(item.configKey, response.data);
-    await loadPanel();
-    proxy?.$modal.msgSuccess('已恢复默认');
-  } catch {
-    setItemValue(item.configKey, previous);
-  } finally {
-    savingKeys[item.configKey] = false;
-  }
-};
+const restoreDefault = (item: ConfigPanelItem) => saveItem(item, () => resetConfigByKey(item.configKey), '已恢复默认');
 
 const startEdit = (item: ConfigPanelItem) => {
   editingKeys[item.configKey] = true;
@@ -426,13 +380,13 @@ const cancelEdit = (item: ConfigPanelItem) => {
 };
 
 const submitTextEdit = async (item: ConfigPanelItem) => {
-  await saveItemValue(item, editingValues[item.configKey] || '');
+  await saveItemValue(item, editingValues[item.configKey]);
   cancelEdit(item);
 };
 
 const resetDefinitionForm = () => {
-  Object.assign(form, { ...initialFormData });
-  configFormRef.value?.resetFields();
+  Object.assign(form, initialFormData);
+  configFormRef.value?.clearValidate();
 };
 
 const openAddDrawer = () => {
@@ -449,7 +403,7 @@ const openEditDrawer = (item: ConfigPanelItem) => {
     valueType: item.valueType,
     defaultValue: item.defaultValue ?? null,
     groupKey: item.groupKey,
-    displayOrder: item.displayOrder || 0,
+    displayOrder: item.displayOrder,
     optionsJson: item.options ? JSON.stringify(item.options) : null,
     uiPropsJson: item.uiProps && Object.keys(item.uiProps).length > 0 ? JSON.stringify(item.uiProps) : null,
     configType: item.configType,
@@ -476,10 +430,6 @@ const submitDefinition = () => {
 };
 
 const deleteDefinition = async (item: ConfigPanelItem) => {
-  if (item.configType === 'Y') {
-    proxy?.$modal.msgWarning('内置参数不能删除');
-    return;
-  }
   await proxy?.$modal.confirm('是否确认删除参数键名为"' + item.configKey + '"的配置定义？');
   await delConfig(item.configId);
   proxy?.$modal.msgSuccess('删除成功');
@@ -516,7 +466,7 @@ const formatDefaultValue = (item: ConfigPanelItem) => {
   }
   return item.defaultValue || '空字符串';
 };
-const findItemName = (configId: string | number) => allItems.value.find((item) => item.configId === configId)?.configName || configId;
+const findItemName = (configId: string | number) => allItems.value.find((item) => item.configId === configId)!.configName;
 
 onMounted(() => {
   loadPanel();

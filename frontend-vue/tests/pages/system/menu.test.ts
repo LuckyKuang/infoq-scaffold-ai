@@ -1,7 +1,7 @@
 import MenuPage from '@/views/system/menu/index.vue';
 import { open } from '../../support/app';
 import { backend, fail, offline, ok } from '../../support/backend';
-import { actions, expectLimits } from '../../support/form';
+import { actions, expectErrorsCleared, expectLimits } from '../../support/form';
 import { confirm, confirmation, dismiss, messages } from '../../support/screen';
 
 const system = {
@@ -289,6 +289,10 @@ describe('菜单管理', () => {
         激活路由: [500, '激活路由长度不能超过500个字符']
       });
       expect([form.field('权限字符').limit, form.field('路由参数').limit]).toEqual([100, 255]);
+    });
+
+    it('再次打开表单时不显示上次的校验提示', async () => {
+      await expectErrorsCleared(await openPage());
     });
   });
 

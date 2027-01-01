@@ -8,7 +8,8 @@ router.beforeEach(() => void (navigating = true));
 router.afterEach(() => void (navigating = false));
 router.onError(() => void (navigating = false));
 
-const animating = () => Boolean(document.querySelector('[class*="-enter-active"], [class*="-leave-active"]'));
+/** 正在进行的进入或离开动画；页面可以自定义 -active 类名，起止状态的类名是固定的。 */
+const animating = () => Boolean(document.querySelector('[class*="-enter-"], [class*="-leave-"]'));
 
 /** 等待页面跳转、请求、渲染、动画和组件内部的零延迟定时器全部完成。 */
 export const settle = async () => {
@@ -109,6 +110,9 @@ export class Field {
         const days = [...panel.querySelectorAll('.is-left td.available')];
         await press(days.find((day) => clean(day.textContent) === String(Number(date.slice(-2))))!);
       }
+    } else if (this.find('.ql-editor')) {
+      this.find('.ql-editor')!.innerHTML = String(value);
+      await settle();
     } else if (this.find('.el-select')) {
       const multiple = Array.isArray(value);
       for (const option of multiple ? value : [value]) {
@@ -170,6 +174,7 @@ export class Field {
 
   /** 用户看到的当前值：输入内容、选中项的文字或开关状态。 */
   value(): string | boolean | string[] {
+    if (this.find('.ql-editor')) return clean(this.find('.ql-editor')!.textContent);
     const selected = [...this.item.querySelectorAll('.el-select__selected-item:not(.el-select__input-wrapper):not(.is-transparent)')];
     if (this.find('.el-select')) {
       const tags = [...this.item.querySelectorAll('.el-select__tags-text')].map((element) => clean(element.textContent));
@@ -233,6 +238,9 @@ export class Row {
 
   toggle = (header: string) => press(this.cellElement(header).querySelector('.el-switch')!);
 
+  /** 表格单元格中的输入控件。 */
+  field = (header: string) => new Field(this.cellElement(header));
+
   press = () => press(this.element);
 
   expand = () => press(this.element.querySelector('.el-table__expand-icon')!);
@@ -253,7 +261,7 @@ export class Screen {
     this.all(BUTTONS)
       .filter(
         (element) =>
-          !element.closest('.el-table__row, .el-dialog, .el-message-box, .el-pagination, .el-input, .el-select') ||
+          !element.closest('.el-table__header, .el-table__row, .el-dialog, .el-message-box, .el-pagination, .el-input, .el-select') ||
           element.closest('.el-dialog') === this.root()
       )
       .map(nameOf)
@@ -401,6 +409,19 @@ export class Screen {
 
   async tab(name: string) {
     await press(this.all('.el-tabs__item').find((element) => clean(element.textContent) === name)!);
+  }
+
+  /** 在上传控件中选择一个文件。 */
+  async chooseFile(file: File) {
+    const input = this.root().querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+  }
+
+  /** 点击表头排序。 */
+  async sortBy(header: string) {
+    await press([...this.tableElement(0).querySelectorAll('.el-table__header th')].find((element) => clean(element.textContent) === header)!);
   }
 
   /** 在没有标签的输入框中输入。 */

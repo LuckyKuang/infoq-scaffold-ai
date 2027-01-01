@@ -48,13 +48,10 @@
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column label="字典标签" align="center" prop="dictLabel">
           <template #default="scope">
-            <span
-              v-if="(scope.row.listClass === '' || scope.row.listClass === 'default') && (scope.row.cssClass === '' || scope.row.cssClass == null)"
-              >{{ scope.row.dictLabel }}</span
-            >
+            <span v-if="(!scope.row.listClass || scope.row.listClass === 'default') && !scope.row.cssClass">{{ scope.row.dictLabel }}</span>
             <el-tag
               v-else
-              :type="scope.row.listClass === 'primary' || scope.row.listClass === 'default' ? 'primary' : scope.row.listClass"
+              :type="!scope.row.listClass || scope.row.listClass === 'default' ? 'primary' : scope.row.listClass"
               :class="scope.row.cssClass"
               >{{ scope.row.dictLabel }}</el-tag
             >
@@ -126,6 +123,7 @@
 
 <script setup name="Data" lang="ts">
 import { useDictStore } from '@/store/modules/dict';
+import { maxLength } from '@/utils/validate';
 import { getType, optionselect as getDictOptionselect } from '@/api/system/dict/type';
 import { addData, delData, getData, listData, updateData } from '@/api/system/dict/data';
 import { DictTypeVO } from '@/api/system/dict/type/types';
@@ -182,8 +180,10 @@ const data = reactive<PageData<DictDataForm, DictDataQuery>>({
     dictLabel: ''
   },
   rules: {
-    dictLabel: [{ required: true, message: '数据标签不能为空', trigger: 'blur' }],
-    dictValue: [{ required: true, message: '数据键值不能为空', trigger: 'blur' }],
+    dictLabel: [{ required: true, message: '数据标签不能为空', trigger: 'blur' }, maxLength('数据标签', 100)],
+    dictValue: [{ required: true, message: '数据键值不能为空', trigger: 'blur' }, maxLength('数据键值', 100)],
+    cssClass: [maxLength('样式属性', 100)],
+    remark: [maxLength('备注', 500)],
     dictSort: [{ required: true, message: '数据顺序不能为空', trigger: 'blur' }]
   }
 });
@@ -192,10 +192,14 @@ const { queryParams, form, rules } = toRefs(data);
 
 /** 查询字典类型详细 */
 const getTypes = async (dictId: string | number) => {
-  const { data } = await getType(dictId);
-  queryParams.value.dictType = data.dictType;
-  defaultDictType.value = data.dictType;
-  getList();
+  try {
+    const { data } = await getType(dictId);
+    queryParams.value.dictType = data.dictType;
+    defaultDictType.value = data.dictType;
+    await getList();
+  } finally {
+    loading.value = false;
+  }
 };
 
 /** 查询字典类型列表 */
@@ -206,10 +210,13 @@ const getTypeList = async () => {
 /** 查询字典数据列表 */
 const getList = async () => {
   loading.value = true;
-  const res = await listData(queryParams.value);
-  dataList.value = res.rows;
-  total.value = res.total;
-  loading.value = false;
+  try {
+    const res = await listData(queryParams.value);
+    dataList.value = res.rows;
+    total.value = res.total;
+  } finally {
+    loading.value = false;
+  }
 };
 /** 取消按钮 */
 const cancel = () => {
@@ -219,7 +226,7 @@ const cancel = () => {
 /** 表单重置 */
 const reset = () => {
   form.value = { ...initFormData };
-  dataFormRef.value?.resetFields();
+  dataFormRef.value?.clearValidate();
 };
 /** 搜索按钮操作 */
 const handleQuery = () => {
@@ -284,7 +291,7 @@ const submitForm = () => {
         remark: form.value.remark
       };
       payload.dictCode ? await updateData(payload) : await addData(payload);
-      useDictStore().removeDict(queryParams.value.dictType);
+      useDictStore().removeDict(payload.dictType);
       proxy?.$modal.msgSuccess('操作成功');
       dialog.visible = false;
       await getList();
@@ -295,10 +302,12 @@ const submitForm = () => {
 const handleDelete = async (row?: DictDataVO) => {
   const dictCodes = row?.dictCode || ids.value;
   await proxy?.$modal.confirm('是否确认删除字典编码为"' + dictCodes + '"的数据项？');
+  // 列表中的数据属于同一字典，查询条件可能已改选其他字典但尚未查询
+  const { dictType } = dataList.value[0];
   await delData(dictCodes);
+  useDictStore().removeDict(dictType);
   await getList();
   proxy?.$modal.msgSuccess('删除成功');
-  useDictStore().removeDict(queryParams.value.dictType);
 };
 /** 导出按钮操作 */
 const handleExport = () => {
@@ -312,7 +321,7 @@ const handleExport = () => {
 };
 
 onMounted(() => {
-  getTypes(route.params && (route.params.dictId as string));
+  getTypes(route.params.dictId as string);
   getTypeList();
 });
 </script>

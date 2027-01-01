@@ -51,11 +51,7 @@
             </el-button>
           </el-col>
           <el-col :span="1.5">
-            <el-button
-              v-hasPermi="['system:config:edit']"
-              :type="previewListResource ? 'danger' : 'warning'"
-              plain
-              @click="handlePreviewListResource(!previewListResource)"
+            <el-button v-hasPermi="['system:config:edit']" :type="previewListResource ? 'danger' : 'warning'" plain @click="handlePreviewListResource"
               >预览开关 : {{ previewListResource ? '禁用' : '启用' }}</el-button
             >
           </el-col>
@@ -73,7 +69,7 @@
         border
         :header-cell-class-name="handleHeaderClass"
         @selection-change="handleSelectionChange"
-        @header-click="handleHeaderClick"
+        @sort-change="handleSortChange"
       >
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column label="文件名" align="center" prop="fileName" />
@@ -81,23 +77,17 @@
         <el-table-column label="文件后缀" align="center" prop="fileSuffix" />
         <el-table-column label="文件展示" align="center" prop="url">
           <template #default="scope">
-            <ImagePreview
-              v-if="previewListResource && checkFileSuffix(scope.row.fileSuffix)"
-              :width="100"
-              :height="100"
-              :src="scope.row.url"
-              :preview-src-list="[scope.row.url]"
-            />
-            <span v-if="!checkFileSuffix(scope.row.fileSuffix) || !previewListResource" v-text="scope.row.url" />
+            <ImagePreview v-if="previewListResource && isImage(scope.row.fileSuffix)" :width="100" :height="100" :src="scope.row.url" />
+            <span v-else v-text="scope.row.url" />
           </template>
         </el-table-column>
-        <el-table-column label="创建时间" align="center" prop="createTime" width="180" sortable="custom">
+        <el-table-column label="创建时间" align="center" prop="createTime" width="180" sortable="custom" :sort-orders="sortOrders">
           <template #default="scope">
             <span>{{ proxy.parseTime(scope.row.createTime, '{y}-{m}-{d}') }}</span>
           </template>
         </el-table-column>
         <el-table-column label="上传人" align="center" prop="createByName" />
-        <el-table-column label="服务商" align="center" prop="service" sortable="custom" />
+        <el-table-column label="服务商" align="center" prop="service" sortable="custom" :sort-orders="sortOrders" />
         <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
           <template #default="scope">
             <el-tooltip content="下载" placement="top">
@@ -114,7 +104,7 @@
     </el-card>
     <!-- 添加或修改OSS对象存储对话框 -->
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="500px" append-to-body>
-      <el-form ref="ossFormRef" :model="form" :rules="rules" label-width="80px">
+      <el-form label-width="80px">
         <el-form-item label="文件名">
           <div class="oss-pending-upload">
             <el-upload
@@ -125,7 +115,6 @@
               :limit="1"
               :list-type="type === 1 ? 'picture-card' : 'text'"
               :on-change="handlePendingUploadChange"
-              :on-remove="handlePendingUploadRemove"
               :on-exceed="handlePendingUploadExceed"
             >
               <el-button v-if="type === 0 && pendingUploadFiles.length < 1" type="primary">选取文件</el-button>
@@ -141,7 +130,7 @@
       <template #footer>
         <div class="dialog-footer">
           <el-button :loading="buttonLoading" type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <el-button @click="dialog.visible = false">取 消</el-button>
         </div>
       </template>
     </el-dialog>
@@ -151,8 +140,8 @@
 <script setup name="Oss" lang="ts">
 import { delOss, listOss, uploadOss } from '@/api/system/oss';
 import ImagePreview from '@/components/ImagePreview/index.vue';
-import { OssForm, OssQuery, OssVO } from '@/api/system/oss/types';
-import type { UploadFile, UploadFiles, UploadProps, UploadRawFile, UploadUserFile } from 'element-plus/es/components/upload';
+import { OssQuery, OssVO } from '@/api/system/oss/types';
+import type { UploadFile, UploadRawFile, UploadUserFile } from 'element-plus/es/components/upload';
 
 const router = useRouter();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
@@ -163,7 +152,6 @@ const buttonLoading = ref(false);
 const loading = ref(true);
 const showSearch = ref(true);
 const ids = ref<Array<string | number>>([]);
-const single = ref(true);
 const multiple = ref(true);
 const total = ref(0);
 const type = ref(0);
@@ -182,33 +170,22 @@ const dialog = reactive<DialogOption>({
 
 // 默认排序
 const defaultSort = ref({ prop: 'createTime', order: 'ascending' });
+// 依次点击表头时的排序方向
+const sortOrders: ('ascending' | 'descending' | null)[] = ['descending', 'ascending', null];
 
-const ossFormRef = ref<ElFormInstance>();
 const queryFormRef = ref<ElFormInstance>();
 
-const initFormData = {
-  file: undefined
-};
-const data = reactive<PageData<OssForm, OssQuery>>({
-  form: { ...initFormData },
-  // 查询参数
-  queryParams: {
-    pageNum: 1,
-    pageSize: 10,
-    fileName: '',
-    originalName: '',
-    fileSuffix: '',
-    createTime: '',
-    service: '',
-    orderByColumn: defaultSort.value.prop,
-    isAsc: defaultSort.value.order
-  },
-  rules: {
-    file: [{ required: true, message: '文件不能为空', trigger: 'blur' }]
-  }
+const queryParams = ref<OssQuery>({
+  pageNum: 1,
+  pageSize: 10,
+  fileName: '',
+  originalName: '',
+  fileSuffix: '',
+  createTime: '',
+  service: '',
+  orderByColumn: defaultSort.value.prop,
+  isAsc: defaultSort.value.order
 });
-
-const { queryParams, form, rules } = toRefs(data);
 
 const pendingUploadTypes = computed(() => (type.value === 1 ? imageUploadTypes : fileUploadTypes));
 const pendingUploadAccept = computed(() => pendingUploadTypes.value.map((item) => `.${item}`).join(','));
@@ -220,32 +197,16 @@ const pendingUploadTip = computed(() =>
 
 const getFileExtension = (fileName: string) => (fileName.includes('.') ? fileName.slice(fileName.lastIndexOf('.') + 1).toLowerCase() : '');
 
-const toImageMimeTypes = (types: string[]) =>
-  types.map((item) => {
-    if (item === 'jpg') {
-      return 'image/jpeg';
-    }
-    if (item === 'svg') {
-      return 'image/svg+xml';
-    }
-    return `image/${item}`;
-  });
-
 const validatePendingUploadFile = (file: UploadRawFile) => {
-  const fileName = file.name || '';
-  const fileExt = getFileExtension(fileName);
   const allowedTypes = pendingUploadTypes.value;
-  const isAllowed =
-    type.value === 1
-      ? allowedTypes.includes(fileExt) || toImageMimeTypes(allowedTypes).includes((file.type || '').toLowerCase())
-      : allowedTypes.includes(fileExt);
+  const isAllowed = allowedTypes.includes(getFileExtension(file.name)) || (type.value === 1 && ['image/png', 'image/jpeg'].includes(file.type));
   if (!isAllowed) {
     proxy?.$modal.msgError(
       type.value === 1 ? `文件格式不正确，请上传 ${allowedTypes.join('/')} 图片格式文件` : `文件格式不正确，请上传 ${allowedTypes.join('/')} 格式文件`
     );
     return false;
   }
-  if (fileName.includes(',')) {
+  if (file.name.includes(',')) {
     proxy?.$modal.msgError('文件名不能包含英文逗号');
     return false;
   }
@@ -256,66 +217,30 @@ const validatePendingUploadFile = (file: UploadRawFile) => {
   return true;
 };
 
-const syncPendingUploadForm = () => {
-  form.value.file = pendingUploadFiles.value[0]?.name;
+const handlePendingUploadChange = (uploadFile: UploadFile) => {
+  pendingUploadFiles.value = validatePendingUploadFile(uploadFile.raw!) ? [{ ...uploadFile, status: 'success' }] : [];
 };
 
-const resetPendingUpload = () => {
-  pendingUploadFiles.value = [];
-  form.value.file = undefined;
-};
-
-const handlePendingUploadChange: UploadProps['onChange'] = (uploadFile: UploadFile, uploadFiles: UploadFiles) => {
-  if (!uploadFile.raw || !validatePendingUploadFile(uploadFile.raw)) {
-    pendingUploadFiles.value = uploadFiles.filter((item) => item.uid !== uploadFile.uid) as UploadUserFile[];
-    syncPendingUploadForm();
-    return;
-  }
-  pendingUploadFiles.value = uploadFiles.slice(-1).map((item) => ({
-    ...item,
-    status: 'success'
-  })) as UploadUserFile[];
-  syncPendingUploadForm();
-};
-
-const handlePendingUploadRemove: UploadProps['onRemove'] = (_uploadFile: UploadFile, uploadFiles: UploadFiles) => {
-  pendingUploadFiles.value = uploadFiles as UploadUserFile[];
-  syncPendingUploadForm();
-};
-
-const handlePendingUploadExceed: UploadProps['onExceed'] = () => {
+const handlePendingUploadExceed = () => {
   proxy?.$modal.msgWarning('最多上传 1 个文件');
 };
-
-const getPendingUploadRawFile = () => (pendingUploadFiles.value[0] as UploadFile | undefined)?.raw;
 
 /** 查询OSS对象存储列表 */
 const getList = async () => {
   loading.value = true;
-  const res = await proxy?.getConfigKey('sys.oss.previewListResource');
-  previewListResource.value = res?.data === undefined ? true : res.data === 'true';
-  const response = await listOss(proxy?.addDateRange(queryParams.value, dateRangeCreateTime.value, 'CreateTime'));
-  ossList.value = response.rows;
-  total.value = response.total;
-  loading.value = false;
-  showTable.value = true;
+  try {
+    const config = await proxy!.getConfigKey('sys.oss.previewListResource');
+    previewListResource.value = config.data === 'true';
+    const response = await listOss(proxy?.addDateRange(queryParams.value, dateRangeCreateTime.value, 'CreateTime'));
+    ossList.value = response.rows;
+    total.value = response.total;
+  } finally {
+    loading.value = false;
+    showTable.value = true;
+  }
 };
-function checkFileSuffix(fileSuffix: string | string[]) {
-  const arr = ['.png', '.jpg', '.jpeg'];
-  const suffixArray = Array.isArray(fileSuffix) ? fileSuffix : [fileSuffix];
-  return suffixArray.some((suffix) => arr.includes(suffix.toLowerCase()));
-}
-/** 取消按钮 */
-function cancel() {
-  dialog.visible = false;
-  reset();
-}
-/** 表单重置 */
-function reset() {
-  form.value = { ...initFormData };
-  resetPendingUpload();
-  ossFormRef.value?.resetFields();
-}
+/** 是否为可以预览的图片 */
+const isImage = (fileSuffix: string) => ['.png', '.jpg', '.jpeg'].includes(fileSuffix.toLowerCase());
 /** 搜索按钮操作 */
 function handleQuery() {
   queryParams.value.pageNum = 1;
@@ -333,43 +258,24 @@ function resetQuery() {
 /** 选择条数  */
 function handleSelectionChange(selection: OssVO[]) {
   ids.value = selection.map((item) => item.ossId);
-  single.value = selection.length != 1;
   multiple.value = !selection.length;
 }
 interface SortableColumn {
-  order?: string;
-  multiOrder?: string;
-  sortable?: string | boolean;
+  order?: string | null;
+  multiOrder?: string | null;
   property: string;
 }
 
-/** 设置列的排序为我们自定义的排序 */
+/** 表格只保留最后一列的排序方向，渲染表头时恢复其他列的方向，以支持多列同时排序 */
 const handleHeaderClass = ({ column }: { column: SortableColumn }): void => {
   column.order = column.multiOrder;
 };
-/** 点击表头进行排序 */
-const handleHeaderClick = (column: SortableColumn) => {
-  if (column.sortable !== 'custom') {
-    return;
-  }
-  switch (column.multiOrder) {
-    case 'descending':
-      column.multiOrder = 'ascending';
-      break;
-    case 'ascending':
-      column.multiOrder = '';
-      break;
-    default:
-      column.multiOrder = 'descending';
-      break;
-  }
-  handleOrderChange(column.property, column.multiOrder);
+/** 点击表头或排序箭头 */
+const handleSortChange = ({ column, order }: { column: SortableColumn; order: string | null }) => {
+  column.multiOrder = order;
+  handleOrderChange(column.property, order);
 };
-// 兼容旧测试与已有调用命名
-const handleHeaderCLick = (column: SortableColumn) => {
-  handleHeaderClick(column);
-};
-const handleOrderChange = (prop: string, order: string) => {
+const handleOrderChange = (prop: string, order: string | null) => {
   const orderByArr = queryParams.value.orderByColumn ? queryParams.value.orderByColumn.split(',') : [];
   const isAscArr = queryParams.value.isAsc ? queryParams.value.isAsc.split(',') : [];
   const propIndex = orderByArr.indexOf(prop);
@@ -392,53 +298,47 @@ const handleOrderChange = (prop: string, order: string) => {
   queryParams.value.isAsc = isAscArr.join(',');
   getList();
 };
-/** 任务日志列表查询 */
+/** 打开存储配置 */
 const handleOssConfig = () => {
   router.push('/system/oss-config/index');
 };
+/** 打开上传对话框，每次都从空白开始 */
+const openUpload = (uploadType: number, title: string) => {
+  pendingUploadFiles.value = [];
+  type.value = uploadType;
+  dialog.title = title;
+  dialog.visible = true;
+};
 /** 文件按钮操作 */
-const handleFile = () => {
-  reset();
-  type.value = 0;
-  dialog.visible = true;
-  dialog.title = '上传文件';
-};
+const handleFile = () => openUpload(0, '上传文件');
 /** 图片按钮操作 */
-const handleImage = () => {
-  reset();
-  type.value = 1;
-  dialog.visible = true;
-  dialog.title = '上传图片';
-};
+const handleImage = () => openUpload(1, '上传图片');
 /** 提交按钮 */
 const submitForm = async () => {
-  const file = getPendingUploadRawFile();
+  const file = (pendingUploadFiles.value[0] as UploadFile | undefined)?.raw;
   if (!file) {
     proxy?.$modal.msgWarning('请选择要上传的文件');
     return;
   }
-
   buttonLoading.value = true;
   proxy?.$modal.loading(type.value === 1 ? '正在上传图片，请稍候...' : '正在上传文件，请稍候...');
   try {
     await uploadOss(file, 'file');
-    proxy?.$modal.msgSuccess('上传成功');
-    dialog.visible = false;
-    reset();
-    await getList();
-  } catch {
-    proxy?.$modal.msgError(type.value === 1 ? '上传图片失败' : '上传文件失败');
   } finally {
     proxy?.$modal.closeLoading();
     buttonLoading.value = false;
   }
+  proxy?.$modal.msgSuccess('上传成功');
+  dialog.visible = false;
+  await getList();
 };
 /** 下载按钮操作 */
 const handleDownload = (row: OssVO) => {
   proxy?.$download.oss(row.ossId);
 };
 /** 预览开关按钮  */
-const handlePreviewListResource = async (preview: boolean) => {
+const handlePreviewListResource = async () => {
+  const preview = !previewListResource.value;
   const text = preview ? '启用' : '停用';
   try {
     await proxy?.$modal.confirm('确认要"' + text + '""预览列表图片"配置吗?');
@@ -453,8 +353,7 @@ const handlePreviewListResource = async (preview: boolean) => {
 const handleDelete = async (row?: OssVO) => {
   const ossIds = row?.ossId || ids.value;
   await proxy?.$modal.confirm('是否确认删除OSS对象存储编号为"' + ossIds + '"的数据项?');
-  loading.value = true;
-  await delOss(ossIds).finally(() => (loading.value = false));
+  await delOss(ossIds);
   await getList();
   proxy?.$modal.msgSuccess('删除成功');
 };

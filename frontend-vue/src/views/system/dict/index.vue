@@ -108,6 +108,7 @@
 
 <script setup name="Dict" lang="ts">
 import { useDictStore } from '@/store/modules/dict';
+import { maxLength } from '@/utils/validate';
 import { addType, delType, getType, listType, refreshCache, updateType } from '@/api/system/dict/type';
 import { DictTypeForm, DictTypeQuery, DictTypeVO } from '@/api/system/dict/type/types';
 
@@ -145,21 +146,24 @@ const data = reactive<PageData<DictTypeForm, DictTypeQuery>>({
     dictType: ''
   },
   rules: {
-    dictName: [{ required: true, message: '字典名称不能为空', trigger: 'blur' }],
-    dictType: [{ required: true, message: '字典类型不能为空', trigger: 'blur' }]
+    dictName: [{ required: true, message: '字典名称不能为空', trigger: 'blur' }, maxLength('字典名称', 100)],
+    dictType: [{ required: true, message: '字典类型不能为空', trigger: 'blur' }, maxLength('字典类型', 100)],
+    remark: [maxLength('备注', 500)]
   }
 });
 
 const { queryParams, form, rules } = toRefs(data);
 
 /** 查询字典类型列表 */
-const getList = () => {
+const getList = async () => {
   loading.value = true;
-  listType(proxy?.addDateRange(queryParams.value, dateRange.value)).then((res) => {
+  try {
+    const res = await listType(proxy?.addDateRange(queryParams.value, dateRange.value));
     typeList.value = res.rows;
     total.value = res.total;
+  } finally {
     loading.value = false;
-  });
+  }
 };
 /** 取消按钮 */
 const cancel = () => {
@@ -169,7 +173,7 @@ const cancel = () => {
 /** 表单重置 */
 const reset = () => {
   form.value = { ...initFormData };
-  dictFormRef.value?.resetFields();
+  dictFormRef.value?.clearValidate();
 };
 /** 搜索按钮操作 */
 const handleQuery = () => {
@@ -230,13 +234,7 @@ const handleDelete = async (row?: DictTypeVO) => {
 };
 /** 导出按钮操作 */
 const handleExport = () => {
-  proxy?.download(
-    'system/dict/type/export',
-    {
-      ...queryParams.value
-    },
-    `dict_${new Date().getTime()}.xlsx`
-  );
+  proxy?.download('system/dict/type/export', proxy?.addDateRange({ ...queryParams.value }, dateRange.value), `dict_${new Date().getTime()}.xlsx`);
 };
 /** 刷新缓存按钮操作 */
 const handleRefreshCache = async () => {

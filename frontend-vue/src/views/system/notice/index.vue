@@ -121,10 +121,11 @@
 import { addNotice, delNotice, getNotice, listNotice, updateNotice } from '@/api/system/notice';
 import { NoticeForm, NoticeQuery, NoticeVO } from '@/api/system/notice/types';
 import { toDictRefs } from '@/utils/dict';
+import { maxLength } from '@/utils/validate';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_notice_status, sys_notice_type } = toDictRefs(
-  (proxy?.useDict('sys_notice_status', 'sys_notice_type') ?? {}) as Record<'sys_notice_status' | 'sys_notice_type', DictDataOption[]>
+  proxy!.useDict('sys_notice_status', 'sys_notice_type') as Record<'sys_notice_status' | 'sys_notice_type', DictDataOption[]>
 );
 
 const noticeList = ref<NoticeVO[]>([]);
@@ -163,7 +164,7 @@ const data = reactive<PageData<NoticeForm, NoticeQuery>>({
     noticeType: ''
   },
   rules: {
-    noticeTitle: [{ required: true, message: '公告标题不能为空', trigger: 'blur' }],
+    noticeTitle: [{ required: true, message: '公告标题不能为空', trigger: 'blur' }, maxLength('公告标题', 50)],
     noticeType: [{ required: true, message: '公告类型不能为空', trigger: 'change' }]
   }
 });
@@ -173,10 +174,13 @@ const { queryParams, form, rules } = toRefs(data);
 /** 查询公告列表 */
 const getList = async () => {
   loading.value = true;
-  const res = await listNotice(queryParams.value);
-  noticeList.value = res.rows;
-  total.value = res.total;
-  loading.value = false;
+  try {
+    const res = await listNotice(queryParams.value);
+    noticeList.value = res.rows;
+    total.value = res.total;
+  } finally {
+    loading.value = false;
+  }
 };
 /** 取消按钮 */
 const cancel = () => {
@@ -186,7 +190,7 @@ const cancel = () => {
 /** 表单重置 */
 const reset = () => {
   form.value = { ...initFormData };
-  noticeFormRef.value?.resetFields();
+  noticeFormRef.value?.clearValidate();
 };
 /** 搜索按钮操作 */
 const handleQuery = () => {

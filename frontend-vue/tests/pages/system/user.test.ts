@@ -3,7 +3,7 @@ import UserPage from '@/views/system/user/index.vue';
 import { currentPath, open, TOKEN } from '../../support/app';
 import { backend, fail, offline, ok, page } from '../../support/backend';
 import { downloads } from '../../support/browser';
-import { actions, expectLimits } from '../../support/form';
+import { actions, expectErrorsCleared, expectLimits } from '../../support/form';
 import { confirm, confirmation, dismiss, messages, promptWith, settle } from '../../support/screen';
 
 const admin = {
@@ -339,6 +339,10 @@ describe('用户管理', () => {
 
       expect(screen.hasDialog()).toBe(false);
       expect(backend.calls('GET /system/user/list')).toHaveLength(0);
+    });
+
+    it('再次打开表单时不显示上次的校验提示', async () => {
+      await expectErrorsCleared(await openPage());
     });
   });
 
