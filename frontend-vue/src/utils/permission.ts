@@ -25,6 +25,9 @@ export const checkPermi = (value: string[]): boolean => {
   }
 };
 
+/** 超级管理员拥有全部角色；后端的角色标识是 superadmin，admin 为历史标识。 */
+export const isSuperAdmin = (role: string): boolean => role === 'superadmin' || role === 'admin';
+
 /**
  * 角色权限校验
  * @param {Array} value 校验值
@@ -34,10 +37,8 @@ export const checkRole = (value: string[]): boolean => {
   if (Array.isArray(value) && value.length > 0) {
     const roles = useUserStore().roles;
     const permissionRoles = value;
-    const super_admin = 'admin';
-
     const hasRole = roles.some((role) => {
-      return super_admin === role || permissionRoles.includes(role);
+      return isSuperAdmin(role) || permissionRoles.includes(role);
     });
 
     if (!hasRole) {

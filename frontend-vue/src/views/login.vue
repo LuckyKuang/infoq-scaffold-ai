@@ -115,9 +115,9 @@ watch(
 );
 
 const loginRules: ElFormRules = {
-  username: [{ required: true, trigger: 'blur', message: t('login.rule.username.required') }],
-  password: [{ required: true, trigger: 'blur', message: t('login.rule.password.required') }],
-  code: [{ required: true, trigger: 'change', message: t('login.rule.code.required') }]
+  username: [{ required: true, trigger: 'blur', message: () => t('login.rule.username.required') }],
+  password: [{ required: true, trigger: 'blur', message: () => t('login.rule.password.required') }],
+  code: [{ required: true, trigger: 'change', message: () => t('login.rule.code.required') }]
 };
 
 const codeUrl = ref('');
@@ -163,8 +163,8 @@ const handleLogin = () => {
       } else {
         loading.value = false;
         // 拦截器已提示过的错误不再重复弹窗
-        if (!(err as { notified?: boolean })?.notified) {
-          ElMessage.error(err instanceof Error ? err.message : '登录失败，请重试');
+        if (!(err as { notified?: boolean }).notified) {
+          ElMessage.error(err.message);
         }
         // 重新获取验证码
         if (captchaEnabled.value) {

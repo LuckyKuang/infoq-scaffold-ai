@@ -19,6 +19,12 @@ describe('utils/permission', () => {
     expect(checkRole(['admin'])).toBe(false);
   });
 
+  it.each(['superadmin', 'admin'])('treats %s as having every role', (role) => {
+    useUserStore().roles = [role];
+
+    expect(checkRole(['auditor'])).toBe(true);
+  });
+
   it('returns false and logs for invalid args', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(checkPermi(undefined)).toBe(false);

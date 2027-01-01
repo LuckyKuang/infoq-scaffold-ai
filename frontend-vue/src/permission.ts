@@ -21,7 +21,7 @@ router.beforeEach(async (to) => {
     isRelogin.show = true;
     routesInstalled = await useUserStore().bootstrap();
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '会话恢复失败，请重试');
+    ElMessage.error((error as Error).message);
     NProgress.done();
     return false;
   } finally {
@@ -44,7 +44,7 @@ router.beforeEach(async (to) => {
       // 在免登录白名单，直接进入
       return true;
     } else {
-      const redirect = encodeURIComponent(to.fullPath || '/');
+      const redirect = encodeURIComponent(to.fullPath);
       NProgress.done();
       return `/login?redirect=${redirect}`; // 否则全部重定向到登录页
     }

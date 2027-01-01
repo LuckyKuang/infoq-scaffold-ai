@@ -12,8 +12,7 @@
           size="large"
           auto-complete="off"
           :placeholder="proxy.$t('register.inviteCode')"
-          @blur="handleInviteBlur"
-          @input="handleInviteInput"
+          @input="resetInviteCheck"
         >
           <template #prefix><svg-icon icon-class="password" class="el-input__icon input-icon" /></template>
         </el-input>
@@ -107,7 +106,7 @@ import { checkInviteCode, getCodeImg, register, sendEmailCode } from '@/api/logi
 import { RegisterForm } from '@/api/types';
 import { to } from 'await-to-js';
 import { useI18n } from 'vue-i18n';
-import { validEmail } from '@/utils/validate';
+import { STRONG_PASSWORD, validEmail } from '@/utils/validate';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
@@ -128,7 +127,6 @@ const registerForm = ref<RegisterForm>({
 });
 
 type ValidatorCallback = (error?: Error) => void;
-const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
 
 const equalToPassword = (_rule: unknown, value: string, callback: ValidatorCallback) => {
   if (registerForm.value.password !== value) {
@@ -138,43 +136,64 @@ const equalToPassword = (_rule: unknown, value: string, callback: ValidatorCallb
   }
 };
 
-const validateInviteCode = (_rule: unknown, value: string | undefined, callback: ValidatorCallback) => {
-  if (!inviteRegisterEnabled.value) {
-    callback();
-    return;
+// 失焦校验和提交共用同一次查询；修改邀请码后，旧查询的结果不再有效。
+let inviteCheck: Promise<boolean> | undefined;
+
+const resetInviteCheck = () => {
+  inviteCheck = undefined;
+  inviteCodeValid.value = false;
+};
+
+const checkInvite = (inviteCode: string) => {
+  if (inviteCheck) {
+    return inviteCheck;
   }
-  if (!value) {
-    callback(new Error(t('register.rule.inviteCode.required')));
-    return;
+  const pending = to(checkInviteCode(inviteCode)).then(([err]) => {
+    if (inviteCheck !== pending) {
+      return false;
+    }
+    inviteCodeValid.value = !err;
+    if (err) {
+      inviteCheck = undefined;
+    }
+    return !err;
+  });
+  inviteCheck = pending;
+  return pending;
+};
+
+const validateInviteCode = async (_rule: unknown, value: string) => {
+  const inviteCode = value.trim();
+  if (!inviteCode) {
+    throw new Error(t('register.rule.inviteCode.required'));
   }
-  if (!inviteCodeValid.value) {
-    callback(new Error(t('register.rule.inviteCode.invalid')));
-    return;
+  registerForm.value.inviteCode = inviteCode;
+  if (!(await checkInvite(inviteCode))) {
+    throw new Error(t('register.rule.inviteCode.invalid'));
   }
-  callback();
 };
 
 const registerRules: ElFormRules = {
   inviteCode: [{ required: true, validator: validateInviteCode, trigger: 'blur' }],
   email: [
-    { required: true, trigger: 'blur', message: t('register.rule.email.required') },
-    { type: 'email', trigger: 'blur', message: t('register.rule.email.invalid') }
+    { required: true, trigger: 'blur', message: () => t('register.rule.email.required') },
+    { type: 'email', trigger: 'blur', message: () => t('register.rule.email.invalid') }
   ],
-  emailCode: [{ required: true, trigger: 'blur', message: t('register.rule.emailCode.required') }],
+  emailCode: [{ required: true, trigger: 'blur', message: () => t('register.rule.emailCode.required') }],
   username: [
-    { required: true, trigger: 'blur', message: t('register.rule.username.required') },
-    { min: 2, max: 20, message: t('register.rule.username.length', { min: 2, max: 20 }), trigger: 'blur' }
+    { required: true, trigger: 'blur', message: () => t('register.rule.username.required') },
+    { min: 2, max: 20, message: () => t('register.rule.username.length', { min: 2, max: 20 }), trigger: 'blur' }
   ],
   password: [
-    { required: true, trigger: 'blur', message: t('register.rule.password.required') },
-    { min: 8, max: 30, message: t('register.rule.password.length', { min: 8, max: 30 }), trigger: 'blur' },
-    { pattern: PASSWORD_REGEX, message: t('register.rule.password.pattern'), trigger: 'blur' }
+    { required: true, trigger: 'blur', message: () => t('register.rule.password.required') },
+    { min: 8, max: 30, message: () => t('register.rule.password.length', { min: 8, max: 30 }), trigger: 'blur' },
+    { pattern: STRONG_PASSWORD, message: () => t('register.rule.password.pattern'), trigger: 'blur' }
   ],
   confirmPassword: [
-    { required: true, trigger: 'blur', message: t('register.rule.confirmPassword.required') },
+    { required: true, trigger: 'blur', message: () => t('register.rule.confirmPassword.required') },
     { required: true, validator: equalToPassword, trigger: 'blur' }
   ],
-  code: [{ required: true, trigger: 'change', message: t('register.rule.code.required') }]
+  code: [{ required: true, trigger: 'change', message: () => t('register.rule.code.required') }]
 };
 const codeUrl = ref('');
 const loading = ref(false);
@@ -183,8 +202,6 @@ const countdown = ref(0);
 const captchaEnabled = ref(true);
 const inviteRegisterEnabled = ref(false);
 const inviteCodeValid = ref(false);
-const inviteChecking = ref(false);
-const lastValidatedInviteCode = ref('');
 const registerRef = ref<ElFormInstance>();
 let countdownTimer: number | undefined;
 
@@ -195,68 +212,22 @@ const countdownText = computed(() => {
   return sendingCode.value ? t('register.sendingCode') : t('register.sendCode');
 });
 
-const sendCodeDisabled = computed(() => {
-  if (countdown.value > 0) {
-    return true;
-  }
-  if (!inviteRegisterEnabled.value) {
-    return false;
-  }
-  return inviteChecking.value || !inviteCodeValid.value;
-});
-
-const resetInviteValidation = () => {
-  inviteCodeValid.value = false;
-  lastValidatedInviteCode.value = '';
-};
-
-const handleInviteInput = () => {
-  if (!inviteRegisterEnabled.value) {
-    return;
-  }
-  resetInviteValidation();
-};
-
-const handleInviteBlur = async () => {
-  if (!inviteRegisterEnabled.value) {
-    return;
-  }
-  const inviteCode = registerForm.value.inviteCode?.trim();
-  registerForm.value.inviteCode = inviteCode;
-  if (!inviteCode) {
-    resetInviteValidation();
-    return;
-  }
-  if (inviteCodeValid.value && lastValidatedInviteCode.value === inviteCode) {
-    return;
-  }
-  inviteChecking.value = true;
-  const [err] = await to(checkInviteCode(inviteCode));
-  inviteChecking.value = false;
-  if (err) {
-    resetInviteValidation();
-    registerRef.value?.validateField?.('inviteCode');
-    return;
-  }
-  inviteCodeValid.value = true;
-  lastValidatedInviteCode.value = inviteCode;
-};
+const sendCodeDisabled = computed(() => countdown.value > 0 || (inviteRegisterEnabled.value && !inviteCodeValid.value));
 
 const handleRegister = () => {
   registerRef.value?.validate(async (valid: boolean) => {
     if (valid) {
-      if (inviteRegisterEnabled.value && !inviteCodeValid.value) {
-        return;
-      }
       loading.value = true;
       const [err] = await to(register(registerForm.value));
       if (!err) {
         const username = registerForm.value.username;
-        // 用户名由用户输入，以 VNode 文本渲染，避免拼接 HTML。
-        await ElMessageBox.alert(h('span', { style: 'color: red' }, t('register.registerSuccess', { username })), '系统提示', {
-          app: undefined,
-          type: 'success'
-        });
+        // 用户名由用户输入，以 VNode 文本渲染，避免拼接 HTML；无论点确定还是关闭都进入登录页。
+        await to(
+          ElMessageBox.alert(h('span', { style: 'color: red' }, t('register.registerSuccess', { username })), '系统提示', {
+            app: undefined,
+            type: 'success'
+          })
+        );
         await router.push('/login');
       } else {
         loading.value = false;
@@ -270,31 +241,15 @@ const handleRegister = () => {
 
 const startCountdown = () => {
   countdown.value = 60;
-  if (countdownTimer) {
-    window.clearInterval(countdownTimer);
-  }
   countdownTimer = window.setInterval(() => {
-    if (countdown.value <= 1) {
-      countdown.value = 0;
-      if (countdownTimer) {
-        window.clearInterval(countdownTimer);
-        countdownTimer = undefined;
-      }
-      return;
-    }
     countdown.value -= 1;
+    if (countdown.value === 0) {
+      window.clearInterval(countdownTimer);
+    }
   }, 1000);
 };
 
 const handleSendCode = async () => {
-  if (inviteRegisterEnabled.value && !registerForm.value.inviteCode) {
-    ElMessage.error(t('register.rule.inviteCode.required'));
-    return;
-  }
-  if (inviteRegisterEnabled.value && !inviteCodeValid.value) {
-    ElMessage.error(t('register.rule.inviteCode.invalid'));
-    return;
-  }
   if (!registerForm.value.email) {
     ElMessage.error(t('register.rule.email.required'));
     return;
@@ -338,7 +293,7 @@ const getCode = async () => {
   inviteRegisterEnabled.value = data.inviteRegisterEnabled === true;
   if (!inviteRegisterEnabled.value) {
     registerForm.value.inviteCode = '';
-    resetInviteValidation();
+    resetInviteCheck();
   }
   captchaEnabled.value = data.captchaEnabled === undefined ? true : data.captchaEnabled;
   if (captchaEnabled.value) {
@@ -356,11 +311,7 @@ onMounted(() => {
   getCode();
 });
 
-onBeforeUnmount(() => {
-  if (countdownTimer) {
-    window.clearInterval(countdownTimer);
-  }
-});
+onBeforeUnmount(() => window.clearInterval(countdownTimer));
 </script>
 
 <style lang="scss" scoped>

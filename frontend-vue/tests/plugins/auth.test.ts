@@ -30,8 +30,10 @@ describe('plugins/auth', () => {
     expect(auth.hasRoleOr(['guest', 'editor'])).toBe(true);
     expect(auth.hasRoleAnd(['editor', 'guest'])).toBe(false);
 
-    store.roles = ['admin'];
-    expect(auth.hasRole('not-exist')).toBe(true);
-    expect(auth.hasRole('')).toBe(false);
+    for (const role of ['superadmin', 'admin']) {
+      store.roles = [role];
+      expect(auth.hasRole('not-exist')).toBe(true);
+      expect(auth.hasRole('')).toBe(false);
+    }
   });
 });

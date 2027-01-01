@@ -1,4 +1,3 @@
-import { to } from 'await-to-js';
 import { getToken, notifySessionChange, onSessionChange, removeToken, setToken } from '@/utils/auth';
 import {
   bindBrowserSession,
@@ -44,7 +43,7 @@ export const useUserStore = defineStore('user', () => {
   let sessionGeneration = 0;
 
   const acceptLogin = async (accessToken: string, generation: number) => {
-    if (typeof accessToken !== 'string' || !accessToken) throw new Error('登录响应缺少 access_token');
+    if (!accessToken) throw new Error('登录响应缺少 access_token');
     try {
       if (generation !== sessionGeneration) throw new Error('登录期间会话已发生变化，请重新登录');
       await bindBrowserSession(accessToken);
@@ -74,13 +73,8 @@ export const useUserStore = defineStore('user', () => {
     clearLocalSession();
     bootstrapState.value = 'anonymous';
     const generation = sessionGeneration;
-    const [err, res] = await to(loginApi(userInfo));
-    if (res) {
-      const data = res.data;
-      await acceptLogin(data.access_token, generation);
-      return Promise.resolve();
-    }
-    return Promise.reject(err);
+    const { data } = await loginApi(userInfo);
+    await acceptLogin(data.access_token, generation);
   };
 
   const loginByOAuthTicket = async (loginTicket: string): Promise<void> => {
@@ -88,36 +82,25 @@ export const useUserStore = defineStore('user', () => {
     clearLocalSession();
     bootstrapState.value = 'anonymous';
     const generation = sessionGeneration;
-    const [err, res] = await to(exchangeOAuthTicket({ loginTicket }));
-    if (res) {
-      const data = res.data;
-      await acceptLogin(data.access_token, generation);
-      return Promise.resolve();
-    }
-    return Promise.reject(err);
+    const { data } = await exchangeOAuthTicket({ loginTicket });
+    await acceptLogin(data.access_token, generation);
   };
 
   // 获取用户信息
   const getInfo = async (): Promise<void> => {
     const generation = sessionGeneration;
-    const [err, res] = await to(getUserInfo());
-    if (res) {
-      if (generation !== sessionGeneration) return;
-      const data = res.data;
-      const user = data.user;
-      const profile = user.avatar == '' || user.avatar == null ? defAva : user.avatar;
-      const nextRoles = ensureStringArray(data.roles, '用户角色');
-      const nextPermissions = ensureStringArray(data.permissions, '用户权限');
-      roles.value = nextRoles;
-      permissions.value = nextPermissions;
-      name.value = user.userName;
-      nickname.value = user.nickName;
-      avatar.value = profile;
-      userId.value = user.userId;
-      profileLoaded.value = true;
-      return Promise.resolve();
-    }
-    return Promise.reject(err);
+    const { data } = await getUserInfo();
+    if (generation !== sessionGeneration) return;
+    const { user } = data;
+    const nextRoles = ensureStringArray(data.roles, '用户角色');
+    const nextPermissions = ensureStringArray(data.permissions, '用户权限');
+    roles.value = nextRoles;
+    permissions.value = nextPermissions;
+    name.value = user.userName;
+    nickname.value = user.nickName;
+    avatar.value = user.avatar || defAva;
+    userId.value = user.userId;
+    profileLoaded.value = true;
   };
 
   const clearLocalSession = () => {
@@ -175,7 +158,7 @@ export const useUserStore = defineStore('user', () => {
           return false;
         }
         bootstrapState.value = 'failed';
-        bootstrapError.value = error instanceof Error ? error.message : '会话恢复失败，请重试';
+        bootstrapError.value = (error as Error).message;
         throw error;
       } finally {
         if (bootstrapRequest === pending) bootstrapRequest = null;
@@ -207,7 +190,7 @@ export const useUserStore = defineStore('user', () => {
       bootstrapError.value = '本地会话已清除，服务端注销未确认，请重试退出或联系管理员';
       throw new Error(bootstrapError.value);
     } finally {
-      if (logoutRequest === pending) logoutRequest = null;
+      logoutRequest = null;
       notifySessionChange('logout');
     }
   };

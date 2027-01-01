@@ -20,6 +20,14 @@ declare global {
 
 const production = import.meta.env.VITE_APP_ENV === 'production';
 let productionConfig: RuntimeConfig | undefined;
+let titleShown = false;
+
+/** 只在首次读取配置时设置标题；之后由动态标题控制，不能在每次请求读取配置时被改回。 */
+const showTitle = (title: string) => {
+  if (titleShown || typeof document === 'undefined') return;
+  titleShown = true;
+  document.title = title;
+};
 
 const invalid = (name: string): never => {
   throw new Error(`运行时配置缺失或无效: ${name}`);
@@ -76,7 +84,7 @@ const envFlag = (name: string, fallback: boolean) => (env[name] === undefined ? 
 export function getRuntimeConfig(): RuntimeConfig {
   if (production) {
     if (!productionConfig) productionConfig = validateRuntimeConfig(window.__INFOQ_CONFIG__);
-    if (typeof document !== 'undefined') document.title = productionConfig.title;
+    showTitle(productionConfig.title);
     return productionConfig;
   }
 
@@ -94,7 +102,7 @@ export function getRuntimeConfig(): RuntimeConfig {
     websocket: runtime?.websocket === undefined ? envFlag('VITE_APP_WEBSOCKET', false) : flag(runtime.websocket, 'websocket'),
     sse: runtime?.sse === undefined ? envFlag('VITE_APP_SSE', true) : flag(runtime.sse, 'sse')
   };
-  if (typeof document !== 'undefined') document.title = config.title;
+  showTitle(config.title);
   return config;
 }
 

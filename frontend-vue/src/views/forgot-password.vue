@@ -65,7 +65,7 @@ import { runtimeConfig } from '@/config/runtime';
 
 import { forgotPassword, getCodeImg, sendEmailCode } from '@/api/login';
 import type { ForgotPasswordForm } from '@/api/types';
-import { validEmail } from '@/utils/validate';
+import { STRONG_PASSWORD, validEmail } from '@/utils/validate';
 import { to } from 'await-to-js';
 import { useI18n } from 'vue-i18n';
 
@@ -74,7 +74,6 @@ const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const title = runtimeConfig.title;
 const router = useRouter();
 const { t } = useI18n();
-const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
 
 const form = ref<ForgotPasswordForm>({
   email: '',
@@ -97,20 +96,20 @@ const equalToPassword = (_rule: unknown, value: string, callback: ValidatorCallb
 
 const rules: ElFormRules = {
   email: [
-    { required: true, trigger: 'blur', message: t('forgotPassword.rule.email.required') },
-    { type: 'email', trigger: 'blur', message: t('forgotPassword.rule.email.invalid') }
+    { required: true, trigger: 'blur', message: () => t('forgotPassword.rule.email.required') },
+    { type: 'email', trigger: 'blur', message: () => t('forgotPassword.rule.email.invalid') }
   ],
-  emailCode: [{ required: true, trigger: 'blur', message: t('forgotPassword.rule.emailCode.required') }],
+  emailCode: [{ required: true, trigger: 'blur', message: () => t('forgotPassword.rule.emailCode.required') }],
   newPassword: [
-    { required: true, trigger: 'blur', message: t('forgotPassword.rule.newPassword.required') },
-    { min: 8, max: 30, message: t('forgotPassword.rule.newPassword.length', { min: 8, max: 30 }), trigger: 'blur' },
-    { pattern: PASSWORD_REGEX, message: t('forgotPassword.rule.newPassword.pattern'), trigger: 'blur' }
+    { required: true, trigger: 'blur', message: () => t('forgotPassword.rule.newPassword.required') },
+    { min: 8, max: 30, message: () => t('forgotPassword.rule.newPassword.length', { min: 8, max: 30 }), trigger: 'blur' },
+    { pattern: STRONG_PASSWORD, message: () => t('forgotPassword.rule.newPassword.pattern'), trigger: 'blur' }
   ],
   confirmPassword: [
-    { required: true, trigger: 'blur', message: t('forgotPassword.rule.confirmPassword.required') },
+    { required: true, trigger: 'blur', message: () => t('forgotPassword.rule.confirmPassword.required') },
     { required: true, validator: equalToPassword, trigger: 'blur' }
   ],
-  code: [{ required: true, trigger: 'change', message: t('forgotPassword.rule.code.required') }]
+  code: [{ required: true, trigger: 'change', message: () => t('forgotPassword.rule.code.required') }]
 };
 
 const formRef = ref<ElFormInstance>();
@@ -130,19 +129,11 @@ const countdownText = computed(() => {
 
 const startCountdown = () => {
   countdown.value = 60;
-  if (countdownTimer) {
-    window.clearInterval(countdownTimer);
-  }
   countdownTimer = window.setInterval(() => {
-    if (countdown.value <= 1) {
-      countdown.value = 0;
-      if (countdownTimer) {
-        window.clearInterval(countdownTimer);
-        countdownTimer = undefined;
-      }
-      return;
-    }
     countdown.value -= 1;
+    if (countdown.value === 0) {
+      window.clearInterval(countdownTimer);
+    }
   }, 1000);
 };
 
@@ -221,11 +212,7 @@ onMounted(() => {
   getCode();
 });
 
-onBeforeUnmount(() => {
-  if (countdownTimer) {
-    window.clearInterval(countdownTimer);
-  }
-});
+onBeforeUnmount(() => window.clearInterval(countdownTimer));
 </script>
 
 <style lang="scss" scoped>

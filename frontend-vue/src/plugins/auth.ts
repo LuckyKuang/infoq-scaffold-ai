@@ -1,4 +1,5 @@
 import { useUserStore } from '@/store/modules/user';
+import { isSuperAdmin } from '@/utils/permission';
 
 const authPermission = (permission: string): boolean => {
   const all_permission = '*:*:*';
@@ -13,11 +14,10 @@ const authPermission = (permission: string): boolean => {
 };
 
 const authRole = (role: string): boolean => {
-  const super_admin = 'admin';
   const roles = useUserStore().roles;
   if (role && role.length > 0) {
     return roles.some((v) => {
-      return super_admin === v || v === role;
+      return isSuperAdmin(v) || v === role;
     });
   } else {
     return false;

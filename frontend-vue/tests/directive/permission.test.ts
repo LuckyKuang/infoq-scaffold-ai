@@ -43,6 +43,7 @@ describe('directive/permission', () => {
   it('throws when directive value is invalid', () => {
     const { el } = mountTarget();
     expect(() => invokeMounted(hasPermi, el, undefined)).toThrow(/check perms/i);
+    expect(() => invokeMounted(hasRoles, el, [])).toThrow(/check roles/i);
   });
 
   it('removes element when role mismatch', () => {

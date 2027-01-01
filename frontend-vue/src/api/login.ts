@@ -88,7 +88,6 @@ export const clearBrowserSessionCsrf = () => {
 
 export const getBrowserSessionCsrf = (): Promise<string> => {
   if (csrfToken) return Promise.resolve(csrfToken);
-  if (csrfRequest) return csrfRequest;
   const pending = browserSessionRequest<{ token: string; headerName: string }>('GET', undefined, undefined, '/csrf')
     .then((data) => {
       if (typeof data?.token !== 'string' || !data.token || data.headerName !== 'X-XSRF-TOKEN') {

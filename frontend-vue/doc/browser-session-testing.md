@@ -12,8 +12,9 @@
 从仓库根目录执行：
 
 ```bash
-pnpm --dir frontend-vue exec vitest --config vitest.config.ts --run tests/api/login.test.ts tests/store/user.test.ts
-pnpm --dir frontend-vue exec vitest --config vitest.config.ts --run tests/utils/auth.test.ts tests/utils/request.test.ts tests/utils/sse.test.ts tests/utils/websocket.test.ts tests/utils/websocket-lifecycle.test.ts tests/store/permission-store.test.ts tests/permission.guard.test.ts tests/views/login.test.ts tests/views/oauth-callback.test.ts tests/app.test.ts tests/layout/components/Navbar.test.ts
+pnpm --dir frontend-vue exec vitest --config vitest.config.ts --run tests/pages/session tests/utils/auth tests/utils/sse tests/utils/websocket tests/store/permission-store.test.ts tests/app.test.ts tests/layout/components/Navbar.test.ts
+pnpm --dir frontend-vue run test:mutation login oauth-callback register forgot-password
+pnpm --dir frontend-vue run test:mutation src/store/modules/user.ts src/api/login.ts --tests=session
 pnpm --dir frontend-vue run lint:eslint
 node tools/validate_utf8.mjs frontend-vue
 ```

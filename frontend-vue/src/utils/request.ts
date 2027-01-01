@@ -47,7 +47,7 @@ const validatePaginationPayload = (payload: unknown) => {
   if (!Array.isArray(record.rows)) {
     throw new Error('响应契约错误：分页响应 rows 必须是数组');
   }
-  if (typeof record.total !== 'number' || !Number.isFinite(record.total)) {
+  if (!Number.isFinite(record.total)) {
     throw new Error('响应契约错误：分页响应 total 必须是有限数字');
   }
 };
@@ -69,16 +69,6 @@ interface ErrorResponsePayload {
   code?: string | number;
   msg?: string;
 }
-
-const getResponseErrorMessage = (error: unknown): string => {
-  if (error instanceof Error) {
-    return error.message;
-  }
-  if (typeof error === 'object' && error !== null && 'message' in error) {
-    return String((error as { message?: unknown }).message ?? '');
-  }
-  return String(error ?? '');
-};
 
 interface RequestInstance extends Omit<AxiosInstance, 'request' | 'get' | 'delete' | 'head' | 'options' | 'post' | 'put' | 'patch'> {
   <T = unknown, D = unknown>(config: RequestConfig<D>): Promise<T>;
@@ -105,7 +95,7 @@ const handleUnauthorized = (authorization: unknown) => {
   void router
     .replace({
       path: '/login',
-      query: { redirect: router.currentRoute.value.fullPath || '/' }
+      query: { redirect: router.currentRoute.value.fullPath }
     })
     .then(
       () => {
@@ -137,65 +127,60 @@ const service = axios.create({
 });
 
 // 请求拦截器
-service.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    // 对应国际化资源文件后缀
-    config.headers['Content-Language'] = getLanguage();
+service.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+  // 对应国际化资源文件后缀
+  config.headers['Content-Language'] = getLanguage();
 
-    const isToken = config.headers?.isToken === false;
-    // 是否需要防止数据重复提交
-    const isRepeatSubmit = config.headers?.repeatSubmit === false;
-    // 是否需要加密
-    const isEncrypt = String(config.headers?.isEncrypt) === 'true';
+  const isToken = config.headers?.isToken === false;
+  // 是否需要防止数据重复提交
+  const isRepeatSubmit = config.headers?.repeatSubmit === false;
+  // 是否需要加密
+  const isEncrypt = String(config.headers?.isEncrypt) === 'true';
 
-    if (getToken() && !isToken) {
-      config.headers['Authorization'] = 'Bearer ' + getToken(); // 让每个请求携带自定义token 请根据实际情况自行修改
-    }
-    config.headers.clientid = runtimeConfig.clientId;
-    // get请求映射params参数
-    if (config.method === 'get' && config.params) {
-      let url = config.url + '?' + tansParams(config.params as Record<string, unknown>);
-      url = url.slice(0, -1);
-      config.params = {};
-      config.url = url;
-    }
-
-    // FormData 经 JSON.stringify 恒为 "{}"，无法用内容判重，直接跳过，避免不同文件上传被互相误判为重复提交。
-    if (!isRepeatSubmit && (config.method === 'post' || config.method === 'put') && !(config.data instanceof FormData)) {
-      const requestObj: LastSubmission = {
-        url: config.url,
-        data: typeof config.data === 'object' ? JSON.stringify(config.data) : config.data,
-        time: Date.now()
-      };
-      const interval = 500; // 间隔时间(ms)，小于此时间视为重复提交
-      const last = lastSubmission;
-      if (last && last.data === requestObj.data && requestObj.time - last.time < interval && last.url === requestObj.url) {
-        const message = '数据正在处理，请勿重复提交';
-        console.warn(`[${last.url}]: ` + message);
-        return Promise.reject(new Error(message));
-      }
-      lastSubmission = requestObj;
-    }
-    if (runtimeConfig.encrypt) {
-      // 当开启参数加密
-      if (isEncrypt && (config.method === 'post' || config.method === 'put')) {
-        // 生成一个 AES 密钥
-        const aesKey = generateAesKey();
-        config.headers[encryptHeader] = encrypt(encryptBase64(aesKey));
-        const originData = typeof config.data === 'object' ? JSON.stringify(config.data) : (config.data as string);
-        config.data = encryptWithAes(originData, aesKey);
-      }
-    }
-    // FormData数据去请求头Content-Type
-    if (config.data instanceof FormData) {
-      delete config.headers['Content-Type'];
-    }
-    return config;
-  },
-  (error: unknown) => {
-    return Promise.reject(error);
+  if (getToken() && !isToken) {
+    config.headers['Authorization'] = 'Bearer ' + getToken(); // 让每个请求携带自定义token 请根据实际情况自行修改
   }
-);
+  config.headers.clientid = runtimeConfig.clientId;
+  // get请求映射params参数
+  if (config.method === 'get' && config.params) {
+    let url = config.url + '?' + tansParams(config.params as Record<string, unknown>);
+    url = url.slice(0, -1);
+    config.params = {};
+    config.url = url;
+  }
+
+  // FormData 经 JSON.stringify 恒为 "{}"，无法用内容判重，直接跳过，避免不同文件上传被互相误判为重复提交。
+  if (!isRepeatSubmit && (config.method === 'post' || config.method === 'put') && !(config.data instanceof FormData)) {
+    const requestObj: LastSubmission = {
+      url: config.url,
+      data: typeof config.data === 'object' ? JSON.stringify(config.data) : config.data,
+      time: Date.now()
+    };
+    const interval = 500; // 间隔时间(ms)，小于此时间视为重复提交
+    const last = lastSubmission;
+    if (last && last.data === requestObj.data && requestObj.time - last.time < interval && last.url === requestObj.url) {
+      const message = '数据正在处理，请勿重复提交';
+      console.warn(`[${last.url}]: ` + message);
+      return Promise.reject(new Error(message));
+    }
+    lastSubmission = requestObj;
+  }
+  if (runtimeConfig.encrypt) {
+    // 当开启参数加密
+    if (isEncrypt && (config.method === 'post' || config.method === 'put')) {
+      // 生成一个 AES 密钥
+      const aesKey = generateAesKey();
+      config.headers[encryptHeader] = encrypt(encryptBase64(aesKey));
+      const originData = typeof config.data === 'object' ? JSON.stringify(config.data) : (config.data as string);
+      config.data = encryptWithAes(originData, aesKey);
+    }
+  }
+  // FormData数据去请求头Content-Type
+  if (config.data instanceof FormData) {
+    delete config.headers['Content-Type'];
+  }
+  return config;
+});
 
 // 响应拦截器
 service.interceptors.response.use(
@@ -226,9 +211,8 @@ service.interceptors.response.use(
       code = readPayloadCode(res.data);
       validatePaginationPayload(res.data);
     } catch (error) {
-      const message = getResponseErrorMessage(error) || '响应契约错误';
-      ElMessage({ message, type: 'error' });
-      return Promise.reject(error);
+      ElMessage({ message: (error as Error).message, type: 'error' });
+      return Promise.reject(Object.assign(error as Error, { notified: true }));
     }
 
     // 获取错误信息
@@ -249,9 +233,9 @@ service.interceptors.response.use(
       return res.data;
     }
   },
-  (error: unknown) => {
+  (error: Error) => {
     if (axios.isAxiosError(error) && error.response?.status === 401) handleUnauthorized(error.config?.headers?.Authorization);
-    let message = getResponseErrorMessage(error);
+    let { message } = error;
     if (message == 'Network Error') {
       message = '后端接口连接异常';
     } else if (message.includes('timeout')) {
@@ -260,7 +244,8 @@ service.interceptors.response.use(
       message = '系统接口' + message.substr(message.length - 3) + '异常';
     }
     ElMessage({ message: message, type: 'error', duration: 5 * 1000 });
-    return Promise.reject(error);
+    // 已经提示过的错误带上标记，页面不再重复弹窗
+    return Promise.reject(Object.assign(error, { notified: true }));
   }
 );
 

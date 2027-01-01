@@ -52,7 +52,7 @@ onMounted(async () => {
     await userStore.loginByOAuthTicket(loginTicket);
     await router.replace(redirect);
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : t('oauthCallback.failed');
+    errorMessage.value = (error as Error).message;
   }
 });
 </script>

@@ -1,5 +1,6 @@
 import { DirectiveBinding, ObjectDirective } from 'vue';
 import { useUserStore } from '@/store/modules/user';
+import { isSuperAdmin } from '@/utils/permission';
 /**
  * 操作权限处理
  */
@@ -31,7 +32,7 @@ export const hasRoles: ObjectDirective = {
     const { roles } = useUserStore();
     if (value && value instanceof Array && value.length > 0) {
       const hasRole = roles.some((role: string) => {
-        return role === 'superadmin' || role === 'admin' || value.includes(role);
+        return isSuperAdmin(role) || value.includes(role);
       });
       if (!hasRole) {
         el.parentNode && el.parentNode.removeChild(el);
