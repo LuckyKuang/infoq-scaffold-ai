@@ -51,7 +51,7 @@ class SysUserMapperXmlIntegrationTest {
 
         SysUserBo user = new SysUserBo();
         user.setUserName("ali");
-        List<SysUserExportVo> exports = sysUserMapper.selectUserExportList(user, List.of(101L), Wrappers.query());
+        List<SysUserExportVo> exports = sysUserMapper.selectUserExportList(user, List.of(101L), List.of(), List.of());
         assertThat(exports).hasSize(1);
         assertThat(exports.get(0).getUserId()).isEqualTo(501L);
         assertThat(exports.get(0).getDeptName()).isEqualTo("ChildDeptA");

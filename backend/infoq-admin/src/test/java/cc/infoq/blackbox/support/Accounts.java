@@ -36,13 +36,21 @@ public final class Accounts {
         jdbc.update("insert into sys_role(role_id, role_name, role_key, role_sort, data_scope, status, del_flag, create_dept, create_by, create_time)"
             + " values (?, ?, ?, 9, ?, '0', '0', 103, 1, now())", roleId, "角色" + roleId, key, dataScope);
         for (String permission : permissions) {
-            List<Long> menus = jdbc.queryForList("select menu_id from sys_menu where perms = ?", Long.class, permission);
-            if (menus.isEmpty()) {
-                throw new AssertionError("permission is not declared in the released menu script: " + permission);
-            }
-            jdbc.update("insert into sys_role_menu(role_id, menu_id) values (?, ?)", roleId, menus.getFirst());
+            grant(roleId, permission);
         }
         return roleId;
+    }
+
+    public void grant(long roleId, String permission) {
+        List<Long> menus = jdbc.queryForList("select menu_id from sys_menu where perms = ?", Long.class, permission);
+        if (menus.isEmpty()) {
+            throw new AssertionError("permission is not declared in the released menu script: " + permission);
+        }
+        jdbc.update("insert into sys_role_menu(role_id, menu_id) values (?, ?)", roleId, menus.getFirst());
+    }
+
+    public void revoke(long roleId, String permission) {
+        jdbc.update("delete from sys_role_menu where role_id = ? and menu_id in (select menu_id from sys_menu where perms = ?)", roleId, permission);
     }
 
     public long user(long userId, String name, Long deptId, Long... roleIds) {

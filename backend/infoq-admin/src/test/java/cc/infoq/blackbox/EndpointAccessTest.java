@@ -108,12 +108,17 @@ class EndpointAccessTest extends BlackboxCase {
         TreeSet<String> permissions = new TreeSet<>();
         rules().stream().map(Rule::permission).filter(value -> !value.isEmpty()).forEach(permissions::add);
         Map<String, Api> allExcept = new TreeMap<>();
-        long id = 70_000;
+        long role = accounts.role(70_000, "except_one", "1", permissions.toArray(String[]::new));
+        long id = role;
         for (String missing : permissions) {
-            String[] others = permissions.stream().filter(value -> !value.equals(missing)).toArray(String[]::new);
-            accounts.role(++id, "except_" + id, "1", others);
-            accounts.user(id, "except_" + id, 103L, id);
+            // 权限在登录时写入会话：每个账号登录前收回一个权限，登录后再恢复给下一个账号使用
+            accounts.revoke(role, missing);
+            accounts.user(++id, "except_" + id, 103L, role);
+            TreeSet<String> others = new TreeSet<>(permissions);
+            others.remove(missing);
+            assertThat(new TreeSet<>(accounts.loginUser(id).getMenuPermission())).isEqualTo(others);
             allExcept.put(missing, asUser(id));
+            accounts.grant(role, missing);
         }
         List<String> violations = new ArrayList<>();
         for (Rule rule : rules()) {

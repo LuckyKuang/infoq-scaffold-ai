@@ -241,6 +241,7 @@ public class SysRoleController extends BaseController {
     @PreAuthorize("@securityAuthorizationService.hasPermission('system:role:list')")
     @GetMapping(value = "/deptTree/{roleId}")
     public ApiResult<DeptTreeSelectVo> roleDeptTreeselect(@PathVariable("roleId") Long roleId) {
+        sysRoleService.checkRoleDataScope(roleId);
         DeptTreeSelectVo selectVo = new DeptTreeSelectVo(
             sysDeptService.selectDeptListByRoleId(roleId),
             sysDeptService.selectDeptTreeList(new SysDeptBo()));

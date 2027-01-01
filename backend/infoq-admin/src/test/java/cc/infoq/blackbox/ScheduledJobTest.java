@@ -2,6 +2,7 @@ package cc.infoq.blackbox;
 
 import cc.infoq.blackbox.support.Api;
 import cc.infoq.blackbox.support.BlackboxCase;
+import cc.infoq.system.service.SysJobLogService;
 import cc.infoq.system.service.SysJobService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +33,8 @@ class ScheduledJobTest extends BlackboxCase {
     private Scheduler scheduler;
     @Autowired
     private SysJobService jobs;
+    @Autowired
+    private SysJobLogService logs;
 
     private final Map<String, Object> draft = Map.of("jobName", "夜间任务", "jobGroup", "BIZ", "handlerKey", "system.noop", "handlerParams", "{\"a\":1}",
         "cronExpression", "0 0 2 * * ?", "misfirePolicy", "0", "concurrent", "1", "status", "0");
@@ -195,18 +198,47 @@ class ScheduledJobTest extends BlackboxCase {
 
     @Test
     void runNowExecutesOnceAndWritesASuccessfulLog() throws Exception {
-        long id = create(with(draft, "status", "1"));
+        long id = create(with(draft, "remark", "每晚执行"));
+        assertThat(admin.get("/monitor/job/" + id).data().path("remark").asString()).isEqualTo("每晚执行");
         scheduler.start();
         ok(admin.send("PUT", "/monitor/job/run/" + id, null, null));
         Map<String, Object> log = awaitLog(id, 1);
         assertThat(log).containsEntry("status", "0").containsEntry("trigger_source", "manual").containsEntry("job_name", "夜间任务")
             .containsEntry("job_group", "BIZ").containsEntry("handler_key", "system.noop").containsEntry("handler_params", "{\"a\":1}")
             .containsEntry("job_message", "任务执行成功").containsEntry("exception_info", null);
-        assertThat((Long) log.get("duration_ms")).isNotNegative();
+        assertThat((Long) log.get("duration_ms")).as("milliseconds, not nanoseconds").isBetween(0L, 60_000L);
+        assertThat(log.get("start_time")).isNotNull();
         assertThat(count("select count(*) from sys_job_log where job_id = ?", id)).isEqualTo(1);
         rejected(admin.send("PUT", "/monitor/job/run/999", null, null), "任务不存在: 999");
         scheduler.clear();
         rejected(admin.send("PUT", "/monitor/job/run/" + id, null, null), "尚未同步到Quartz");
+    }
+
+    @Test
+    void pausedJobsCannotBeRunUntilTheyAreEnabled() throws Exception {
+        long id = create(with(draft, "status", "1"));
+        scheduler.start();
+        rejected(admin.send("PUT", "/monitor/job/run/" + id, null, null), "任务已暂停，请启用后再执行");
+        ok(admin.put("/monitor/job/changeStatus", Map.of("jobId", id, "status", "0")));
+        ok(admin.send("PUT", "/monitor/job/run/" + id, null, null));
+        awaitLog(id, 1);
+        assertThat(count("select count(*) from sys_job_log where job_id = ?", id)).as("the rejected request never ran").isEqualTo(1);
+    }
+
+    @Test
+    void aRunningJobIsNotReportedAsSuccessful() {
+        logs.recordStart(9L, 7L, "alpha", "BIZ", "system.noop", "{}", "manual");
+        var running = admin.get("/monitor/jobLog/9").data();
+        assertThat(running.path("status").asString()).isEqualTo("2");
+        assertThat(running.path("jobMessage").asString()).isEqualTo("任务开始执行");
+        assertThat(running.path("startTime").asString()).isNotBlank();
+        assertThat(admin.get("/monitor/jobLog/list?status=0").rows().size()).isZero();
+        assertThat(longs(admin.get("/monitor/jobLog/list?status=2").rows(), "jobLogId")).containsExactly(9L);
+        assertThat(excel(admin.send("POST", "/monitor/jobLog/export", null, null))).singleElement()
+            .satisfies(row -> assertThat(row).containsEntry("执行状态", "执行中"));
+        logs.recordSuccess(9L, "任务执行成功", 5);
+        assertThat(value("select duration_ms from sys_job_log where job_log_id = 9", Long.class)).isEqualTo(5);
+        assertThat(longs(admin.get("/monitor/jobLog/list?status=0").rows(), "jobLogId")).containsExactly(9L);
     }
 
     @Test
@@ -272,7 +304,7 @@ class ScheduledJobTest extends BlackboxCase {
         log(3, 8, "beta", "0", "schedule", "2026-03-01 00:00:00");
         assertThat(admin.get("/monitor/jobLog/2").data().path("triggerSource").asString()).isEqualTo("manual");
         assertThat(excel(admin.send("POST", "/monitor/jobLog/export?status=1", null, null))).singleElement()
-            .satisfies(row -> assertThat(row).containsEntry("任务名称", "alpha"));
+            .satisfies(row -> assertThat(row).containsEntry("任务名称", "alpha").containsEntry("执行状态", "失败"));
         assertThat(excel(admin.send("POST", "/monitor/jobLog/export", null, null)).stream().map(row -> row.get("任务名称"))).containsExactly("beta", "alpha", "alpha");
         ok(admin.delete("/monitor/jobLog/1,2"));
         assertThat(jdbc.queryForList("select job_log_id from sys_job_log", Long.class)).containsExactly(3L);

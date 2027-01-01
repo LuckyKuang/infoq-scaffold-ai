@@ -55,8 +55,19 @@
                     #{deptId}
                 </foreach>
             </if>
+            <if test="userIds != null and userIds.size() > 0">
+                and u.user_id in
+                <foreach collection="userIds" item="userId" open="(" separator="," close=")">
+                    #{userId}
+                </foreach>
+            </if>
+            <if test="excludeUserIds != null and excludeUserIds.size() > 0">
+                and u.user_id not in
+                <foreach collection="excludeUserIds" item="userId" open="(" separator="," close=")">
+                    #{userId}
+                </foreach>
+            </if>
         </where>
-        ${ew.getCustomSqlSegment}
         order by u.user_id asc
     </select>
 

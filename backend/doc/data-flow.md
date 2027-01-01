@@ -364,7 +364,7 @@ LoginInfoEvent
 
 - `/monitor/dataSource`：走 `DataSourceMonitorService`
 - `/monitor/server`：走 `ServerMonitorService`
-- `/monitor/job`、`/monitor/jobLog`：走 Quartz 任务管理与日志服务
+- `/monitor/job`、`/monitor/jobLog`：走 Quartz 任务管理与日志服务。暂停的任务不能立即执行；执行日志开始时记为执行中（`2`），结束后改为成功（`0`）或失败（`1`），进程在执行期间被终止时保持执行中
 
 这几条链路说明当前系统已经把“用户态后台管理”和“运行态可观测入口”放在同一个应用里。
 

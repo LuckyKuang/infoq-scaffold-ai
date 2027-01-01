@@ -13,6 +13,7 @@ import cc.infoq.system.domain.entity.SysMenu;
 import cc.infoq.system.domain.vo.RouterVo;
 import cc.infoq.system.domain.vo.SysMenuVo;
 import cc.infoq.system.service.SysMenuService;
+import cc.infoq.system.service.SysRoleService;
 import cn.hutool.core.lang.tree.Tree;
 import lombok.AllArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -33,6 +34,7 @@ import java.util.List;
 public class SysMenuController extends BaseController {
 
     private final SysMenuService sysMenuService;
+    private final SysRoleService sysRoleService;
 
     /**
      * 获取路由信息
@@ -84,6 +86,7 @@ public class SysMenuController extends BaseController {
     @PreAuthorize("@securityAuthorizationService.hasPermission('system:menu:query')")
     @GetMapping(value = "/roleMenuTreeselect/{roleId}")
     public ApiResult<MenuTreeSelectVo> roleMenuTreeselect(@PathVariable("roleId") Long roleId) {
+        sysRoleService.checkRoleDataScope(roleId);
         List<SysMenuVo> menus = sysMenuService.selectMenuList(LoginUserContext.getUserId());
         MenuTreeSelectVo selectVo = new MenuTreeSelectVo(
             sysMenuService.selectMenuListByRoleId(roleId),

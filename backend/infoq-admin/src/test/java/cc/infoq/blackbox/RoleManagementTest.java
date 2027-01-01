@@ -334,6 +334,14 @@ class RoleManagementTest extends BlackboxCase {
     }
 
     @Test
+    void departmentTreeRequiresAccessToTheRole() {
+        Api scoped = anonymous.bearer(accounts.tokenScoped("3", 104L, "system:role:list"));
+        rejected(scoped.get("/system/role/deptTree/" + SALES), "没有权限访问部分角色数据");
+        jdbc.update("update sys_role set create_dept = 104 where role_id = ?", SALES);
+        ok(scoped.get("/system/role/deptTree/" + SALES));
+    }
+
+    @Test
     void exportUsesTheListFilters() {
         List<Map<String, String>> rows = excel(admin.send("POST", "/system/role/export?roleKey=sales", null, null));
         assertThat(rows).singleElement().satisfies(row -> assertThat(row).containsEntry("角色权限", "sales").containsEntry("数据范围", "本部门数据权限")

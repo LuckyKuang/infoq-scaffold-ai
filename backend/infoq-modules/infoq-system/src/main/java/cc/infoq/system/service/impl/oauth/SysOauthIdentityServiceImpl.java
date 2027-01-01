@@ -22,13 +22,11 @@ import cc.infoq.system.service.SysLoginService;
 import cc.infoq.system.service.SysOauthAutoRegistrationService;
 import cc.infoq.system.service.SysOauthIdentityService;
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.crypto.SecureUtil;
 import cn.hutool.crypto.digest.BCrypt;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.redisson.api.RLock;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,7 +34,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
@@ -46,8 +43,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class SysOauthIdentityServiceImpl implements SysOauthIdentityService {
-
-    private static final String BIND_LOCK_PREFIX = "oauth:bind:";
 
     private final SysOauthIdentityMapper identityMapper;
     private final SysOauthProviderMapper providerMapper;
@@ -87,32 +82,18 @@ public class SysOauthIdentityServiceImpl implements SysOauthIdentityService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void bindIdentity(Long userId, SysOauthProviderVo provider, OAuthIdentityProfile profile) {
-        RLock lock = cc.infoq.common.redis.utils.RedisUtils.getClient().getLock(buildBindLockKey(profile));
-        boolean locked = false;
-        try {
-            locked = lock.tryLock(3, 30, TimeUnit.SECONDS);
-            if (!locked) {
-                throw new ServiceException(MessageUtils.message("auth.oauth.binding.busy"));
+        OAuthBindLock.acquire(profile);
+        SysOauthIdentityVo existing = findIdentity(profile);
+        if (existing != null) {
+            if (existing.getUserId().equals(userId)) {
+                return;
             }
-            SysOauthIdentityVo existing = findIdentity(profile);
-            if (existing != null) {
-                if (existing.getUserId().equals(userId)) {
-                    return;
-                }
-                throw new ServiceException(MessageUtils.message("auth.oauth.identity.bound"));
-            }
-            if (!SystemConstants.NORMAL.equals(provider.getEnabled()) || !SystemConstants.NORMAL.equals(provider.getAllowBind())) {
-                throw new ServiceException(MessageUtils.message("auth.oauth.provider.bind.disabled"));
-            }
-            insertIdentity(userId, profile);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new ServiceException(MessageUtils.message("auth.oauth.binding.busy"));
-        } finally {
-            if (locked && lock.isHeldByCurrentThread()) {
-                lock.unlock();
-            }
+            throw new ServiceException(MessageUtils.message("auth.oauth.identity.bound"));
         }
+        if (!SystemConstants.NORMAL.equals(provider.getEnabled()) || !SystemConstants.NORMAL.equals(provider.getAllowBind())) {
+            throw new ServiceException(MessageUtils.message("auth.oauth.provider.bind.disabled"));
+        }
+        insertIdentity(userId, profile);
     }
 
     @Override
@@ -138,7 +119,7 @@ public class SysOauthIdentityServiceImpl implements SysOauthIdentityService {
             throw new ServiceException(MessageUtils.message("auth.oauth.identity.not.found"));
         }
         log.info("OAuth identity unbound, userId:{}, provider:{}, subjectHash:{}",
-            userId, identity.getProviderCode(), shortHash(identity.getProviderSubject()));
+            userId, identity.getProviderCode(), OAuthBindLock.shortHash(identity.getProviderSubject()));
     }
 
     @Override
@@ -187,7 +168,7 @@ public class SysOauthIdentityServiceImpl implements SysOauthIdentityService {
             throw new ServiceException(MessageUtils.message("auth.oauth.identity.bound"));
         }
         log.info("OAuth identity bound, userId:{}, provider:{}, subjectHash:{}",
-            userId, profile.getProviderCode(), shortHash(profile.getSubject()));
+            userId, profile.getProviderCode(), OAuthBindLock.shortHash(profile.getSubject()));
     }
 
     private void updateLastLogin(Long identityId) {
@@ -199,14 +180,6 @@ public class SysOauthIdentityServiceImpl implements SysOauthIdentityService {
     private void recordOAuthFailure(OAuthIdentityProfile profile, String messageKey) {
         loginService.recordLoginInfo("oauth:" + profile.getProviderCode(), Constants.LOGIN_FAIL, MessageUtils.message(messageKey));
         log.info("OAuth login rejected, provider:{}, subjectHash:{}, reason:{}",
-            profile.getProviderCode(), shortHash(profile.getSubject()), messageKey);
-    }
-
-    private String buildBindLockKey(OAuthIdentityProfile profile) {
-        return BIND_LOCK_PREFIX + profile.getProviderCode() + ":" + profile.getProviderKey() + ":" + shortHash(profile.getSubject());
-    }
-
-    private String shortHash(String value) {
-        return SecureUtil.sha256(StringUtils.blankToDefault(value, StringUtils.EMPTY)).substring(0, 16);
+            profile.getProviderCode(), OAuthBindLock.shortHash(profile.getSubject()), messageKey);
     }
 }

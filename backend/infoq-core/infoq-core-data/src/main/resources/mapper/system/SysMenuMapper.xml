@@ -15,21 +15,20 @@
 
     <!-- 与动态路由同一规则：菜单自身及全部上级都启用时，权限才有效 -->
     <select id="selectMenuPermsByUserId" resultType="java.lang.String">
-        with recursive enabled_menu(menu_id) as (
-            select root.menu_id
+        with recursive enabled_menu(menu_id, perms) as (
+            select root.menu_id, root.perms
             from sys_menu root
             where root.parent_id = 0
               and root.status = '0'
             union all
-            select child.menu_id
+            select child.menu_id, child.perms
             from sys_menu child
                      inner join enabled_menu parent on child.parent_id = parent.menu_id
             where child.status = '0'
         )
-        select distinct sm.perms
-        from sys_menu sm
-                 inner join enabled_menu em on em.menu_id = sm.menu_id
-        where sm.menu_id in (
+        select distinct em.perms
+        from enabled_menu em
+        where em.menu_id in (
             select srm.menu_id
             from sys_role_menu srm
                      left join sys_role sr on sr.role_id = srm.role_id
@@ -37,34 +36,33 @@
             where sur.user_id = #{userId}
               and sr.status = '0'
         )
-          and sm.perms is not null
-          and sm.perms != ''
+          and em.perms is not null
+          and em.perms != ''
     </select>
 
     <select id="selectMenuPermsByRoleId" resultType="java.lang.String">
-        with recursive enabled_menu(menu_id) as (
-            select root.menu_id
+        with recursive enabled_menu(menu_id, perms) as (
+            select root.menu_id, root.perms
             from sys_menu root
             where root.parent_id = 0
               and root.status = '0'
             union all
-            select child.menu_id
+            select child.menu_id, child.perms
             from sys_menu child
                      inner join enabled_menu parent on child.parent_id = parent.menu_id
             where child.status = '0'
         )
-        select distinct sm.perms
-        from sys_menu sm
-                 inner join enabled_menu em on em.menu_id = sm.menu_id
-        where sm.menu_id in (
+        select distinct em.perms
+        from enabled_menu em
+        where em.menu_id in (
             select srm.menu_id
             from sys_role_menu srm
                      left join sys_role sr on sr.role_id = srm.role_id
             where srm.role_id = #{roleId}
               and sr.status = '0'
         )
-          and sm.perms is not null
-          and sm.perms != ''
+          and em.perms is not null
+          and em.perms != ''
     </select>
 
     <select id="selectRoleIdsByMenuTree" resultType="java.lang.Long">

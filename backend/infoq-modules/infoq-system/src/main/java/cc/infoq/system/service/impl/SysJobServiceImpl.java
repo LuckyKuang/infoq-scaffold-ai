@@ -152,6 +152,9 @@ public class SysJobServiceImpl implements SysJobService, ManagedQuartzJobExecuto
     @Override
     public boolean runNow(Long jobId) {
         SysJob entity = requiredEntity(jobId);
+        if (!SystemConstants.NORMAL.equals(entity.getStatus())) {
+            throw new ServiceException("任务已暂停，请启用后再执行");
+        }
         JobKey jobKey = keyBuilder.jobKey(entity.getJobId(), entity.getJobGroup());
         try {
             if (!scheduler.checkExists(jobKey)) {

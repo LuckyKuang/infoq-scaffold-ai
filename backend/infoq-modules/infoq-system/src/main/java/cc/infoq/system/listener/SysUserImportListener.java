@@ -20,6 +20,7 @@ import cn.hutool.crypto.digest.BCrypt;
 import cn.hutool.http.HtmlUtil;
 import cn.idev.excel.context.AnalysisContext;
 import cn.idev.excel.event.AnalysisEventListener;
+import cn.idev.excel.exception.ExcelDataConvertException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
@@ -98,6 +99,19 @@ public class SysUserImportListener extends AnalysisEventListener<SysUserImportVo
             failureMsg.append(msg).append(message);
             log.error(msg, e);
         }
+    }
+
+    /**
+     * 单元格内容无法识别时只拒绝所在行，与其他校验失败的处理一致
+     */
+    @Override
+    public void onException(Exception exception, AnalysisContext context) throws Exception {
+        if (!(exception instanceof ExcelDataConvertException convertException)) {
+            throw exception;
+        }
+        failureNum++;
+        failureMsg.append("<br/>").append(failureNum).append("、第 ").append(convertException.getRowIndex() + 1)
+            .append(" 行第 ").append(convertException.getColumnIndex() + 1).append(" 列内容无法识别");
     }
 
     /**

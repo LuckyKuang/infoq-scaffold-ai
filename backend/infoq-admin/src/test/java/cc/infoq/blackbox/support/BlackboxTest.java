@@ -25,6 +25,8 @@ import java.lang.annotation.Target;
     classes = SysAdminApplication.class,
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
+        // 只监听本机地址：监听全部地址时，其他进程可以再绑定 127.0.0.1 的同一端口并截走测试请求
+        "server.address=127.0.0.1",
         "spring.datasource.dynamic.p6spy=false",
         "spring.datasource.dynamic.datasource.master.driverClassName=${blackbox.database.driver:org.h2.Driver}",
         "spring.datasource.dynamic.datasource.master.url=${blackbox.database.url:jdbc:h2:mem:blackbox;MODE=MySQL;DATABASE_TO_LOWER=TRUE;"

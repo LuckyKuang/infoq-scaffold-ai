@@ -28,6 +28,11 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class SysJobLogServiceImpl implements SysJobLogService {
 
+    /**
+     * 执行中；结束后更新为成功或失败
+     */
+    private static final String STATUS_RUNNING = "2";
+
     private final SysJobLogMapper sysJobLogMapper;
 
     @Override
@@ -61,7 +66,7 @@ public class SysJobLogServiceImpl implements SysJobLogService {
         entity.setHandlerKey(handlerKey);
         entity.setHandlerParams(handlerParams);
         entity.setTriggerSource(triggerSource);
-        entity.setStatus(Constants.SUCCESS);
+        entity.setStatus(STATUS_RUNNING);
         entity.setJobMessage("任务开始执行");
         entity.setStartTime(new Date());
         sysJobLogMapper.insert(entity);

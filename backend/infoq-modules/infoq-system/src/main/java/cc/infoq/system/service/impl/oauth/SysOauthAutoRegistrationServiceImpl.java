@@ -25,12 +25,9 @@ import cn.hutool.crypto.digest.BCrypt;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.redisson.api.RLock;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Service
@@ -43,7 +40,6 @@ public class SysOauthAutoRegistrationServiceImpl implements SysOauthAutoRegistra
      */
     private static final int NICKNAME_MAX_LENGTH = 30;
     private static final int EMAIL_MAX_LENGTH = 50;
-    private static final String BIND_LOCK_PREFIX = "oauth:bind:";
 
     private final SysOauthIdentityMapper identityMapper;
     private final SysUserService userService;
@@ -54,40 +50,26 @@ public class SysOauthAutoRegistrationServiceImpl implements SysOauthAutoRegistra
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long autoRegisterAndBind(OAuthIdentityProfile profile) {
-        RLock lock = cc.infoq.common.redis.utils.RedisUtils.getClient().getLock(buildBindLockKey(profile));
-        boolean locked = false;
-        try {
-            locked = lock.tryLock(3, 30, TimeUnit.SECONDS);
-            if (!locked) {
-                throw new ServiceException(MessageUtils.message("auth.oauth.binding.busy"));
-            }
-            SysOauthIdentityVo existing = findIdentity(profile);
-            if (existing != null) {
-                return existing.getUserId();
-            }
-            SysUserBo user = buildOAuthRegisterUser(profile);
-            if (!userService.checkUserNameUnique(user)) {
-                throw new UserException("user.register.save.error", user.getUserName());
-            }
-            if (!userService.checkEmailUnique(user)) {
-                throw new UserException("user.email.already.exists", user.getEmail());
-            }
-            boolean saved = DataPermissionHelper.ignore(() -> userService.registerUser(user));
-            if (!saved) {
-                throw new UserException("user.register.error");
-            }
-            insertIdentity(user.getUserId(), profile);
-            log.info("OAuth auto register success, userId:{}, provider:{}, subjectHash:{}",
-                user.getUserId(), profile.getProviderCode(), shortHash(profile.getSubject()));
-            return user.getUserId();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new ServiceException(MessageUtils.message("auth.oauth.binding.busy"));
-        } finally {
-            if (locked && lock.isHeldByCurrentThread()) {
-                lock.unlock();
-            }
+        OAuthBindLock.acquire(profile);
+        SysOauthIdentityVo existing = findIdentity(profile);
+        if (existing != null) {
+            return existing.getUserId();
         }
+        SysUserBo user = buildOAuthRegisterUser(profile);
+        if (!userService.checkUserNameUnique(user)) {
+            throw new UserException("user.register.save.error", user.getUserName());
+        }
+        if (!userService.checkEmailUnique(user)) {
+            throw new UserException("user.email.already.exists", user.getEmail());
+        }
+        boolean saved = DataPermissionHelper.ignore(() -> userService.registerUser(user));
+        if (!saved) {
+            throw new UserException("user.register.error");
+        }
+        insertIdentity(user.getUserId(), profile);
+        log.info("OAuth auto register success, userId:{}, provider:{}, subjectHash:{}",
+            user.getUserId(), profile.getProviderCode(), OAuthBindLock.shortHash(profile.getSubject()));
+        return user.getUserId();
     }
 
     private SysUserBo buildOAuthRegisterUser(OAuthIdentityProfile profile) {
@@ -161,14 +143,6 @@ public class SysOauthAutoRegistrationServiceImpl implements SysOauthAutoRegistra
             throw new ServiceException(MessageUtils.message("auth.oauth.binding.busy"));
         }
         log.info("OAuth identity bind success, userId:{}, provider:{}, subjectHash:{}",
-            userId, profile.getProviderCode(), shortHash(profile.getSubject()));
-    }
-
-    private String buildBindLockKey(OAuthIdentityProfile profile) {
-        return BIND_LOCK_PREFIX + profile.getProviderCode() + ":" + profile.getProviderKey() + ":" + shortHash(profile.getSubject());
-    }
-
-    private String shortHash(String value) {
-        return SecureUtil.sha256(StringUtils.blankToDefault(value, StringUtils.EMPTY)).substring(0, 16);
+            userId, profile.getProviderCode(), OAuthBindLock.shortHash(profile.getSubject()));
     }
 }

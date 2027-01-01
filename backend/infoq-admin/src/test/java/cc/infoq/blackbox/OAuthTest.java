@@ -4,6 +4,11 @@ import cc.infoq.blackbox.support.Api;
 import cc.infoq.blackbox.support.BlackboxCase;
 import cc.infoq.blackbox.support.RemoteServiceStub;
 import cc.infoq.common.oauth.config.properties.OAuthProperties;
+import cc.infoq.common.oauth.domain.OAuthIdentityProfile;
+import cc.infoq.system.service.SysOauthAutoRegistrationService;
+import cc.infoq.system.service.SysOauthIdentityService;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +35,12 @@ class OAuthTest extends BlackboxCase {
 
     @Autowired
     private OAuthProperties properties;
+    @Autowired
+    private SysOauthAutoRegistrationService registrations;
+    @Autowired
+    private SysOauthIdentityService identityService;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     private RemoteServiceStub platform;
 
@@ -393,6 +404,29 @@ class OAuthTest extends BlackboxCase {
         assertThat(redis.heldLocks()).as("the binding lock is released").isEmpty();
         ok(exchange(anonymous, ticket("github")));
         assertThat(alice.get("/system/user/profile/oauth/identities").data().path(0).path("lastLoginTime").asString("")).isNotBlank();
+    }
+
+    /** 锁若在提交前释放，同时到达的第二个请求读不到绑定，会重复注册或误报。 */
+    @Test
+    void theExternalAccountStaysLockedUntilTheTransactionEnds() {
+        OAuthIdentityProfile profile = new OAuthIdentityProfile();
+        profile.setProviderCode("github");
+        profile.setProviderKey("github");
+        profile.setSubject("77");
+        profile.setUsername("locked");
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        Long userId = transaction.execute(status -> {
+            Long created = registrations.autoRegisterAndBind(profile);
+            assertThat(redis.heldLocks()).as("not committed yet").singleElement().asString().startsWith("oauth:bind:github:github:");
+            return created;
+        });
+        assertThat(redis.heldLocks()).as("released after commit").isEmpty();
+        transaction.executeWithoutResult(status -> {
+            identityService.bindIdentity(userId, null, profile);
+            assertThat(redis.heldLocks()).hasSize(1);
+            status.setRollbackOnly();
+        });
+        assertThat(redis.heldLocks()).as("released after rollback").isEmpty();
     }
 
     @Test

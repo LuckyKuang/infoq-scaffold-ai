@@ -78,7 +78,8 @@ public class SysUserServiceImpl implements SysUserService, UserService {
         if (ObjectUtil.isNotNull(user.getDeptId())) {
             deptIds = sysDeptMapper.selectDeptAndChildById(user.getDeptId());
         }
-        return sysUserMapper.selectUserExportList(user, deptIds, Wrappers.query());
+        return sysUserMapper.selectUserExportList(user, deptIds,
+            StringUtils.splitTo(user.getUserIds(), Convert::toLong), StringUtils.splitTo(user.getExcludeUserIds(), Convert::toLong));
     }
 
     private Wrapper<SysUser> buildQueryWrapper(SysUserBo user) {

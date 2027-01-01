@@ -88,6 +88,16 @@ class MenuManagementTest extends BlackboxCase {
     }
 
     @Test
+    void roleTreeRequiresAccessToTheRole() {
+        accounts.role(4001L, "menus", "1");
+        jdbc.update("update sys_role set create_dept = 103 where role_id = 4001");
+        Api scoped = anonymous.bearer(accounts.tokenScoped("3", 104L, "system:menu:query"));
+        rejected(scoped.get("/system/menu/roleMenuTreeselect/4001"), "没有权限访问部分角色数据");
+        jdbc.update("update sys_role set create_dept = 104 where role_id = 4001");
+        ok(scoped.get("/system/menu/roleMenuTreeselect/4001"));
+    }
+
+    @Test
     void createAndDetailRoundTrip() {
         ok(admin.post("/system/menu", with(draft, "queryParam", "{\"id\":1}", "icon", "chart", "remark", "备注")));
         JsonNode menu = admin.get("/system/menu/" + id("报表")).data();
@@ -236,6 +246,7 @@ class MenuManagementTest extends BlackboxCase {
         accounts.user(4007L, "grants", 103L, 4007L);
         jdbc.update("update sys_menu set status = '1' where menu_id = 1");
         assertThat(permissions(4007L)).containsExactly("monitor:online:list");
+        assertThat(menus.selectMenuPermsByRoleId(4007L)).containsExactly("monitor:online:list");
         assertThat(asUser(4007L).get("/monitor/operLog/list").status()).isEqualTo(403);
     }
 

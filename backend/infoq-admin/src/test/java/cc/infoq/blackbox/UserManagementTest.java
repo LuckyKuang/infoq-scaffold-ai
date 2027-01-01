@@ -401,7 +401,8 @@ class UserManagementTest extends BlackboxCase {
     /** 导出使用独立的 SQL，筛选结果必须与列表一致。 */
     @ParameterizedTest
     @ValueSource(strings = {"", "?userName=zhang", "?nickName=昵称li", "?status=1", "?phonenumber=00002003", "?deptId=102", "?userName=nobody",
-        "?params[beginTime]=2020-05-01 00:00:00&params[endTime]=2020-05-31 23:59:59", "?params[beginTime]=2999-01-01 00:00:00", "?params[endTime]=1999-01-01 00:00:00"})
+        "?params[beginTime]=2020-05-01 00:00:00&params[endTime]=2020-05-31 23:59:59", "?params[beginTime]=2999-01-01 00:00:00", "?params[endTime]=1999-01-01 00:00:00",
+        "?userIds=1,2001", "?excludeUserIds=1,2001", "?userIds=1,2001&excludeUserIds=1"})
     void exportContainsTheSameUsersAsTheList(String query) {
         String encoded = query.replace("[", "%5B").replace("]", "%5D").replace("昵称", "%E6%98%B5%E7%A7%B0");
         assertThat(excel(admin.send("POST", "/system/user/export" + encoded, null, null)).stream().map(row -> row.get("登录名称")).toList()).isEqualTo(names(admin, encoded));
@@ -450,6 +451,40 @@ class UserManagementTest extends BlackboxCase {
         Api.Reply script = importUsers(admin, false, new Object[]{"", 103, "<img src=x onerror=1>evil", "坏", "", "", "男", "正常"});
         rejected(script, "导入失败");
         assertThat(script.msg()).doesNotContain("<img");
+    }
+
+    @Test
+    void exportCanBeLimitedToChosenUsers() {
+        assertThat(excel(admin.send("POST", "/system/user/export?userIds=1," + ZHANG + "&excludeUserIds=1", null, null)))
+            .singleElement().satisfies(row -> assertThat(row).containsEntry("登录名称", "zhangsan"));
+    }
+
+    @Test
+    void importStopsWithASystemErrorWhenTheDatabaseIsUnavailable() {
+        database.fail("SysUserMapper.selectList");
+        Api.Reply reply;
+        try {
+            reply = importUsers(admin, false, new Object[]{"", 103, "first", "甲", "", "", "男", "正常"}, new Object[]{"", 103, "second", "乙", "", "", "男", "正常"});
+        } finally {
+            database.reset();
+        }
+        assertThat(reply.code()).isEqualTo(500);
+        assertThat(reply.msg()).doesNotContain("内容无法识别").doesNotContain("导入成功").doesNotContain("simulated failure");
+        assertThat(count("select count(*) from sys_user where user_name in ('first', 'second')")).isZero();
+    }
+
+    @Test
+    void importRejectsOnlyTheRowsWithUnreadableCells() {
+        Api.Reply reply = importUsers(admin, false,
+            new Object[]{"", 103, "before", "前", "", "", "男", "正常"},
+            new Object[]{"", 103, "typo", "错", "", "", "男", "停止"},
+            new Object[]{"", "研发", "baddept", "错", "", "", "男", "正常"},
+            new Object[]{"", 103, "after", "后", "", "", "女", "停用"});
+        rejected(reply, "共 2 条数据格式不正确");
+        assertThat(reply.msg()).contains("1、第 3 行第 8 列内容无法识别").contains("2、第 4 行第 2 列内容无法识别");
+        assertThat(jdbc.queryForList("select user_name from sys_user where user_name in ('before', 'typo', 'baddept', 'after') order by user_id", String.class))
+            .containsExactly("before", "after");
+        assertThat(row("select sex, status from sys_user where user_name = 'after'")).containsEntry("sex", "1").containsEntry("status", "1");
     }
 
     @Test

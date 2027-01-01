@@ -64,7 +64,8 @@ public interface SysUserMapper extends BaseMapperPlus<SysUser, SysUserVo> {
     })
     List<SysUserExportVo> selectUserExportList(@Param("user") SysUserBo user,
                                                @Param("deptIds") List<Long> deptIds,
-                                               @Param(Constants.WRAPPER) Wrapper<SysUser> queryWrapper);
+                                               @Param("userIds") List<Long> userIds,
+                                               @Param("excludeUserIds") List<Long> excludeUserIds);
 
     /**
      * 根据条件分页查询已配用户角色列表

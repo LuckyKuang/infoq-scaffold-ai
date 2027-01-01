@@ -1,16 +1,24 @@
 package cc.infoq.blackbox.support;
 
+import org.apache.ibatis.cache.CacheKey;
 import org.apache.ibatis.executor.Executor;
+import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.mapping.MappedStatement;
 import org.apache.ibatis.plugin.Interceptor;
 import org.apache.ibatis.plugin.Intercepts;
 import org.apache.ibatis.plugin.Invocation;
 import org.apache.ibatis.plugin.Signature;
+import org.apache.ibatis.session.ResultHandler;
+import org.apache.ibatis.session.RowBounds;
 
 import java.sql.SQLException;
 
-/** 在数据库边界模拟写入异常：指定语句影响 0 行、直接失败，或在执行前被其他请求抢先修改。业务代码照常执行。 */
-@Intercepts(@Signature(type = Executor.class, method = "update", args = {MappedStatement.class, Object.class}))
+/** 在数据库边界模拟异常：指定语句影响 0 行、直接失败，或在执行前被其他请求抢先修改。业务代码照常执行。 */
+@Intercepts({
+    @Signature(type = Executor.class, method = "update", args = {MappedStatement.class, Object.class}),
+    @Signature(type = Executor.class, method = "query", args = {MappedStatement.class, Object.class, RowBounds.class, ResultHandler.class}),
+    @Signature(type = Executor.class, method = "query", args = {MappedStatement.class, Object.class, RowBounds.class, ResultHandler.class, CacheKey.class, BoundSql.class})
+})
 public final class DatabaseFaults implements Interceptor {
 
     private volatile String ignored;
@@ -23,6 +31,7 @@ public final class DatabaseFaults implements Interceptor {
         ignored = statement;
     }
 
+    /** 名称以 {@code statement} 开头的读写语句直接失败，例如数据库连接中断。 */
     public void fail(String statement) {
         failing = statement;
     }

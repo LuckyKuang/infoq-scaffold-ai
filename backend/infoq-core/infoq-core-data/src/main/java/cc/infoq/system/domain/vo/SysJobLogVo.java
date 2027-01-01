@@ -50,7 +50,7 @@ public class SysJobLogVo implements Serializable {
     private String jobMessage;
 
     @ExcelProperty(value = "执行状态", converter = ExcelDictConvert.class)
-    @ExcelDictFormat(dictType = "sys_common_status")
+    @ExcelDictFormat(readConverterExp = "0=成功,1=失败,2=执行中")
     private String status;
 
     @ExcelProperty(value = "异常信息")
