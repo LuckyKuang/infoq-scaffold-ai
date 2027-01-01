@@ -8,8 +8,6 @@ import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
-import org.springframework.core.task.SyncTaskExecutor;
-import org.springframework.core.task.TaskExecutor;
 import org.springframework.scheduling.annotation.AsyncConfigurer;
 
 import javax.sql.DataSource;
@@ -69,15 +67,18 @@ public class BlackboxConfiguration {
         };
     }
 
-    /** 异步监听改为同步执行，断言日志、消息推送时不依赖等待时间。 */
     @Bean
-    AsyncConfigurer synchronousAsyncConfigurer() {
-        return new AsyncConfigurer() {
-            private final TaskExecutor executor = new SyncTaskExecutor();
+    static AsyncTasks asyncTasks() {
+        return new AsyncTasks();
+    }
 
+    /** 异步监听改为当场执行，断言日志、消息推送时不依赖等待时间；需要真实先后顺序的用例用 AsyncTasks 控制。 */
+    @Bean
+    static AsyncConfigurer controllableAsyncConfigurer(AsyncTasks tasks) {
+        return new AsyncConfigurer() {
             @Override
             public Executor getAsyncExecutor() {
-                return executor;
+                return tasks;
             }
         };
     }

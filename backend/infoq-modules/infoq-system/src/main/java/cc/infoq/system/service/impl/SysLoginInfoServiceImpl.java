@@ -4,9 +4,7 @@ import cc.infoq.common.constant.Constants;
 import cc.infoq.common.log.event.LoginInfoEvent;
 import cc.infoq.common.mybatis.core.page.PageQuery;
 import cc.infoq.common.mybatis.core.page.TableDataInfo;
-import cc.infoq.common.security.auth.SecurityAuthNames;
 import cc.infoq.common.utils.MapstructUtils;
-import cc.infoq.common.utils.ServletUtils;
 import cc.infoq.common.utils.StringUtils;
 import cc.infoq.common.utils.ip.AddressUtils;
 import cc.infoq.system.domain.bo.SysLoginInfoBo;
@@ -21,7 +19,6 @@ import cn.hutool.http.useragent.UserAgent;
 import cn.hutool.http.useragent.UserAgentUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
@@ -43,8 +40,6 @@ import java.util.Map;
 @Service
 public class SysLoginInfoServiceImpl implements SysLoginInfoService {
 
-    private static final String CLIENT_KEY_HEADER = "x-client-key";
-    private static final String DEVICE_TYPE_HEADER = "x-device-type";
     /**
      * 与 sys_login_info.client_key、device_type 列长一致；请求头由客户端控制，超长时截断，避免审计记录写入失败。
      */
@@ -62,13 +57,12 @@ public class SysLoginInfoServiceImpl implements SysLoginInfoService {
     @Async
     @EventListener
     public void recordLoginInfo(LoginInfoEvent loginInfoEvent) {
-        HttpServletRequest request = loginInfoEvent.getRequest();
-        final UserAgent userAgent = request != null ? UserAgentUtil.parse(request.getHeader("User-Agent")) : null;
-        final String ip = request != null ? ServletUtils.getClientIP(request) : StringUtils.EMPTY;
+        final UserAgent userAgent = UserAgentUtil.parse(loginInfoEvent.getUserAgent());
+        final String ip = loginInfoEvent.getIp();
         // 客户端信息
-        String clientId = request != null ? request.getHeader(SecurityAuthNames.CLIENT_ID) : StringUtils.EMPTY;
-        String runtimeClientKey = request != null ? StringUtils.left(request.getHeader(CLIENT_KEY_HEADER), HEADER_MAX_LENGTH) : StringUtils.EMPTY;
-        String runtimeDeviceType = request != null ? StringUtils.left(request.getHeader(DEVICE_TYPE_HEADER), HEADER_MAX_LENGTH) : StringUtils.EMPTY;
+        String clientId = loginInfoEvent.getClientId();
+        String runtimeClientKey = StringUtils.left(loginInfoEvent.getClientKey(), HEADER_MAX_LENGTH);
+        String runtimeDeviceType = StringUtils.left(loginInfoEvent.getDeviceType(), HEADER_MAX_LENGTH);
         SysClientVo client = null;
         if (StringUtils.isNotBlank(clientId)) {
             client = sysClientService.queryByClientId(clientId);

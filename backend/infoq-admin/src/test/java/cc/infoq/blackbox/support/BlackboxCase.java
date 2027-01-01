@@ -35,6 +35,8 @@ public abstract class BlackboxCase {
     protected MailServerStub mail;
     @Autowired
     protected DatabaseFaults database;
+    @Autowired
+    protected AsyncTasks async;
 
     protected Api anonymous;
     protected Api admin;
@@ -67,6 +69,17 @@ public abstract class BlackboxCase {
 
     protected Map<String, Object> row(String sql, Object... args) {
         return jdbc.queryForMap(sql, args);
+    }
+
+    /** 执行维护操作，并核对每张表中不属于目标的行原样不动；targets 为表名与目标行条件。 */
+    protected void onlyAffects(Map<String, String> targets, Runnable action) {
+        Map<String, List<Map<String, Object>>> before = new java.util.LinkedHashMap<>();
+        targets.forEach((table, target) -> before.put(table, jdbc.queryForList("select * from " + table + " where not (" + target + ")")));
+        action.run();
+        targets.forEach((table, target) -> {
+            assertThat(before.get(table)).as(table + " needs rows outside the target").isNotEmpty();
+            assertThat(jdbc.queryForList("select * from " + table + " where not (" + target + ")")).as(table).containsExactlyInAnyOrderElementsOf(before.get(table));
+        });
     }
 
     protected void config(String key, Object value) {

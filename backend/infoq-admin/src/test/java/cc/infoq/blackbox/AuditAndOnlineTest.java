@@ -175,6 +175,13 @@ class AuditAndOnlineTest extends BlackboxCase {
         assertThat(data.path("cpu").path("used").asDouble() + data.path("cpu").path("sys").asDouble() + data.path("cpu").path("free").asDouble() + data.path("cpu").path("wait").asDouble()).isBetween(99.0, 101.0);
         assertThat(data.path("mem").path("used").asDouble() + data.path("mem").path("free").asDouble()).isCloseTo(data.path("mem").path("total").asDouble(), org.assertj.core.data.Offset.offset(0.05));
         assertThat(data.path("jvm").path("used").asDouble()).isPositive().isLessThanOrEqualTo(data.path("jvm").path("max").asDouble());
+        var jvm = data.path("jvm");
+        assertThat(jvm.path("used").asDouble() + jvm.path("free").asDouble()).isCloseTo(jvm.path("total").asDouble(), org.assertj.core.data.Offset.offset(0.05));
+        assertThat(jvm.path("usage").asDouble()).isCloseTo(jvm.path("used").asDouble() * 100 / jvm.path("total").asDouble(), org.assertj.core.data.Offset.offset(0.1));
+        assertThat(jvm.path("name").asString()).isEqualTo(System.getProperty("java.vm.name"));
+        assertThat(jvm.path("startTime").asString()).matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}");
+        assertThat(jvm.path("runTime").asString()).isNotBlank();
+        assertThat(data.path("sys").path("osArch").asString()).isEqualTo(System.getProperty("os.arch"));
         assertThat(data.path("jvm").path("version").asString()).isEqualTo(System.getProperty("java.version"));
         assertThat(data.path("sys").path("osName").asString()).isEqualTo(System.getProperty("os.name"));
         assertThat(data.path("sysFiles").size()).isPositive();
@@ -232,12 +239,110 @@ class AuditAndOnlineTest extends BlackboxCase {
         assertThat(texts(admin.get("/monitor/online/list").rows(), "userName")).contains("admin", "user8704").doesNotContain("user8701", "user8702", "user8705");
     }
 
+    /** 登录日志在请求结束之后才异步写入，此时容器已回收请求对象，来源信息仍必须完整。 */
+    @Test
+    void loginsAreAuditedCompletelyAfterTheRequestHasEnded() {
+        accounts.user(8701L, "alice", 103L);
+        Api browser = anonymous.header("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36").encrypted();
+        async.hold();
+        Api.Reply success = browser.post("/auth/login", password("alice", "admin123"));
+        ok(success);
+        rejected(browser.header("x-client-key", "kiosk").header("x-device-type", "tv").post("/auth/login", password("alice", "wrong-password")), "密码");
+        assertThat(anonymous.get("/monitor/health").text()).isEqualTo("ok");
+        assertThat(count("select count(*) from sys_login_info where user_name = 'alice'")).isZero();
+        async.release();
+        List<Map<String, Object>> logs = jdbc.queryForList("select * from sys_login_info where user_name = 'alice' order by status");
+        assertThat(logs).hasSize(2).allSatisfy(log -> assertThat(log).containsEntry("browser", "Chrome").containsEntry("os", "Linux")
+            .containsEntry("ipaddr", "127.0.0.1").containsEntry("login_location", "内网IP"));
+        assertThat(logs.getFirst()).containsEntry("status", "0").containsEntry("client_key", "pc").containsEntry("device_type", "pc").containsEntry("msg", "登录成功");
+        assertThat(logs.getLast()).containsEntry("status", "1").containsEntry("client_key", "kiosk").containsEntry("device_type", "tv");
+        var session = admin.get("/monitor/online/list?userName=alice").rows().path(0);
+        assertThat(session.path("browser").asString()).isEqualTo("Chrome");
+        assertThat(session.path("os").asString()).isEqualTo("Linux");
+    }
+
     @Test
     void loginsWithoutABrowserHeaderAreRecorded() {
         accounts.user(8701L, "alice", 103L);
         Map<String, Object> body = password("alice", "admin123");
         ok(anonymous.header("User-Agent", "").header("clientid", Api.PC_CLIENT).encrypted().post("/auth/login", body));
         assertThat(row("select browser, os from sys_login_info where user_name = 'alice'")).containsEntry("browser", "").containsEntry("os", "");
+    }
+
+    /** 会话详情即使丢失了在线信息，也能从登录人资料完整补回。 */
+    @Test
+    void onlineDetailsAreRebuiltFromTheSignedInUser() {
+        accounts.user(8701L, "alice", 103L);
+        String token = login(password("alice", "admin123")).data().path("access_token").asString();
+        var before = admin.get("/monitor/online/list?userName=alice").rows().path(0);
+        var store = context.getBean(cc.infoq.common.security.auth.SecurityTokenStore.class);
+        var session = store.findByDigest(context.getBean(cc.infoq.common.security.auth.SecurityTokenService.class).digest(token)).orElseThrow();
+        session.setOnlineUser(null);
+        var user = session.getLoginUser();
+        user.setBrowser("Firefox");
+        user.setOs("Linux");
+        user.setIpaddr("10.1.2.3");
+        user.setLoginLocation("内网IP");
+        store.save(token, session);
+        var after = admin.get("/monitor/online/list?userName=alice").rows().path(0);
+        assertThat(after.path("browser").asString()).isEqualTo("Firefox");
+        assertThat(after.path("os").asString()).isEqualTo("Linux");
+        assertThat(after.path("ipaddr").asString()).isEqualTo("10.1.2.3");
+        assertThat(after.path("loginLocation").asString()).isEqualTo("内网IP");
+        for (String unchanged : new String[]{"userName", "deptName", "clientKey", "deviceType", "loginTime"}) {
+            assertThat(before.path(unchanged).asString("")).as(unchanged).isNotBlank();
+            assertThat(after.path(unchanged)).as(unchanged).isEqualTo(before.path(unchanged));
+        }
+    }
+
+    /** 退出后令牌进入撤销名单直到原本的到期时间，会话索引不再引用它；不会过期的令牌则永久保留在名单里。 */
+    @Test
+    void loggingOutRevokesTheTokenForItsRemainingLifetime() {
+        accounts.user(8701L, "alice", 103L);
+        var tokens = context.getBean(cc.infoq.common.security.auth.SecurityTokenService.class);
+        var store = context.getBean(cc.infoq.common.security.auth.SecurityTokenStore.class);
+        for (boolean endless : new boolean[]{false, true}) {
+            String token = login(password("alice", "admin123")).data().path("access_token").asString();
+            String digest = tokens.digest(token);
+            if (endless) {
+                var session = store.findByDigest(digest).orElseThrow();
+                session.setExpireTime(-1L);
+                store.save(token, session);
+            }
+            ok(anonymous.bearer(token).send("POST", "/auth/logout", null, null));
+            String revoked = redis.keys().stream().filter(key -> key.endsWith(digest)).reduce((first, second) -> {
+                throw new AssertionError("only the revocation mark may remain");
+            }).orElseThrow();
+            if (endless) {
+                assertThat(redis.ttlMillis(revoked)).isEqualTo(-1);
+            } else {
+                assertThat(redis.ttlMillis(revoked)).isPositive();
+            }
+            assertThat(store.findTokenDigestsByUserId(8701L)).doesNotContain(digest);
+            assertThat(store.findTokenDigestsByLoginId("sys_user:8701")).doesNotContain(digest);
+        }
+    }
+
+    /** 踢下线的调用方需要知道真正结束了多少个会话。 */
+    @Test
+    void endingSessionsReportsHowManyWereEnded() {
+        accounts.role(8701L, "ended", "1", "system:user:list");
+        accounts.user(8701L, "alice", 103L, 8701L);
+        accounts.user(8702L, "bob", 103L);
+        var tokens = context.getBean(cc.infoq.common.security.auth.SecurityTokenService.class);
+        java.util.List<java.util.function.IntSupplier> ways = java.util.List.of(() -> tokens.revokeByUserId(8701L), () -> tokens.revokeByLoginId("sys_user:8701"),
+            () -> tokens.revokeByUserIds(java.util.List.of(8701L, 8702L)), () -> tokens.revokeByRoleId(8701L));
+        int[] expected = {2, 2, 3, 2};
+        for (int i = 0; i < expected.length; i++) {
+            redis.advance(java.time.Duration.ofMinutes(1));
+            Api first = loggedIn(login(password("alice", "admin123")));
+            Api second = loggedIn(login(password("alice", "admin123")));
+            Api bob = loggedIn(login(password("bob", "admin123")));
+            assertThat(ways.get(i).getAsInt()).as("way %s", i).isEqualTo(expected[i]);
+            assertThat(java.util.List.of(first.get("/system/user/getInfo").status(), second.get("/system/user/getInfo").status())).containsOnly(401);
+            assertThat(bob.get("/system/user/getInfo").status()).isEqualTo(i == 2 ? 401 : 200);
+            tokens.revokeByUserId(8702L);
+        }
     }
 
     @Test
