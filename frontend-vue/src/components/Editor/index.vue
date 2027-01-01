@@ -31,7 +31,7 @@ import { runtimeConfig } from '@/config/runtime';
 
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 
-import { QuillEditor, Quill } from '@vueup/vue-quill';
+import { QuillEditor } from '@vueup/vue-quill';
 import { propTypes } from '@/utils/propTypes';
 import { globalHeaders } from '@/utils/request';
 
@@ -77,6 +77,7 @@ interface QuillEditorInstance {
 
 interface UploadSuccessResponse {
   code: number;
+  msg?: string;
   data: {
     url: string;
   };
@@ -107,16 +108,8 @@ const options = ref<Record<string, unknown>>({
         ['clean'], // 清除文本格式
         ['link', 'image', 'video'] // 链接、图片、视频
       ],
-      handlers: {
-        image: (value: boolean) => {
-          if (value) {
-            // 调用element图片上传
-            uploadRef.value.click();
-          } else {
-            Quill.format('image', true);
-          }
-        }
-      }
+      // 图片先上传再插入地址；base64 格式使用编辑器自带的处理
+      handlers: props.type === 'url' ? { image: () => uploadRef.value.click() } : {}
     }
   },
   placeholder: '请输入内容',
@@ -147,45 +140,29 @@ watch(
 
 // 图片上传成功返回图片地址
 const handleUploadSuccess = (res: UploadSuccessResponse) => {
-  // 如果上传成功
-  if (res.code === 200) {
-    // 获取富文本实例
-    const currentEditor = toRaw(quillEditorRef.value);
-    if (!currentEditor) {
-      proxy?.$modal.msgError('编辑器实例不存在');
-      proxy?.$modal.closeLoading();
-      return;
-    }
-    const quill = currentEditor.getQuill();
-    // 获取光标位置
-    const length = quill.selection.savedRange.index;
-    // 插入图片，res为服务器返回的图片链接地址
-    quill.insertEmbed(length, 'image', res.data.url);
-    // 调整光标到最后
-    quill.setSelection(length + 1);
-    proxy?.$modal.closeLoading();
-  } else {
-    proxy?.$modal.msgError('图片插入失败');
-    proxy?.$modal.closeLoading();
+  proxy?.$modal.closeLoading();
+  if (res.code !== 200) {
+    proxy?.$modal.msgError(res.msg || '图片插入失败');
+    return;
   }
+  const quill = toRaw(quillEditorRef.value).getQuill();
+  // 在光标位置插入图片，光标移到图片之后
+  const { index } = quill.selection.savedRange;
+  quill.insertEmbed(index, 'image', res.data.url);
+  quill.setSelection(index + 1);
 };
 
 // 图片上传前拦截
 const handleBeforeUpload = (file: EditorUploadFile) => {
-  const type = ['image/jpeg', 'image/jpg', 'image/png', 'image/svg'];
-  const isJPG = type.includes(file.type);
   //检验文件格式
-  if (!isJPG) {
+  if (!['image/jpeg', 'image/png'].includes(file.type)) {
     proxy?.$modal.msgError(`图片格式错误!`);
     return false;
   }
   // 校检文件大小
-  if (props.fileSize) {
-    const isLt = file.size / 1024 / 1024 < props.fileSize;
-    if (!isLt) {
-      proxy?.$modal.msgError(`上传文件大小不能超过 ${props.fileSize} MB!`);
-      return false;
-    }
+  if (props.fileSize && file.size / 1024 / 1024 > props.fileSize) {
+    proxy?.$modal.msgError(`上传文件大小不能超过 ${props.fileSize} MB!`);
+    return false;
   }
   proxy?.$modal.loading('正在上传文件，请稍候...');
   return true;

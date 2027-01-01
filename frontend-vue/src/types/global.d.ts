@@ -154,13 +154,6 @@ declare global {
      * 是否启用动画效果
      */
     animationEnable: boolean;
-    /**
-     *  是否启用暗黑模式
-     *
-     * true:暗黑模式
-     * false: 明亮模式
-     */
-    dark: boolean;
   }
 }
 export {};

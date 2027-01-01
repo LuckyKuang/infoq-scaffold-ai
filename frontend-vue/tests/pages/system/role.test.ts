@@ -95,9 +95,10 @@ describe('角色管理', () => {
   ])('只有 %s 权限时只显示对应操作', async (permission, toolbar, row) => {
     backend.on('GET /system/role/list', page([auditor]));
 
-    const screen = await open(RolePage, { permissions: [`system:role:${permission}`], roles: ['common'] });
+    const screen = await open(RolePage, { permissions: ['system:role:list', `system:role:${permission}`], roles: ['common'] });
 
     expect(actions(screen)).toEqual({ toolbar, row });
+    expect(screen.rows()[0].field('状态').disabled).toBe(permission !== 'edit');
   });
 
   describe('查询', () => {
@@ -329,7 +330,7 @@ describe('角色管理', () => {
   });
 
   describe('启用和停用', () => {
-    beforeEach(() => backend.on('PUT /system/role/changeStatus'));
+    beforeEach(() => backend.on('PUT /system/role/changeStatus').guardedBy(['system:role:edit']));
 
     it.each([
       ['审计员', '停用', { roleId: 3, status: '1' }, false],

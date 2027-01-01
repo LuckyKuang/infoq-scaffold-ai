@@ -97,7 +97,7 @@ describe('定时任务', () => {
       ['run', [], ['执行一次']],
       ['list', [], []]
     ])('只有 %s 权限时只显示对应操作', async (permission, toolbar, row) => {
-      const screen = await open(JobPage, { permissions: [`monitor:job:${permission}`], roles: ['common'] });
+      const screen = await open(JobPage, { permissions: ['monitor:job:list', `monitor:job:${permission}`], roles: ['common'] });
 
       expect(actions(screen)).toEqual({ toolbar, row });
     });
@@ -111,7 +111,7 @@ describe('定时任务', () => {
     });
 
     it('有切换权限时显示开关', async () => {
-      const screen = await open(JobPage, { permissions: ['monitor:job:changeStatus'], roles: ['common'] });
+      const screen = await open(JobPage, { permissions: ['monitor:job:list', 'monitor:job:changeStatus'], roles: ['common'] });
 
       expect(screen.rows().map((row) => [row.cell('任务状态'), row.isOn('任务状态')])).toEqual([
         ['', true],
@@ -188,7 +188,7 @@ describe('定时任务', () => {
 
       await form.fill({
         任务名称: '清理缓存',
-        任务分组: '系统任务',
+        任务分组: '业务任务',
         处理器标识: 'cleanLog',
         处理器参数: '{"a":1}',
         Cron表达式: '0 0 1 * * ?',
@@ -201,7 +201,7 @@ describe('定时任务', () => {
 
       expect(backend.last('POST /monitor/job').body).toEqual({
         jobName: '清理缓存',
-        jobGroup: 'SYSTEM',
+        jobGroup: 'BUSINESS',
         handlerKey: 'cleanLog',
         handlerParams: '{"a":1}',
         cronExpression: '0 0 1 * * ?',
@@ -336,7 +336,7 @@ describe('定时任务', () => {
   });
 
   describe('启用和暂停', () => {
-    beforeEach(() => backend.on('PUT /monitor/job/changeStatus'));
+    beforeEach(() => backend.on('PUT /monitor/job/changeStatus').guardedBy(['monitor:job:changeStatus']));
 
     it.each([
       ['清理日志', '暂停', 1, '1', false],

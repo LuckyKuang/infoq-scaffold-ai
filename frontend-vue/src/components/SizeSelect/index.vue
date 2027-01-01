@@ -1,14 +1,7 @@
 <template>
   <div>
     <el-dropdown trigger="click" @command="handleSetSize">
-      <div
-        class="size-icon--style"
-        role="button"
-        tabindex="0"
-        aria-label="调整界面字号"
-        @keydown.enter.prevent="($event.target as HTMLElement).click()"
-        @keydown.space.prevent="($event.target as HTMLElement).click()"
-      >
+      <div class="size-icon--style" role="button" tabindex="0" aria-label="调整界面字号">
         <svg-icon class-name="size-icon" icon-class="size" aria-hidden="true" />
       </div>
       <template #dropdown>

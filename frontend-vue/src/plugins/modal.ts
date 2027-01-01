@@ -7,7 +7,7 @@ type ConfirmContent = Parameters<typeof ElMessageBox.confirm>[0];
 type PromptContent = Parameters<typeof ElMessageBox.prompt>[0];
 type NotificationContent = Parameters<typeof ElNotification.info>[0];
 
-let loadingInstance: LoadingInstance;
+let loadingInstance: LoadingInstance | undefined;
 export default {
   // 消息提示
   msg(content: MessageContent) {
@@ -83,6 +83,6 @@ export default {
   },
   // 关闭遮罩层
   closeLoading() {
-    loadingInstance.close();
+    loadingInstance?.close();
   }
 };

@@ -79,7 +79,7 @@ describe('部门管理', () => {
     ['remove', ['展开/折叠'], ['删除']],
     ['list', ['展开/折叠'], []]
   ])('只有 %s 权限时只显示对应操作', async (permission, toolbar, row) => {
-    const screen = await open(DeptPage, { permissions: [`system:dept:${permission}`], roles: ['common'] });
+    const screen = await open(DeptPage, { permissions: ['system:dept:list', `system:dept:${permission}`], roles: ['common'] });
 
     expect(actions(screen)).toEqual({ toolbar, row });
   });
@@ -114,6 +114,7 @@ describe('部门管理', () => {
 
     await screen.click('刷新');
     await screen.loaded();
+    expect(backend.calls('GET /system/dept/list')).toHaveLength(1);
 
     await screen.click('隐藏搜索');
     expect(screen.has('搜索')).toBe(false);

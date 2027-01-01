@@ -99,7 +99,9 @@ export const findMutants = (source: string): Mutant[] => {
       if (ts.isBinaryExpression(node) && swaps[node.operatorToken.kind]) at('运算符', node.operatorToken, swaps[node.operatorToken.kind]!);
       if (ts.isExpressionStatement(node)) {
         const call = ts.isAwaitExpression(node.expression) ? node.expression.expression : node.expression;
-        if (ts.isCallExpression(call)) at(/\$modal\.confirm/.test(call.getText(file)) ? '确认框' : '调用', node, ';');
+        // 日志不影响用户；defineEmits 只是编译时的声明
+        if (ts.isCallExpression(call) && !/^(console\.|defineEmits\b)/.test(call.getText(file)))
+          at(/\$modal\.confirm/.test(call.getText(file)) ? '确认框' : '调用', node, ';');
       }
       if (ts.isPropertyAssignment(node) && /^form\.value\.\w+$/.test(node.initializer.getText(file))) at('提交字段', node.initializer, 'undefined');
       if (

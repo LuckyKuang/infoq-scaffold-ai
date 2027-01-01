@@ -45,11 +45,12 @@ describe('角色分配用户', () => {
   });
 
   it.each([
-    ['add', ['添加用户', '关闭'], []],
-    ['remove', ['批量取消授权', '关闭'], ['取消授权']],
+    ['edit', ['添加用户', '批量取消授权', '关闭'], ['取消授权']],
+    ['add', ['关闭'], []],
+    ['remove', ['关闭'], []],
     ['list', ['关闭'], []]
   ])('只有 %s 权限时只显示对应操作', async (permission, toolbar, row) => {
-    const screen = await open(RoleUsersPage, { ...at, permissions: [`system:role:${permission}`], roles: ['common'] });
+    const screen = await open(RoleUsersPage, { ...at, permissions: ['system:role:list', `system:role:${permission}`], roles: ['common'] });
 
     expect(actions(screen)).toEqual({ toolbar, row });
   });
@@ -194,6 +195,10 @@ describe('角色分配用户', () => {
       await dialog.goToPage(2);
       expect(waiting()).toMatchObject({ pageNum: '2', userName: 'bob' });
       await dialog.field('手机号码').enter();
+      expect(waiting()).toMatchObject({ pageNum: '1', phonenumber: '138' });
+
+      await dialog.goToPage(2);
+      await dialog.click('搜索');
       expect(waiting()).toMatchObject({ pageNum: '1', phonenumber: '138' });
 
       await dialog.goToPage(2);

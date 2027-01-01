@@ -81,9 +81,10 @@ describe('客户端管理', () => {
     ['export', ['导出'], []],
     ['list', [], []]
   ])('只有 %s 权限时只显示对应操作', async (permission, toolbar, row) => {
-    const screen = await open(ClientPage, { permissions: [`system:client:${permission}`], roles: ['common'] });
+    const screen = await open(ClientPage, { permissions: ['system:client:list', `system:client:${permission}`], roles: ['common'] });
 
     expect(actions(screen)).toEqual({ toolbar, row });
+    expect(screen.rows()[0].field('状态').disabled).toBe(permission !== 'edit');
   });
 
   describe('查询', () => {
@@ -283,7 +284,7 @@ describe('客户端管理', () => {
   });
 
   describe('启用和停用', () => {
-    beforeEach(() => backend.on('PUT /system/client/changeStatus'));
+    beforeEach(() => backend.on('PUT /system/client/changeStatus').guardedBy(['system:client:edit']));
 
     it.each([
       ['pc', '停用', pc.clientId, '1', false],

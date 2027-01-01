@@ -6,7 +6,7 @@
         <lang-select />
       </div>
       <el-form-item prop="email">
-        <el-input v-model="form.email" type="text" size="large" auto-complete="off" :placeholder="proxy.$t('forgotPassword.email')">
+        <el-input v-model="form.email" type="text" size="large" maxlength="50" auto-complete="off" :placeholder="proxy.$t('forgotPassword.email')">
           <template #prefix><svg-icon icon-class="email" class="el-input__icon input-icon" /></template>
         </el-input>
       </el-form-item>

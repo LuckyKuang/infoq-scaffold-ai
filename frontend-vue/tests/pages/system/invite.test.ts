@@ -22,7 +22,7 @@ const used = { ...unused, inviteId: 2, inviteCode: 'CODE-USED', status: '1', use
 const canceled = { ...unused, inviteId: 3, inviteCode: 'CODE-CANCELED', status: '2', canceledTime: '2027-01-03 10:00:00', canceledReason: '误发' };
 const expired = { ...unused, inviteId: 4, inviteCode: 'CODE-EXPIRED', status: '3' };
 /** 邀请码单元格中还有复制按钮。 */
-const cell = (code: string) => `${code}复制`;
+const cell = (code: string) => `${code} 复制`;
 
 describe('邀请码管理', () => {
   beforeEach(() => backend.on('GET /system/invite/list', page([unused, used, canceled, expired], 25)));
@@ -39,7 +39,7 @@ describe('邀请码管理', () => {
 
     expect(screen.rows()).toHaveLength(4);
     expect(screen.row(cell('CODE-USED')).values()).toEqual({
-      邀请码: 'CODE-USED复制',
+      邀请码: 'CODE-USED 复制',
       总状态: '已使用',
       使用人邮箱: 'tom@example.com',
       生成人: 'admin',
@@ -60,7 +60,7 @@ describe('邀请码管理', () => {
     ['remove', ['删除'], ['复制', '删除']],
     ['export', ['导出'], ['复制']]
   ])('只有 %s 权限时只显示对应操作', async (permission, toolbar, row) => {
-    const screen = await open(InvitePage, { permissions: [`system:invite:${permission}`] });
+    const screen = await open(InvitePage, { permissions: ['system:invite:list', `system:invite:${permission}`] });
 
     expect(actions(screen)).toEqual({ toolbar, row });
   });
@@ -119,25 +119,31 @@ describe('邀请码管理', () => {
     expect(screen.find('.el-pagination')).toBeUndefined();
 
     backend.on('GET /system/invite/list', offline);
+    backend.forget();
     await screen.click('刷新');
     await screen.loaded();
+    expect(backend.calls('GET /system/invite/list')).toHaveLength(1);
 
     await screen.click('隐藏搜索');
     expect(screen.has('搜索')).toBe(false);
   });
 
-  it('复制邀请码', async () => {
+  it.each([
+    [true, '邀请码已复制'],
+    [false, '复制失败，请手动复制']
+  ])('复制邀请码，浏览器返回 %s 时提示“%s”', async (succeeded, message) => {
     const copied: string[] = [];
-    document.execCommand = (command) => {
-      if (command === 'copy') copied.push(document.querySelector<HTMLTextAreaElement>('body > textarea')!.value);
-      return true;
+    document.execCommand = () => {
+      const { value, selectionStart, selectionEnd } = document.querySelector<HTMLTextAreaElement>('body > textarea')!;
+      copied.push(value.slice(selectionStart, selectionEnd));
+      return succeeded;
     };
     const screen = await openPage();
 
     await screen.row(cell('CODE-UNUSED')).click('复制');
 
     expect(copied).toEqual(['CODE-UNUSED']);
-    expect(messages()).toEqual(['邀请码已复制']);
+    expect(messages()).toEqual([message]);
     expect(document.querySelector('body > textarea')).toBeNull();
   });
 
@@ -213,6 +219,19 @@ describe('邀请码管理', () => {
       expect(screen.dialog().values('生成数量', '永久有效', '备注')).toEqual({ 生成数量: '1', 永久有效: true, 备注: '' });
       expect(backend.calls()).toEqual([]);
     });
+
+    it('再次打开时不显示上次的校验提示', async () => {
+      const { screen, form } = await openForm();
+      await form.fill({ 永久有效: false });
+      await form.click('确定');
+      expect(await form.errors()).toEqual({ 过期时间: '请选择过期时间' });
+      await form.click('取消');
+
+      await screen.click('生成邀请码');
+      await screen.dialog().fill({ 永久有效: false });
+
+      expect(await screen.dialog().errors()).toEqual({});
+    });
   });
 
   describe('作废', () => {
@@ -256,6 +275,8 @@ describe('邀请码管理', () => {
     it.each(['取消', '关闭'])('%s后不作废，原因不带到下一个', async (way) => {
       const screen = await openPage();
       await screen.row(cell('CODE-UNUSED')).click('作废');
+      await screen.dialog().click('确定');
+      expect(await screen.dialog().errors()).toEqual({ 作废原因: '作废原因不能为空' });
       await screen.dialog().fill({ 作废原因: '误发' });
       await (way === '取消' ? screen.dialog().click('取消') : screen.dialog().close());
       expect(screen.hasDialog()).toBe(false);
@@ -263,6 +284,7 @@ describe('邀请码管理', () => {
       await screen.row(cell('CODE-UNUSED')).click('作废');
 
       expect(screen.dialog().field('作废原因').value()).toBe('');
+      expect(await screen.dialog().errors()).toEqual({});
       expect(backend.calls()).toEqual([]);
     });
   });

@@ -52,7 +52,7 @@ describe('通知公告', () => {
     ['remove', ['删除'], ['删除']],
     ['list', [], []]
   ])('只有 %s 权限时只显示对应操作', async (permission, toolbar, row) => {
-    const screen = await open(NoticePage, { permissions: [`system:notice:${permission}`], roles: ['common'] });
+    const screen = await open(NoticePage, { permissions: ['system:notice:list', `system:notice:${permission}`], roles: ['common'] });
 
     expect(actions(screen)).toEqual({ toolbar, row });
   });

@@ -1,72 +1,40 @@
 <template>
-  <el-scrollbar ref="scrollContainerRef" :vertical="false" class="scroll-container" @wheel.prevent="handleScroll">
+  <el-scrollbar ref="scrollContainerRef" :vertical="false" class="scroll-container" @scroll="emits('scroll')" @wheel.prevent="handleScroll">
     <slot />
   </el-scrollbar>
 </template>
 
 <script setup lang="ts">
-import { RouteLocationNormalized } from 'vue-router';
-import { useTagsViewStore } from '@/store/modules/tagsView';
-
-const tagAndTagSpacing = ref(4);
+const TAG_SPACING = 4;
 
 const scrollContainerRef = ref<ElScrollbarInstance>();
-const scrollWrapper = computed(() => scrollContainerRef.value?.$refs.wrapRef);
+const scrollWrapper = computed(() => scrollContainerRef.value!.wrapRef!);
 
-onMounted(() => {
-  scrollWrapper.value?.addEventListener('scroll', emitScroll, true);
-});
-onBeforeUnmount(() => {
-  scrollWrapper.value?.removeEventListener('scroll', emitScroll, true);
-});
+const emits = defineEmits(['scroll']);
 
 const handleScroll = (e: WheelEvent) => {
   const wheelEvent = e as WheelEvent & { wheelDelta?: number };
   const eventDelta = wheelEvent.wheelDelta || -wheelEvent.deltaY * 40;
-  const $scrollWrapper = scrollWrapper.value;
-  $scrollWrapper.scrollLeft = $scrollWrapper.scrollLeft + eventDelta / 4;
-};
-const emits = defineEmits(['scroll']);
-const emitScroll = () => {
-  emits('scroll');
+  scrollWrapper.value.scrollLeft += eventDelta / 4;
 };
 
-const tagsViewStore = useTagsViewStore();
-const visitedViews = computed(() => tagsViewStore.visitedViews);
-
-const moveToTarget = (currentTag: RouteLocationNormalized) => {
-  const $container = scrollContainerRef.value?.$el;
-  const $containerWidth = $container.offsetWidth;
-  const $scrollWrapper = scrollWrapper.value;
-
-  let firstTag = null;
-  let lastTag = null;
-
-  // find first tag and last tag
-  if (visitedViews.value.length > 0) {
-    firstTag = visitedViews.value[0];
-    lastTag = visitedViews.value[visitedViews.value.length - 1];
-  }
-
-  if (firstTag === currentTag) {
-    $scrollWrapper.scrollLeft = 0;
-  } else if (lastTag === currentTag) {
-    $scrollWrapper.scrollLeft = $scrollWrapper.scrollWidth - $containerWidth;
+/** 滚动到指定标签页，并露出它两侧相邻的标签页。 */
+const moveToTarget = (path: string) => {
+  const wrapper = scrollWrapper.value;
+  const width = wrapper.offsetWidth;
+  const tags = [...wrapper.querySelectorAll<HTMLElement>('.tags-view-item')];
+  const current = tags.findIndex((tag) => tag.dataset.path === path);
+  if (current === 0) {
+    wrapper.scrollLeft = 0;
+  } else if (current === tags.length - 1) {
+    wrapper.scrollLeft = wrapper.scrollWidth - width;
   } else {
-    const tagListDom = Array.from(document.getElementsByClassName('tags-view-item')) as HTMLElement[];
-    const currentIndex = visitedViews.value.findIndex((item) => item === currentTag);
-    const prevTag = tagListDom.find((item) => item.dataset.path === visitedViews.value[currentIndex - 1]?.path);
-    const nextTag = tagListDom.find((item) => item.dataset.path === visitedViews.value[currentIndex + 1]?.path);
-
-    // the tag's offsetLeft after of nextTag
-    const afterNextTagOffsetLeft = nextTag ? nextTag.offsetLeft + nextTag.offsetWidth + tagAndTagSpacing.value : 0;
-
-    // the tag's offsetLeft before of prevTag
-    const beforePrevTagOffsetLeft = prevTag ? prevTag.offsetLeft - tagAndTagSpacing.value : 0;
-    if (nextTag && afterNextTagOffsetLeft > $scrollWrapper.scrollLeft + $containerWidth) {
-      $scrollWrapper.scrollLeft = afterNextTagOffsetLeft - $containerWidth;
-    } else if (prevTag && beforePrevTagOffsetLeft < $scrollWrapper.scrollLeft) {
-      $scrollWrapper.scrollLeft = beforePrevTagOffsetLeft;
+    const start = tags[current - 1].offsetLeft - TAG_SPACING;
+    const end = tags[current + 1].offsetLeft + tags[current + 1].offsetWidth + TAG_SPACING;
+    if (end > wrapper.scrollLeft + width) {
+      wrapper.scrollLeft = end - width;
+    } else if (start < wrapper.scrollLeft) {
+      wrapper.scrollLeft = start;
     }
   }
 };

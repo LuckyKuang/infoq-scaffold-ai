@@ -170,7 +170,7 @@
             </el-form-item>
           </el-col>
           <el-col v-if="form.menuType !== 'M'" :span="12">
-            <el-form-item>
+            <el-form-item prop="perms">
               <el-input v-model="form.perms" placeholder="请输入权限标识" maxlength="100" />
               <template #label>
                 <span>
@@ -185,7 +185,7 @@
             </el-form-item>
           </el-col>
           <el-col v-if="form.menuType === 'C'" :span="12">
-            <el-form-item>
+            <el-form-item prop="queryParam">
               <el-input v-model="form.queryParam" placeholder="请输入路由参数" maxlength="255" />
               <template #label>
                 <span>
@@ -347,6 +347,15 @@ const initFormData = {
   visible: '0',
   status: '0'
 };
+/** 格式错误的路由参数无法附加到菜单地址 */
+const jsonObject = (_rule: unknown, value: string | undefined, callback: (error?: Error) => void) => {
+  try {
+    if (!value || Object.prototype.toString.call(JSON.parse(value)) === '[object Object]') return callback();
+  } catch {
+    // 不是 JSON，按格式错误提示
+  }
+  callback(new Error('路由参数必须是 JSON 对象，如 {"id": 1}'));
+};
 const data = reactive<PageData<MenuForm, MenuQuery>>({
   form: { ...initFormData },
   queryParams: {
@@ -359,6 +368,7 @@ const data = reactive<PageData<MenuForm, MenuQuery>>({
     path: [{ required: true, message: '路由地址不能为空', trigger: 'blur' }, maxLength('路由地址', 200)],
     component: [maxLength('组件路径', 255)],
     icon: [maxLength('菜单图标', 100)],
+    queryParam: [{ validator: jsonObject, trigger: 'blur' }],
     remark: [maxLength('激活路由', 500)]
   }
 });

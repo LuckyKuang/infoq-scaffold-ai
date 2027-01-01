@@ -20,7 +20,10 @@ const sample = Number(options.sample ?? (filters.length ? Infinity : 20));
 const jobs = Number(options.jobs ?? Math.max(1, Math.floor(os.availableParallelism() * 0.6)));
 const minimum = Number(options.min ?? 0);
 
-const TIMEOUT = 30_000;
+/** 超过原始代码耗时的这个倍数仍未结束，才认为改动造成了死循环。 */
+const TIMEOUT_FACTOR = 5;
+const MIN_TIMEOUT = 30_000;
+const STUCK = '用例没有结束';
 
 const list = (directory, extension) =>
   fs
@@ -49,7 +52,7 @@ const startWorker = () => {
   let child = start();
   return {
     stop: () => child.kill(),
-    failure: (tests, mutant = '') =>
+    failure: (tests, mutant = '', limit = 300_000) =>
       new Promise((resolve, reject) => {
         const finish = (settle, value) => {
           clearTimeout(timer);
@@ -59,10 +62,10 @@ const startWorker = () => {
         // 改动可能造成死循环，用例自身的超时无法中断，只能换一个进程
         const timer = setTimeout(() => {
           const stuck = child;
-          finish(mutant ? resolve : reject, mutant ? `${TIMEOUT / 1000} 秒内没有结束` : new Error(`测试没有结束：${tests.join('、')}`));
+          finish(mutant ? resolve : reject, mutant ? STUCK : new Error(`测试没有结束：${tests.join('、')}`));
           stuck.kill('SIGKILL');
           child = start();
-        }, TIMEOUT);
+        }, limit);
         child.once('exit', () => finish(reject, new Error('测试进程意外退出')));
         child.once('message', ({ reason, error }) => (error ? finish(reject, new Error(error)) : finish(resolve, reason)));
         child.send({ tests, mutant });
@@ -111,8 +114,13 @@ const fail = (message) => {
 const covered = pages.filter((page) => page.tests.length);
 if (!covered.length) fail('没有找到对应的页面测试');
 const broken = [];
+const durations = new Map();
 await inParallel([...new Set(covered.flatMap((page) => page.tests))], async (file, worker) => {
+  // 第一次包含编译，第二次才是检查改动时的耗时
+  await worker.failure([file]);
+  const started = Date.now();
   const reason = await worker.failure([file]);
+  durations.set(file, Date.now() - started);
   if (reason) broken.push(`${file}（${reason}）`);
 });
 if (broken.length) fail(`这些测试在未改动的代码上没有通过，请先修复：${broken.join('、')}`);
@@ -125,17 +133,21 @@ if (unopened.length) fail(`测试没有真正打开这些页面：${unopened.joi
 await inParallel(
   covered.flatMap((page) => page.mutants.map((mutant) => ({ page, mutant }))),
   async ({ page, mutant }, worker) => {
-    mutant.reason = await worker.failure(page.tests, `${page.file}#${mutant.index}`);
+    const usual = page.tests.reduce((sum, file) => sum + durations.get(file), 0);
+    mutant.reason = await worker.failure(page.tests, `${page.file}#${mutant.index}`, Math.max(MIN_TIMEOUT, usual * TIMEOUT_FACTOR));
   }
 );
 stop();
 
 let total = 0;
+let stuck = 0;
 let detected = 0;
 for (const { file, mutants } of covered) {
   const missed = mutants.filter((mutant) => !mutant.reason).sort((a, b) => a.line - b.line);
   const rate = (100 * (mutants.length - missed.length)) / mutants.length;
   total += mutants.length;
+  const loops = mutants.filter((mutant) => mutant.reason === STUCK);
+  stuck += loops.length;
   detected += mutants.length - missed.length;
   if (rate < minimum) process.exitCode = 1;
   console.log(`${file.replace('src/', '')}  ${mutants.length - missed.length}/${mutants.length}  ${rate.toFixed(1)}%`);
@@ -143,8 +155,9 @@ for (const { file, mutants } of covered) {
     for (const { line, kind, reason } of mutants.filter((mutant) => mutant.reason))
       console.log(`    发现 第 ${line} 行 ${kind}: ${reason.replace(/\s+/g, ' ').slice(0, 160)}`);
   }
+  for (const { line, kind, original } of loops) console.log(`    超时 第 ${line} 行 ${kind}: ${original.slice(0, 110)}`);
   for (const mutant of missed) console.log(`    未发现 第 ${mutant.line} 行 ${mutant.kind}: ${mutant.original.slice(0, 110)}`);
 }
 const untested = pages.filter((page) => !page.tests.length).map((page) => page.file.replace('src/', ''));
 if (untested.length) console.log(`没有页面测试：${untested.join('、')}`);
-console.log(`共改坏 ${total} 处，发现 ${detected} 处，检出率 ${((100 * detected) / total).toFixed(1)}%`);
+console.log(`共改坏 ${total} 处，发现 ${detected} 处（其中 ${stuck} 处因用例无法结束而判定），检出率 ${((100 * detected) / total).toFixed(1)}%`);

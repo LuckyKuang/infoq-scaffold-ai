@@ -66,7 +66,7 @@ describe('任务日志', () => {
     ['export', ['导出']],
     ['list', []]
   ])('只有 %s 权限时只显示对应操作', async (permission, toolbar) => {
-    const screen = await open(JobLogPage, { permissions: [`monitor:jobLog:${permission}`], roles: ['common'] });
+    const screen = await open(JobLogPage, { permissions: ['monitor:jobLog:list', `monitor:jobLog:${permission}`], roles: ['common'] });
 
     expect(['删除', '清空', '导出'].filter((name) => screen.has(name))).toEqual(toolbar);
   });

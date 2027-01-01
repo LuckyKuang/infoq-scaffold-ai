@@ -64,7 +64,7 @@ describe('文件管理', () => {
     ['system:ossConfig:list', ['配置管理'], []],
     ['system:oss:list', [], []]
   ])('只有 %s 权限时只显示对应操作', async (permission, toolbar, row) => {
-    const screen = await open(OssPage, { permissions: [permission], roles: ['common'] });
+    const screen = await open(OssPage, { permissions: ['system:oss:list', permission], roles: ['common'] });
 
     expect(actions(screen)).toEqual({ toolbar, row });
   });

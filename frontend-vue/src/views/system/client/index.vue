@@ -65,7 +65,13 @@
         <el-table-column label="Token固定超时时间" align="center" prop="timeout" />
         <el-table-column key="status" label="状态" align="center">
           <template #default="scope">
-            <el-switch v-model="scope.row.status" active-value="0" inactive-value="1" @change="handleStatusChange(scope.row)"></el-switch>
+            <el-switch
+              v-model="scope.row.status"
+              :disabled="!checkPermi(['system:client:edit'])"
+              active-value="0"
+              inactive-value="1"
+              @change="handleStatusChange(scope.row)"
+            />
           </template>
         </el-table-column>
         <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
@@ -145,6 +151,7 @@
 import { addClient, changeStatus, delClient, getClient, listClient, updateClient } from '@/api/system/client';
 import { ClientForm, ClientQuery, ClientVO } from '@/api/system/client/types';
 import { toDictRefs } from '@/utils/dict';
+import { checkPermi } from '@/utils/permission';
 import { maxLength } from '@/utils/validate';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;

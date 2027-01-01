@@ -27,10 +27,14 @@ const check = async ({ tests, mutant }) => {
   const wanted = tests.map((file) => path.resolve(file));
   const files = specifications.filter((item) => wanted.includes(item.moduleId));
   if (files.length !== tests.length) throw new Error(`没有找到测试文件：${tests.join('、')}`);
-  let reason;
-  for (let attempt = 0; reason === undefined && attempt < 3; attempt++) reason = await run(files);
-  // 连续三次没有失败用例却有未处理的错误，说明错误由这处改动引起
-  return reason ?? '未处理的错误';
+  // 逐个运行，发现后不再运行其余文件
+  for (const file of files) {
+    let reason;
+    for (let attempt = 0; reason === undefined && attempt < 3; attempt++) reason = await run([file]);
+    // 连续三次没有失败用例却有未处理的错误，说明错误由这处改动引起
+    if (reason !== '') return reason ?? '未处理的错误';
+  }
+  return '';
 };
 
 // 检查工具自身出错时必须上报，否则主进程会一直等待

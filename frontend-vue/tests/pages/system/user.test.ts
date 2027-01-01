@@ -112,9 +112,10 @@ describe('用户管理', () => {
   ])('只有 %s 权限时只显示对应操作', async (permission, toolbar, row) => {
     backend.on('GET /system/user/list', page([tom]));
 
-    const screen = await open(UserPage, { permissions: [`system:user:${permission}`], roles: ['common'] });
+    const screen = await open(UserPage, { permissions: ['system:user:list', `system:user:${permission}`], roles: ['common'] });
 
     expect(actions(screen)).toEqual({ toolbar, row });
+    expect(screen.rows()[0].field('状态').disabled).toBe(permission !== 'edit');
   });
 
   it.each([
@@ -122,7 +123,7 @@ describe('用户管理', () => {
     ['export', ['下载模板', '导出数据']],
     ['list', ['下载模板']]
   ])('只有 %s 权限时“更多”中的操作', async (permission, items) => {
-    const screen = await open(UserPage, { permissions: [`system:user:${permission}`], roles: ['common'] });
+    const screen = await open(UserPage, { permissions: ['system:user:list', `system:user:${permission}`], roles: ['common'] });
 
     await screen.click('更多');
 
@@ -425,7 +426,7 @@ describe('用户管理', () => {
   });
 
   describe('启用和停用', () => {
-    beforeEach(() => backend.on('PUT /system/user/changeStatus'));
+    beforeEach(() => backend.on('PUT /system/user/changeStatus').guardedBy(['system:user:edit']));
 
     it.each([
       ['tom', '停用', { userId: 7, status: '1' }, false],
@@ -534,7 +535,7 @@ describe('用户管理', () => {
   });
 
   it('按当前条件导出，包括创建时间', async () => {
-    backend.on('POST /system/user/export', () => new Blob(['用户']));
+    backend.on('POST /system/user/export', () => new Blob(['用户'])).guardedBy(['system:user:export']);
     const screen = await openPage();
     await screen.fill({ 用户名称: 'tom', 创建时间: ['2027-01-01', '2027-01-31'] });
 
@@ -550,6 +551,8 @@ describe('用户管理', () => {
 
   describe('导入', () => {
     const IMPORT = 'POST /system/user/importData';
+    beforeEach(() => backend.guardedBy(['system:user:import']));
+
     const openImport = async () => {
       const screen = await openPage();
       await screen.chooseFrom('更多', '导入数据');

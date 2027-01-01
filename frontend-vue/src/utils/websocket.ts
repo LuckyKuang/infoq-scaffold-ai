@@ -2,26 +2,20 @@ import { runtimeConfig } from '@/config/runtime';
 import { getToken } from '@/utils/auth';
 import { useNoticeStore } from '@/store/modules/notice';
 
-let closeOwnedSocket: (() => void) | null = null;
-let activeUrl = '';
+let closeCurrent: (() => void) | undefined;
 
+/** 断开连接，同时停止重连和心跳。 */
 export const closeWebSocket = () => {
-  // VueUse close 同时取消重连 timeout、心跳与 pong timeout。
-  closeOwnedSocket?.();
-  closeOwnedSocket = null;
-  activeUrl = '';
+  closeCurrent?.();
+  closeCurrent = undefined;
 };
 
-// 初始化socket
-export const initWebSocket = (url: string) => {
-  if (!runtimeConfig.websocket || !getToken()) {
-    closeWebSocket();
-    return;
-  }
-  url = url + '?Authorization=Bearer ' + getToken() + '&clientid=' + runtimeConfig.clientId;
-  if (url === activeUrl && closeOwnedSocket) return;
+/** 建立连接，收到消息事件后刷新未读消息；始终只保留最近建立的一个连接。 */
+export const initWebSocket = (baseUrl: string) => {
   closeWebSocket();
-  const { close } = useWebSocket(url, {
+  if (!runtimeConfig.websocket || !getToken()) return;
+
+  const { close } = useWebSocket(`${baseUrl}?Authorization=Bearer ${getToken()}&clientid=${runtimeConfig.clientId}`, {
     autoReconnect: {
       // 重连最大次数
       retries: 3,
@@ -38,12 +32,9 @@ export const initWebSocket = (url: string) => {
       // 接收到心跳response的超时时间
       pongTimeout: 2000
     },
-    onMessage: (_, e) => {
-      if (typeof e.data === 'string' && e.data.indexOf('ping') >= 0) {
-        return;
-      }
+    onMessage: (_, { data }) => {
       try {
-        const event = JSON.parse(String(e.data)) as { type?: string };
+        const event = JSON.parse(data) as { type?: string };
         if (event.type === 'message') {
           void useNoticeStore().refresh();
         }
@@ -52,6 +43,5 @@ export const initWebSocket = (url: string) => {
       }
     }
   });
-  closeOwnedSocket = close;
-  activeUrl = url;
+  closeCurrent = close;
 };

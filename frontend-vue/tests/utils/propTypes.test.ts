@@ -1,35 +1,19 @@
+import { validateType } from 'vue-types';
 import ProjectTypes, { propTypes } from '@/utils/propTypes';
 
-type DefaultablePropType = {
-  def: (value: string) => {
-    default: string;
-  };
-};
-
-type ProjectTypeSet = {
-  style: {
-    type: unknown[];
-    default: unknown;
-  };
-};
-
-describe('utils/propTypes', () => {
-  it('exposes commonly used vue-types helpers', () => {
-    expect(propTypes.string).toBeDefined();
-    expect(propTypes.number).toBeDefined();
-    expect(propTypes.bool).toBeDefined();
-    expect(propTypes.object).toBeDefined();
-    expect(propTypes.func).toBeDefined();
-    expect(propTypes.integer).toBeDefined();
-
-    const stringWithDefault = (propTypes.string as DefaultablePropType).def('fallback');
-    expect(stringWithDefault.default).toBe('fallback');
+describe('组件属性类型', () => {
+  it('没有默认值，可以单独指定', () => {
+    for (const type of ['func', 'bool', 'string', 'number', 'object', 'integer'] as const) {
+      expect((propTypes[type] as { default?: unknown }).default).toBeUndefined();
+    }
+    expect(propTypes.string.def('默认').default).toBe('默认');
   });
 
-  it('provides style validable type on ProjectTypes', () => {
-    const styleType = (ProjectTypes as ProjectTypeSet).style;
-    expect(styleType).toBeTruthy();
-    expect(styleType.type).toEqual([String, Object]);
-    expect(styleType.default).toBeUndefined();
+  it.each([
+    ['color: red', true],
+    [{ color: 'red' }, true],
+    [1, false]
+  ])('样式可以是文字或对象：%j', (value, accepted) => {
+    expect(validateType(ProjectTypes.style, value, true) === true).toBe(accepted);
   });
 });

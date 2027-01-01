@@ -18,37 +18,22 @@ import { useTagsViewStore } from '@/store/modules/tagsView';
 import IframeToggle from './IframeToggle/index.vue';
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const route = useRoute();
+const settingsStore = useSettingsStore();
 const tagsViewStore = useTagsViewStore();
 
-// 随机动画集合
-const animate = ref<string>('');
-const animationEnable = ref(useSettingsStore().animationEnable);
+/** 开启动画时随机选择一种，否则使用默认动画 */
+const animate = computed(() => {
+  const { animateList, defaultAnimate } = proxy.animate;
+  return settingsStore.animationEnable ? animateList[Math.floor(Math.random() * animateList.length)] : defaultAnimate;
+});
+
 watch(
-  () => useSettingsStore().animationEnable,
-  (val: boolean) => {
-    animationEnable.value = val;
-    if (val) {
-      animate.value = proxy?.animate.animateList[Math.floor(Math.random() * proxy?.animate.animateList.length)] as string;
-    } else {
-      animate.value = proxy?.animate.defaultAnimate as string;
-    }
+  () => route.path,
+  () => {
+    if (route.meta.link) tagsViewStore.addIframeView(route);
   },
   { immediate: true }
 );
-
-onMounted(() => {
-  addIframe();
-});
-
-watchEffect(() => {
-  addIframe();
-});
-
-function addIframe() {
-  if (route.meta.link) {
-    useTagsViewStore().addIframeView(route);
-  }
-}
 </script>
 
 <style lang="scss" scoped>

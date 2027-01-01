@@ -7,7 +7,7 @@ import { ref, reactive, computed } from 'vue';
 export const useAppStore = defineStore('app', () => {
   const sidebarStatus = useStorage('sidebarStatus', '1');
   const sidebar = reactive({
-    opened: sidebarStatus.value ? !!+sidebarStatus.value : true,
+    opened: sidebarStatus.value !== '0',
     withoutAnimation: false,
     hide: false
   });

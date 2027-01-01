@@ -15,7 +15,7 @@
         <!-- 消息 -->
         <el-tooltip :content="proxy.$t('navbar.message')" effect="dark" placement="bottom">
           <div>
-            <el-popover placement="bottom" trigger="click" transition="el-zoom-in-top" :width="300" :persistent="false" @show="noticeStore.refresh()">
+            <el-popover placement="bottom" trigger="click" transition="el-zoom-in-top" :width="300" :persistent="false">
               <template #reference>
                 <el-badge :value="newNotice > 0 ? newNotice : ''" :max="99">
                   <button
@@ -52,15 +52,7 @@
       </template>
       <div class="avatar-container">
         <el-dropdown class="right-menu-item hover-effect" trigger="click" @command="handleCommand">
-          <div
-            class="avatar-wrapper"
-            role="button"
-            tabindex="0"
-            aria-label="打开用户菜单"
-            aria-haspopup="menu"
-            @keydown.enter.prevent="($event.target as HTMLElement).click()"
-            @keydown.space.prevent="($event.target as HTMLElement).click()"
-          >
+          <div class="avatar-wrapper" role="button" tabindex="0" aria-label="打开用户菜单" aria-haspopup="menu">
             <img :src="userStore.avatar" class="user-avatar" alt="" />
             <el-icon aria-hidden="true"><caret-bottom /></el-icon>
           </div>
@@ -121,15 +113,14 @@ const logout = async () => {
   try {
     await userStore.logout();
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '服务端注销未确认');
+    ElMessage.error((error as Error).message);
   } finally {
     await router.replace({
       path: '/login',
       query: {
-        redirect: router.currentRoute.value.fullPath || '/'
+        redirect: router.currentRoute.value.fullPath
       }
     });
-    proxy?.$tab.closeAllPage();
   }
 };
 
@@ -143,10 +134,8 @@ const commandMap: Record<string, () => void | Promise<void>> = {
   logout
 };
 const handleCommand = (command: string) => {
-  // 判断是否存在该方法
-  if (commandMap[command]) {
-    commandMap[command]();
-  }
+  // “个人中心”是链接，没有对应的方法
+  commandMap[command]?.();
 };
 onMounted(() => {
   void noticeStore.refresh();

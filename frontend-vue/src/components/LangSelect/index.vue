@@ -1,13 +1,6 @@
 <template>
   <el-dropdown trigger="click" @command="handleLanguageChange">
-    <div
-      class="lang-select--style"
-      role="button"
-      tabindex="0"
-      :aria-label="`切换语言，当前 ${appStore.language === 'zh_CN' ? '中文' : 'English'}`"
-      @keydown.enter.prevent="($event.target as HTMLElement).click()"
-      @keydown.space.prevent="($event.target as HTMLElement).click()"
-    >
+    <div class="lang-select--style" role="button" tabindex="0" :aria-label="`切换语言，当前 ${appStore.language === 'zh_CN' ? '中文' : 'English'}`">
       <svg-icon icon-class="language" aria-hidden="true" />
     </div>
     <template #dropdown>
@@ -34,7 +27,7 @@ const message: Record<'zh_CN' | 'en_US', string> = {
 const handleLanguageChange = (lang: 'zh_CN' | 'en_US') => {
   locale.value = lang;
   appStore.changeLanguage(lang);
-  ElMessage.success(message[lang] || '切换语言成功！');
+  ElMessage.success(message[lang]);
 };
 </script>
 

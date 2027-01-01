@@ -40,7 +40,7 @@ describe('字典管理', () => {
     ['export', ['导出'], []],
     ['list', [], []]
   ])('只有 %s 权限时只显示对应操作', async (permission, toolbar, row) => {
-    const screen = await open(DictPage, { permissions: [`system:dict:${permission}`], roles: ['common'] });
+    const screen = await open(DictPage, { permissions: ['system:dict:list', `system:dict:${permission}`], roles: ['common'] });
 
     expect(actions(screen)).toEqual({ toolbar, row: ['sys_user_sex', ...row] });
   });

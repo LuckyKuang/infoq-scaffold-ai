@@ -2,8 +2,7 @@
   <el-menu :default-active="activeMenu" mode="horizontal" :ellipsis="false" @select="handleSelect">
     <template v-for="(item, index) in topMenus">
       <el-menu-item v-if="index < visibleNumber" :key="index" :style="{ '--theme': theme }" :index="item.path"
-        ><svg-icon v-if="item.meta && item.meta.icon && item.meta.icon !== '#'" :icon-class="item.meta ? item.meta.icon : ''" />
-        {{ item.meta?.title }}</el-menu-item
+        ><svg-icon v-if="item.meta.icon && item.meta.icon !== '#'" :icon-class="item.meta.icon" /> {{ item.meta.title }}</el-menu-item
       >
     </template>
 
@@ -12,7 +11,7 @@
       <template #title>更多菜单</template>
       <template v-for="(item, index) in topMenus">
         <el-menu-item v-if="index >= visibleNumber" :key="index" :index="item.path"
-          ><svg-icon :icon-class="item.meta ? item.meta.icon : ''" /> {{ item.meta?.title }}</el-menu-item
+          ><svg-icon v-if="item.meta.icon && item.meta.icon !== '#'" :icon-class="item.meta.icon" /> {{ item.meta.title }}</el-menu-item
         >
       </template>
     </el-sub-menu>
@@ -22,6 +21,7 @@
 <script setup lang="ts">
 import { constantRoutes } from '@/router';
 import { isHttp } from '@/utils/validate';
+import { parseMenuQuery } from '@/utils/scaffold';
 import { useAppStore } from '@/store/modules/app';
 import { useSettingsStore } from '@/store/modules/settings';
 import { usePermissionStore } from '@/store/modules/permission';
@@ -29,8 +29,6 @@ import { RouteRecordRaw } from 'vue-router';
 
 // 顶部栏初始数
 const visibleNumber = ref<number>(-1);
-// 当前激活菜单的 index
-const currentIndex = ref<string>();
 // 隐藏侧边栏路由
 const hideList = ['/index', '/user/profile'];
 
@@ -52,7 +50,7 @@ const topMenus = computed(() => {
     if (menu.hidden !== true) {
       // 兼容顶部栏一级菜单内部跳转
       if (menu.path === '/' && menu.children) {
-        topMenus.push(menu.children ? menu.children[0] : menu);
+        topMenus.push(menu.children[0]);
       } else {
         topMenus.push(menu);
       }
@@ -95,9 +93,6 @@ const activeMenu = computed(() => {
       activePath = '/' + tmpPath.substring(0, tmpPath.indexOf('/'));
       appStore.toggleSideBarHide(false);
     }
-  } else if (!route.children) {
-    activePath = path;
-    appStore.toggleSideBarHide(true);
   }
   activeRoutes(activePath);
   return activePath;
@@ -109,7 +104,6 @@ const setVisibleNumber = () => {
 };
 
 const handleSelect = (key: string) => {
-  currentIndex.value = key;
   const route = routers.value.find((item) => item.path === key);
   if (isHttp(key)) {
     // http(s):// 路径新窗口打开
@@ -117,13 +111,7 @@ const handleSelect = (key: string) => {
   } else if (!route || !route.children) {
     // 没有子路由路径内部打开
     const routeMenu = childrenMenus.value.find((item) => item.path === key);
-    if (routeMenu && routeMenu.query) {
-      const query = JSON.parse(routeMenu.query);
-      router.push({ path: key, query: query });
-    } else {
-      router.push({ path: key });
-    }
-    appStore.toggleSideBarHide(true);
+    router.push({ path: key, query: parseMenuQuery(routeMenu?.query) });
   } else {
     // 显示左侧联动菜单
     activeRoutes(key);
@@ -132,32 +120,16 @@ const handleSelect = (key: string) => {
 };
 
 const activeRoutes = (key: string) => {
-  const routes: RouteRecordRaw[] = [];
-  if (childrenMenus.value && childrenMenus.value.length > 0) {
-    childrenMenus.value.map((item) => {
-      if (key == item.parentPath || (key == 'index' && '' == item.path)) {
-        routes.push(item);
-      }
-    });
-  }
+  const routes = childrenMenus.value.filter((item) => item.parentPath === key);
   if (routes.length > 0) {
     permissionStore.setSidebarRouters(routes);
   } else {
     appStore.toggleSideBarHide(true);
   }
-  return routes;
 };
 
-onMounted(() => {
-  window.addEventListener('resize', setVisibleNumber);
-});
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', setVisibleNumber);
-});
-
-onMounted(() => {
-  setVisibleNumber();
-});
+useEventListener('resize', setVisibleNumber);
+onMounted(setVisibleNumber);
 </script>
 
 <style lang="scss">

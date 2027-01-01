@@ -8,9 +8,6 @@ export const useDictStore = defineStore('dict', () => {
    * @param _key 字典key
    */
   const getDict = (_key: string): DictDataOption[] | null => {
-    if (!_key) {
-      return null;
-    }
     return dict.value.get(_key) || null;
   };
 
@@ -20,32 +17,15 @@ export const useDictStore = defineStore('dict', () => {
    * @param _value 字典value
    */
   const setDict = (_key: string, _value: DictDataOption[]) => {
-    if (!_key) {
-      return false;
-    }
-    try {
-      dict.value.set(_key, _value);
-      return true;
-    } catch (e) {
-      console.error('Error in setDict:', e);
-      return false;
-    }
+    dict.value.set(_key, _value);
   };
 
   /**
    * 删除字典
    * @param _key
    */
-  const removeDict = (_key: string): boolean => {
-    if (!_key) {
-      return false;
-    }
-    try {
-      return dict.value.delete(_key);
-    } catch (e) {
-      console.error('Error in removeDict:', e);
-      return false;
-    }
+  const removeDict = (_key: string) => {
+    dict.value.delete(_key);
   };
 
   /**

@@ -67,7 +67,7 @@
                       <el-switch
                         v-if="item.valueType === 'switch'"
                         :model-value="item.configValue === 'true'"
-                        :disabled="!item.editable || savingKeys[item.configKey]"
+                        :disabled="!canEdit || !item.editable || savingKeys[item.configKey]"
                         :loading="savingKeys[item.configKey]"
                         active-text="开启"
                         inactive-text="关闭"
@@ -77,7 +77,7 @@
                       <el-select
                         v-else-if="item.valueType === 'select'"
                         :model-value="item.configValue"
-                        :disabled="!item.editable || savingKeys[item.configKey]"
+                        :disabled="!canEdit || !item.editable || savingKeys[item.configKey]"
                         :loading="savingKeys[item.configKey]"
                         class="config-value-select"
                         @change="(value) => saveItemValue(item, String(value))"
@@ -99,7 +99,7 @@
                         </div>
                         <div v-else class="config-edit-row">
                           <code>{{ item.valueType === 'password' ? maskValue(item.configValue) : item.configValue || '未设置' }}</code>
-                          <el-button icon="Edit" :disabled="!item.editable" @click="startEdit(item)">编辑</el-button>
+                          <el-button v-if="canEdit" icon="Edit" :disabled="!item.editable" @click="startEdit(item)">编辑</el-button>
                         </div>
                       </template>
 
@@ -117,6 +117,7 @@
                         </el-button>
                       </template>
                       <el-button
+                        v-if="canEdit"
                         icon="Refresh"
                         :disabled="!item.editable || !hasDefaultValue(item)"
                         :loading="savingKeys[item.configKey]"
@@ -234,6 +235,7 @@
 
 <script setup name="Config" lang="ts">
 import { useUserStore } from '@/store/modules/user';
+import { checkPermi } from '@/utils/permission';
 import { maxLength } from '@/utils/validate';
 import {
   addConfig,
@@ -296,6 +298,7 @@ const rules = {
 };
 
 const isSuperAdmin = computed(() => userStore.roles.includes('superadmin'));
+const canEdit = checkPermi(['system:config:edit']);
 const allItems = computed(() => panel.groups.flatMap((group) => group.items));
 const groupOptions = computed(() => panel.groups.map((group) => ({ label: group.groupName, value: group.groupKey })));
 

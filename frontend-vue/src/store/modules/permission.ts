@@ -38,9 +38,6 @@ export const usePermissionStore = defineStore('permission', () => {
     sidebarRouters.value = [];
   };
 
-  const getRoutes = (): RouteRecordRaw[] => {
-    return routes.value as RouteRecordRaw[];
-  };
   const getDefaultRoutes = (): RouteRecordRaw[] => {
     return defaultRoutes.value as RouteRecordRaw[];
   };
@@ -149,7 +146,6 @@ export const usePermissionStore = defineStore('permission', () => {
     sidebarRouters,
     defaultRoutes,
 
-    getRoutes,
     getDefaultRoutes,
     getSidebarRoutes,
     getTopbarRoutes,
@@ -191,11 +187,6 @@ export const loadView = (view: string, name: string) => {
     }
   }
   return res;
-};
-
-// 非setup
-export const usePermissionStoreHook = () => {
-  return usePermissionStore(store);
 };
 
 interface Route {

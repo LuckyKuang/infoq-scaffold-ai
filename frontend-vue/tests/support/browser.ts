@@ -34,7 +34,7 @@ class FakeConnection extends EventTarget {
   sent: string[] = [];
   onopen?: () => void;
   onerror?: (event: Event) => void;
-  onmessage?: (event: { data: string }) => void;
+  onmessage?: (event: MessageEvent) => void;
   onclose?: (event: { code: number }) => void;
   constructor(readonly url: string | URL) {
     super();
@@ -45,7 +45,9 @@ class FakeConnection extends EventTarget {
     this.sent.push(data);
   }
   push(data: unknown) {
-    this.onmessage?.({ data: typeof data === 'string' ? data : JSON.stringify(data) });
+    const event = new MessageEvent('message', { data: typeof data === 'string' ? data : JSON.stringify(data) });
+    this.onmessage?.(event);
+    this.dispatchEvent(event);
   }
   close() {
     this.closed = true;
@@ -88,6 +90,7 @@ export const installBrowser = () => {
     get: (drawn, key) => (key === 'measureText' ? (text: string) => ({ width: text.length * 8 }) : (drawn[key] ?? (() => ({ addColorStop() {} }))))
   });
   HTMLCanvasElement.prototype.getContext = (() => brush) as never;
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
   Element.prototype.scrollIntoView = () => {};
   Element.prototype.scrollTo = () => {};
   window.scrollTo = () => {};

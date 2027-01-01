@@ -25,10 +25,7 @@ const types = [
 
 describe('字典数据', () => {
   beforeEach(() => {
-    backend
-      .on('GET /system/dict/type/optionselect', ok(types))
-      .on('GET /system/dict/type/:id', (request) => ok(types.find((type) => String(type.dictId) === request.params.id)))
-      .on('GET /system/dict/data/list', page([male, female], 25));
+    backend.on('GET /system/dict/type/optionselect', ok(types)).on('GET /system/dict/data/list', page([male, female], 25));
   });
 
   const openDict = (options = {}) => open(DictDataPage, { route: '/system/dict-data/index/:dictId', at: '/system/dict-data/index/1', ...options });
@@ -86,7 +83,7 @@ describe('字典数据', () => {
     ['export', ['导出'], []],
     ['list', [], []]
   ])('只有 %s 权限时只显示对应操作', async (permission, toolbar, row) => {
-    const screen = await openDict({ permissions: [`system:dict:${permission}`], roles: ['common'] });
+    const screen = await openDict({ permissions: ['system:dict:list', `system:dict:${permission}`], roles: ['common'] });
 
     expect(actions(screen)).toEqual({ toolbar: [...toolbar, '关闭'], row });
   });
@@ -144,12 +141,16 @@ describe('字典数据', () => {
       await expectListRecovers(screen, 'GET /system/dict/data/list');
     });
 
-    it('字典不存在时提示，页面不会一直显示加载中', async () => {
-      backend.on('GET /system/dict/type/:id', fail('字典不存在'));
+    it.each([
+      ['字典已被删除', ok([]), '字典不存在'],
+      ['读取字典失败', fail('系统繁忙'), '系统繁忙']
+    ])('%s时提示，页面不会一直显示加载中', async (_case, reply, message) => {
+      backend.on('GET /system/dict/type/optionselect', reply);
 
       const screen = await openDict();
 
-      expect(messages()).toEqual(['字典不存在']);
+      expect(messages()).toEqual([message]);
+      expect(backend.calls('GET /system/dict/data/list')).toEqual([]);
       await screen.loaded();
     });
   });

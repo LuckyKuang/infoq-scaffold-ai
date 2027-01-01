@@ -47,7 +47,7 @@ export const dictionaries: Record<string, Record<string, string>> = {
   sys_oper_type: { 新增: '1', 修改: '2', 删除: '3', 授权: '4', 导出: '5', 导入: '6', 强退: '7', 生成代码: '8', 清空数据: '9', 其他: '0' },
   sys_grant_type: { 密码认证: 'password', 邮件认证: 'email', 小程序认证: 'xcx' },
   sys_device_type: { PC: 'pc', 安卓: 'android', iOS: 'ios', 小程序: 'weapp' },
-  sys_job_group: { 系统任务: 'SYSTEM' },
+  sys_job_group: { 系统任务: 'SYSTEM', 业务任务: 'BUSINESS' },
   sys_job_status: { 正常: '0', 暂停: '1' },
   sys_job_misfire_policy: { 默认策略: '0', 忽略错过: '1', 立即补跑: '2', 跳过本次: '3' },
   sys_job_concurrent: { 允许并发: '0', 禁止并发: '1' },

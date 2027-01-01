@@ -26,12 +26,13 @@
 </template>
 
 <script setup lang="ts" name="layoutBreadcrumbSearch">
-import { getNormalPath } from '@/utils/scaffold';
+import { getNormalPath, parseMenuQuery } from '@/utils/scaffold';
 import { isHttp } from '@/utils/validate';
 import { usePermissionStore } from '@/store/modules/permission';
 import { RouteRecordRaw } from 'vue-router';
 type RouterItem = {
   path: string;
+  query?: string;
   icon?: string;
   title: string;
 };
@@ -43,7 +44,7 @@ type SearchState = {
 // 定义变量内容
 const layoutMenuAutocompleteRef = ref();
 const router = useRouter();
-const routes = computed(() => usePermissionStore().routes);
+const permissionStore = usePermissionStore();
 const state = reactive<SearchState>({
   isShowSearch: false,
   menuQuery: '',
@@ -54,10 +55,10 @@ const state = reactive<SearchState>({
 const openSearch = () => {
   state.menuQuery = '';
   state.isShowSearch = true;
-  state.menuList = generateRoutes(routes.value);
+  state.menuList = generateRoutes(permissionStore.getDefaultRoutes());
   nextTick(() => {
     setTimeout(() => {
-      layoutMenuAutocompleteRef.value.focus();
+      layoutMenuAutocompleteRef.value?.focus();
     });
   });
 };
@@ -76,11 +77,11 @@ const menuSearch = (queryString: string, cb: (options: RouterItem[]) => void) =>
 // Filter out the routes that can be displayed in the sidebar
 // And generate the internationalized title
 const generateRoutes = (routes: RouteRecordRaw[], basePath = '', prefixTitle: string[] = []): RouterItem[] => {
-  let res: RouterItem[] = [];
+  const res: RouterItem[] = [];
   routes.forEach((r) => {
     // skip hidden router
     if (!r.hidden) {
-      const p = r.path.length > 0 && r.path[0] === '/' ? r.path : '/' + r.path;
+      const p = r.path.startsWith('/') ? r.path : '/' + r.path;
       const data = {
         path: !isHttp(r.path) ? getNormalPath(basePath + p) : r.path,
         icon: r.meta?.icon,
@@ -93,6 +94,7 @@ const generateRoutes = (routes: RouteRecordRaw[], basePath = '', prefixTitle: st
           // special case: need to exclude parent router without redirect
           res.push({
             path: data.path,
+            query: r.query,
             icon: data.icon,
             title: data.title.join('/')
           });
@@ -100,10 +102,7 @@ const generateRoutes = (routes: RouteRecordRaw[], basePath = '', prefixTitle: st
       }
       // recursive child routes
       if (r.children) {
-        const tempRoutes = generateRoutes(r.children, data.path, data.title);
-        if (tempRoutes.length >= 1) {
-          res = [...res, ...tempRoutes];
-        }
+        res.push(...generateRoutes(r.children, data.path, data.title));
       }
     }
   });
@@ -114,10 +113,9 @@ const onHandleSelect = (val: RouterItem) => {
   const paths = val.path;
   if (isHttp(paths)) {
     // http(s):// 路径新窗口打开
-    const pindex = paths.indexOf('http');
-    window.open(paths.substring(pindex, paths.length), '_blank');
+    window.open(paths, '_blank');
   } else {
-    router.push(paths);
+    router.push({ path: paths, query: parseMenuQuery(val.query) });
   }
   state.menuQuery = '';
   closeSearch();

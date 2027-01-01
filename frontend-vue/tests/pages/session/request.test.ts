@@ -4,7 +4,7 @@ import { removeToken, setToken } from '@/utils/auth';
 import { CLIENT_ID, open, router, TOKEN } from '../../support/app';
 import { backend, fail, httpError, offline, ok, withHeaders } from '../../support/backend';
 import { downloads } from '../../support/browser';
-import { messages, settle } from '../../support/screen';
+import { loadingClosed, messages, settle } from '../../support/screen';
 
 const Blank = { render: () => null };
 const post = (url: string, data: unknown, headers = {}) => request({ url, method: 'post', data, headers });
@@ -14,16 +14,16 @@ const messageTypes = () => [...document.querySelectorAll('.el-message')].map((el
 describe('请求封装', () => {
   beforeEach(async () => {
     await open(Blank, { at: '/current?tab=1' });
-    backend.on('GET /thing').on('POST /thing').on('PUT /thing').on('POST /other');
+    backend.on('GET /example/thing').on('POST /example/thing').on('PUT /example/thing').on('POST /example/other');
   });
 
   describe('请求头', () => {
     it('携带令牌、客户端和当前语言', async () => {
       localStorage.setItem('language', 'en_US');
 
-      await request({ url: '/thing', method: 'get' });
+      await request({ url: '/example/thing', method: 'get' });
 
-      expect(backend.last('GET /thing').headers).toMatchObject({
+      expect(backend.last('GET /example/thing').headers).toMatchObject({
         authorization: `Bearer ${TOKEN}`,
         clientid: CLIENT_ID,
         'content-language': 'en_US'
@@ -32,9 +32,9 @@ describe('请求封装', () => {
     });
 
     it('公开接口不携带令牌，默认语言为中文', async () => {
-      await request({ url: '/thing', method: 'get', headers: { isToken: false } });
+      await request({ url: '/example/thing', method: 'get', headers: { isToken: false } });
 
-      const { headers } = backend.last('GET /thing');
+      const { headers } = backend.last('GET /example/thing');
       expect(headers.authorization).toBeUndefined();
       expect(headers['content-language']).toBe('zh_CN');
     });
@@ -42,23 +42,23 @@ describe('请求封装', () => {
     it('没有登录时不携带令牌', async () => {
       removeToken();
 
-      await request({ url: '/thing', method: 'get' });
+      await request({ url: '/example/thing', method: 'get' });
 
-      expect(backend.last('GET /thing').headers.authorization).toBeUndefined();
+      expect(backend.last('GET /example/thing').headers.authorization).toBeUndefined();
     });
   });
 
   it('查询参数跳过空值，并按后端约定展开范围条件', async () => {
     const params = { pageNum: 1, name: '张 三&', status: '', deptId: null, roleId: undefined, params: { beginTime: '2027-01-01', endTime: '' } };
 
-    await request({ url: '/thing', method: 'get', params });
+    await request({ url: '/example/thing', method: 'get', params });
 
-    expect(backend.last('GET /thing').query).toEqual({ pageNum: '1', name: '张 三&', 'params[beginTime]': '2027-01-01' });
+    expect(backend.last('GET /example/thing').query).toEqual({ pageNum: '1', name: '张 三&', 'params[beginTime]': '2027-01-01' });
   });
 
   describe('重复提交', () => {
     it.each(['post', 'put'])('500 毫秒内相同的 %s 只发送一次并提示', async (method) => {
-      const submit = () => request({ url: '/thing', method, data: { name: 'a' } });
+      const submit = () => request({ url: '/example/thing', method, data: { name: 'a' } });
       await submit();
       vi.advanceTimersByTime(499);
 
@@ -72,26 +72,26 @@ describe('请求封装', () => {
     });
 
     it('内容或地址不同不算重复', async () => {
-      await post('/thing', { name: 'a' });
-      await post('/thing', { name: 'b' });
-      await post('/other', { name: 'b' });
+      await post('/example/thing', { name: 'a' });
+      await post('/example/thing', { name: 'b' });
+      await post('/example/other', { name: 'b' });
 
       expect(backend.calls()).toHaveLength(3);
     });
 
     it('文本内容同样判断是否重复', async () => {
-      await post('/thing', 'same');
+      await post('/example/thing', 'same');
 
-      await expect(post('/thing', 'same')).rejects.toThrow('请勿重复提交');
+      await expect(post('/example/thing', 'same')).rejects.toThrow('请勿重复提交');
     });
 
     it('查询、文件上传和明确允许重复的请求不受限制', async () => {
       const form = new FormData();
       form.append('file', new File(['a'], 'a.png'));
       for (let time = 0; time < 2; time++) {
-        await request({ url: '/thing', method: 'get' });
-        await post('/thing', form);
-        await post('/other', { name: 'a' }, { repeatSubmit: false });
+        await request({ url: '/example/thing', method: 'get' });
+        await post('/example/thing', form);
+        await post('/example/other', { name: 'a' }, { repeatSubmit: false });
       }
 
       expect(backend.calls()).toHaveLength(6);
@@ -100,23 +100,23 @@ describe('请求封装', () => {
     it('请求内容不写入浏览器存储', async () => {
       const writes = [vi.spyOn(sessionStorage, 'setItem'), vi.spyOn(localStorage, 'setItem')];
 
-      await post('/thing', { password: 'Secret#123' });
+      await post('/example/thing', { password: 'Secret#123' });
 
       writes.forEach((write) => expect(write).not.toHaveBeenCalled());
     });
   });
 
   it('上传文件时由浏览器决定内容类型', async () => {
-    await post('/thing', new FormData(), { 'Content-Type': 'application/json' });
+    await post('/example/thing', new FormData(), { 'Content-Type': 'application/json' });
 
-    expect(backend.last('POST /thing').headers['content-type']).not.toBe('application/json');
+    expect(backend.last('POST /example/thing').headers['content-type']).not.toBe('application/json');
   });
 
   describe('业务结果', () => {
     it('成功时返回完整应答', async () => {
-      backend.on('GET /thing', ok({ id: 1 }));
+      backend.on('GET /example/thing', ok({ id: 1 }));
 
-      await expect(request({ url: '/thing', method: 'get' })).resolves.toEqual({ code: 200, msg: '操作成功', data: { id: 1 } });
+      await expect(request({ url: '/example/thing', method: 'get' })).resolves.toEqual({ code: 200, msg: '操作成功', data: { id: 1 } });
       expect(messages()).toEqual([]);
     });
 
@@ -126,9 +126,9 @@ describe('请求封装', () => {
       [fail('随意内容', 403), '当前操作没有权限', []],
       [fail('', 999), '系统未知错误，请反馈给管理员', []]
     ])('失败应答 %j 提示“%s”', async (reply, message, types) => {
-      backend.on('GET /thing', reply);
+      backend.on('GET /example/thing', reply);
 
-      await expect(request({ url: '/thing', method: 'get' })).rejects.toMatchObject({ message, notified: true });
+      await expect(request({ url: '/example/thing', method: 'get' })).rejects.toMatchObject({ message, notified: true });
 
       expect(messages()).toEqual([message]);
       expect(messageTypes()).toEqual(types);
@@ -143,9 +143,9 @@ describe('请求封装', () => {
       [{ code: 200, rows: [] }, '分页响应 total 必须是有限数字'],
       [{ code: 200, rows: [], total: '1' }, '分页响应 total 必须是有限数字']
     ])('不符合约定的应答 %j 明确报错，不当作成功', async (reply, reason) => {
-      backend.on('GET /thing', reply);
+      backend.on('GET /example/thing', reply);
 
-      await expect(request({ url: '/thing', method: 'get' })).rejects.toMatchObject({ notified: true });
+      await expect(request({ url: '/example/thing', method: 'get' })).rejects.toMatchObject({ notified: true });
 
       expect(messages()).toEqual([`响应契约错误：${reason}`]);
     });
@@ -168,9 +168,9 @@ describe('请求封装', () => {
         '其他原因'
       ]
     ])('%s 提示“%s”，并标记为已提示', async (reply, message) => {
-      backend.on('GET /thing', reply);
+      backend.on('GET /example/thing', reply);
 
-      await expect(request({ url: '/thing', method: 'get' })).rejects.toMatchObject({ notified: true });
+      await expect(request({ url: '/example/thing', method: 'get' })).rejects.toMatchObject({ notified: true });
 
       expect(messages()).toEqual([message]);
     });
@@ -178,9 +178,9 @@ describe('请求封装', () => {
 
   describe('会话失效', () => {
     it.each([fail('未登录', 401), httpError(401)])('清除会话并转到登录页，记住当前地址', async (reply) => {
-      backend.on('GET /thing', reply).on('GET /auth/code').on('GET /auth/oauth/providers');
+      backend.on('GET /example/thing', reply).on('GET /auth/code').on('GET /auth/oauth/providers');
 
-      await expect(request({ url: '/thing', method: 'get' })).rejects.toMatchObject({ status: 401 });
+      await expect(request({ url: '/example/thing', method: 'get' })).rejects.toMatchObject({ status: 401 });
       await settle();
 
       expect(useUserStore().bootstrapState).toBe('anonymous');
@@ -191,8 +191,8 @@ describe('请求封装', () => {
     it.each([fail('未登录', 401), httpError(401)])('旧请求晚到时不影响刚登录的新会话', async (reply) => {
       let respond = () => {};
       const waiting = new Promise<void>((resolve) => (respond = resolve));
-      backend.on('GET /thing', () => waiting.then(() => (typeof reply === 'function' ? reply() : reply)));
-      const old = request({ url: '/thing', method: 'get' });
+      backend.on('GET /example/thing', () => waiting.then(() => (typeof reply === 'function' ? reply() : reply)));
+      const old = request({ url: '/example/thing', method: 'get' });
       const rejected = expect(old).rejects.toBeDefined();
       await settle();
       setToken('new-token');
@@ -206,13 +206,13 @@ describe('请求封装', () => {
     });
 
     it('无法转到登录页时提示刷新，之后仍能再次提示', async () => {
-      backend.on('GET /thing', fail('未登录', 401));
+      backend.on('GET /example/thing', fail('未登录', 401));
       const remove = router.beforeEach(() => {
         throw new Error('页面加载失败');
       });
       const failed = router.onError(() => {});
 
-      await expect(request({ url: '/thing', method: 'get' })).rejects.toBeDefined();
+      await expect(request({ url: '/example/thing', method: 'get' })).rejects.toBeDefined();
       await settle();
       remove();
       failed();
@@ -223,14 +223,14 @@ describe('请求封装', () => {
 
   describe('下载', () => {
     it('以表单提交查询条件并保存文件', async () => {
-      backend.on('POST /export', () => new Blob(['content'], { type: 'application/octet-stream' }));
+      backend.on('POST /example/export', () => new Blob(['content'], { type: 'application/octet-stream' }));
 
-      await download('/export', { name: 'a', status: '', params: { beginTime: '2027-01-01' } }, 'users.xlsx');
+      await download('/example/export', { name: 'a', status: '', params: { beginTime: '2027-01-01' } }, 'users.xlsx');
       await vi.waitFor(() => expect(downloads).toHaveLength(1));
 
       expect(downloads[0].name).toBe('users.xlsx');
       expect(await downloads[0].blob.text()).toBe('content');
-      expect(backend.last('POST /export').body).toEqual({ name: 'a', 'params[beginTime]': '2027-01-01' });
+      expect(backend.last('POST /example/export').body).toEqual({ name: 'a', 'params[beginTime]': '2027-01-01' });
       expect(messages()).toEqual([]);
     });
 
@@ -239,9 +239,9 @@ describe('请求封装', () => {
       [{ code: 403, msg: '' }, '当前操作没有权限'],
       [{ code: 999 }, '系统未知错误，请反馈给管理员']
     ])('后端返回错误 %j 时提示“%s”，不保存文件', async (payload, message) => {
-      backend.on('POST /export', () => new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+      backend.on('POST /example/export', () => new Blob([JSON.stringify(payload)], { type: 'application/json' }));
 
-      await download('/export', {}, 'users.xlsx');
+      await download('/example/export', {}, 'users.xlsx');
       await settle();
 
       expect(messages()).toEqual([message]);
@@ -251,8 +251,8 @@ describe('请求封装', () => {
     it('下载时显示进度，失败后消失并提示', async () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {});
       let respond = () => {};
-      backend.on('POST /export', () => new Promise<void>((resolve) => (respond = resolve)).then(offline));
-      const downloading = download('/export', {}, 'users.xlsx');
+      backend.on('POST /example/export', () => new Promise<void>((resolve) => (respond = resolve)).then(offline));
+      const downloading = download('/example/export', {}, 'users.xlsx');
       await settle();
       expect(document.body.textContent).toContain('正在下载数据，请稍候');
 
@@ -261,13 +261,13 @@ describe('请求封装', () => {
 
       expect(messages()).toContain('下载文件出现错误，请联系管理员！');
       expect(error).toHaveBeenCalledWith('下载请求失败');
-      await vi.waitFor(() => expect(document.querySelector('.el-loading-mask')).toBeNull());
+      await loadingClosed();
     });
 
     it('二进制应答原样返回，不检查状态码', async () => {
-      backend.on('GET /thing', withHeaders(new Blob(['x']), {}));
+      backend.on('GET /example/thing', withHeaders(new Blob(['x']), {}));
 
-      const data = await request({ url: '/thing', method: 'get', responseType: 'arraybuffer' });
+      const data = await request({ url: '/example/thing', method: 'get', responseType: 'arraybuffer' });
 
       expect(data).toBeInstanceOf(Blob);
     });

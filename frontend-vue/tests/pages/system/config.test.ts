@@ -161,14 +161,17 @@ describe('参数设置', () => {
 
   describe('权限', () => {
     it.each([
-      ['system:config:remove', ['刷新缓存']],
-      ['system:config:export', ['导出']],
-      ['system:config:list', []]
-    ])('只有 %s 权限的普通用户不能管理配置定义', async (permission, toolbar) => {
-      const screen = await openPage({ permissions: [permission], roles: ['common'] });
+      ['system:config:remove', ['刷新缓存'], []],
+      ['system:config:export', ['导出'], []],
+      ['system:config:edit', [], ['编辑', '恢复默认']],
+      ['system:config:list', [], []]
+    ])('只有 %s 权限的普通用户不能管理配置定义', async (permission, toolbar, operations) => {
+      const screen = await openPage({ permissions: ['system:config:list', permission], roles: ['common'] });
 
       expect(['刷新缓存', '导出', '管理配置定义'].filter((name) => screen.has(name))).toEqual(toolbar);
-      expect(card('页面标题').buttons()).toEqual(['编辑', '恢复默认']);
+      expect(card('页面标题').buttons()).toEqual(operations);
+      const disabled = operations.length === 0;
+      expect([input('是否开启注册').disabled, input('侧边栏主题').disabled]).toEqual([disabled, disabled]);
     });
 
     it('超级管理员可以管理配置定义，内置参数不能删除', async () => {
@@ -192,6 +195,8 @@ describe('参数设置', () => {
   });
 
   describe('修改值', () => {
+    beforeEach(() => backend.guardedBy(['system:config:edit']));
+
     /** 保存后，后端返回新的面板。 */
     const save = (...items: ReturnType<typeof item>[]) => {
       const progress = { disabled: false };
@@ -295,6 +300,8 @@ describe('参数设置', () => {
   });
 
   describe('恢复默认', () => {
+    beforeEach(() => backend.guardedBy(['system:config:edit']));
+
     it('由后端恢复后重新加载', async () => {
       await openPage();
       backend.on('POST /system/config/resetByKey', () => {
@@ -338,6 +345,9 @@ describe('参数设置', () => {
   });
 
   describe('管理配置定义', () => {
+    // 只有超级管理员能看到，拥有全部权限
+    beforeEach(() => backend.guardedBy(['system:config:add', 'system:config:edit', 'system:config:remove']));
+
     const openDrawer = async () => {
       const screen = await openPage();
       await screen.click('管理配置定义');
@@ -590,7 +600,8 @@ describe('参数设置', () => {
   it('当前页在删除后不存在时，回到最后一页', async () => {
     const screen = await openPage();
     await screen.goToPage(2);
-    backend.on('POST /system/config/resetByKey').on('GET /system/config/panel', ok(panel(register, password)));
+    backend.on('POST /system/config/resetByKey').guardedBy(['system:config:edit']);
+    backend.on('GET /system/config/panel', ok(panel(register, password)));
 
     await card('空密码').click('恢复默认');
 

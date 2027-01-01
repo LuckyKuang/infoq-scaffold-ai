@@ -68,7 +68,7 @@ describe('岗位管理', () => {
     ['export', ['导出'], []],
     ['list', [], []]
   ])('只有 %s 权限时只显示对应操作', async (permission, toolbar, row) => {
-    const screen = await open(PostPage, { permissions: [`system:post:${permission}`], roles: ['common'] });
+    const screen = await open(PostPage, { permissions: ['system:post:list', `system:post:${permission}`], roles: ['common'] });
 
     expect(actions(screen)).toEqual({ toolbar, row });
   });

@@ -18,7 +18,7 @@
         </el-input>
       </el-form-item>
       <el-form-item prop="email">
-        <el-input v-model="registerForm.email" type="text" size="large" auto-complete="off" :placeholder="proxy.$t('register.email')">
+        <el-input v-model="registerForm.email" type="text" size="large" maxlength="50" auto-complete="off" :placeholder="proxy.$t('register.email')">
           <template #prefix><svg-icon icon-class="email" class="el-input__icon input-icon" /></template>
         </el-input>
       </el-form-item>

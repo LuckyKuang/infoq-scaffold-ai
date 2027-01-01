@@ -3,14 +3,6 @@
     <div v-if="device === 'mobile' && sidebar.opened" class="drawer-bg" @click="handleClickOutside" />
     <side-bar v-if="!sidebar.hide" class="sidebar-container" />
     <div :class="{ hasTagsView: needTagsView, sidebarHide: sidebar.hide }" class="main-container">
-      <!-- <el-scrollbar>
-        <div :class="{ 'fixed-header': fixedHeader }">
-          <navbar ref="navbarRef" @setLayout="setLayout" />
-          <tags-view v-if="needTagsView" />
-        </div>
-        <app-main />
-        <settings ref="settingRef" />
-      </el-scrollbar> -->
       <div :class="{ 'fixed-header': fixedHeader }">
         <navbar @set-layout="setLayout" />
         <tags-view v-if="needTagsView" />
@@ -28,9 +20,8 @@ import SideBar from './components/Sidebar/index.vue';
 import { AppMain, Navbar, Settings, TagsView } from './components';
 import { useAppStore } from '@/store/modules/app';
 import { useSettingsStore } from '@/store/modules/settings';
-import { closeWebSocket, initWebSocket } from '@/utils/websocket';
-import { closeSSE, initSSE } from '@/utils/sse';
-import { useUserStore } from '@/store/modules/user';
+import { initWebSocket } from '@/utils/websocket';
+import { initSSE } from '@/utils/sse';
 
 const settingsStore = useSettingsStore();
 const theme = computed(() => settingsStore.theme);
@@ -64,15 +55,9 @@ watchEffect(() => {
 const settingRef = ref<InstanceType<typeof Settings>>();
 
 onMounted(() => {
-  if (useUserStore().bootstrapState !== 'authenticated' || !useUserStore().profileLoaded) return;
   const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
   initWebSocket(protocol + window.location.host + runtimeConfig.apiBase + '/resource/websocket');
   initSSE(runtimeConfig.apiBase + '/resource/sse');
-});
-
-onUnmounted(() => {
-  closeSSE();
-  closeWebSocket();
 });
 
 const handleClickOutside = () => {

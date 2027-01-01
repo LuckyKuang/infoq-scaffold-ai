@@ -16,7 +16,7 @@
             </div>
           </div>
           <!-- Decorative Blur Element -->
-          <div class="hero-blur-decor" :class="{ dark: isDark }"></div>
+          <div class="hero-blur-decor"></div>
         </el-card>
       </el-col>
 
@@ -71,7 +71,6 @@ import { useSettingsStore } from '@/store/modules/settings';
 import { Promotion, Position } from '@element-plus/icons-vue';
 
 const settingsStore = useSettingsStore();
-const isDark = computed(() => settingsStore.dark);
 const theme = computed(() => settingsStore.theme);
 
 const features = [
@@ -162,7 +161,7 @@ const features = [
     filter: blur(60px);
     pointer-events: none;
 
-    &.dark {
+    .dark & {
       background: rgba(64, 158, 255, 0.05);
     }
   }

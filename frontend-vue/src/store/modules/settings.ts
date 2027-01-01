@@ -41,7 +41,6 @@ export const useSettingsStore = defineStore('setting', () => {
   const sidebarLogo = ref<boolean>(initial.sidebarLogo);
   const dynamicTitle = ref<boolean>(initial.dynamicTitle);
   const animationEnable = ref<boolean>(defaultSettings.animationEnable);
-  const dark = ref<boolean>(defaultSettings.dark);
 
   const setTitle = (value: string) => {
     title.value = value;
@@ -59,7 +58,6 @@ export const useSettingsStore = defineStore('setting', () => {
     sidebarLogo,
     dynamicTitle,
     animationEnable,
-    dark,
     setTitle
   };
 });

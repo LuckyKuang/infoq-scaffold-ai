@@ -114,8 +114,8 @@ describe('会话与路由守卫', () => {
     expect(currentPath()).toBe('/forgot-password');
   });
 
-  it('第三方登录回调不恢复旧会话', async () => {
-    const screen = await startApp('/oauth/callback?error=denied');
+  it.each(['/oauth/callback?error=denied', '/oauth/callback/?error=denied'])('第三方登录回调 %s 不恢复旧会话', async (path) => {
+    const screen = await startApp(path);
 
     expect(screen.text()).toContain('第三方登录失败');
     expect(restores()).toBe(0);
@@ -172,6 +172,26 @@ describe('会话与路由守卫', () => {
 
       expect(restores()).toBe(1);
     });
+  });
+
+  /** 页面顶部的进度条。 */
+  const progress = () => document.querySelector('#nprogress .bar');
+
+  it.each([
+    ['进入页面', () => ok([])],
+    ['没有会话', () => fail('未登录', 401)],
+    ['菜单加载失败', () => fail('菜单加载失败')]
+  ])('打开期间顶部显示进度条，%s后消失', async (_case, reply) => {
+    let finish = () => {};
+    backend.on('GET /system/menu/getRouters', () => new Promise((resolve) => (finish = () => resolve(reply()))));
+    const opening = startApp('/index');
+    await vi.waitFor(() => expect(progress()).not.toBeNull());
+    expect(document.querySelector('#nprogress .spinner')).toBeNull();
+
+    finish();
+    await opening;
+
+    await vi.waitFor(() => expect(progress()).toBeNull(), { timeout: 2000 });
   });
 
   it('恢复过程中显示加载状态', async () => {

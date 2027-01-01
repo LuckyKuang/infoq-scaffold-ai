@@ -96,9 +96,10 @@ describe('存储配置', () => {
     ['remove', ['删除'], ['删除']],
     ['list', [], []]
   ])('只有 %s 权限时只显示对应操作', async (permission, toolbar, row) => {
-    const screen = await open(OssConfigPage, { permissions: [`system:ossConfig:${permission}`], roles: ['common'] });
+    const screen = await open(OssConfigPage, { permissions: ['system:ossConfig:list', `system:ossConfig:${permission}`], roles: ['common'] });
 
     expect(actions(screen)).toEqual({ toolbar, row });
+    expect(screen.rows()[0].field('是否默认').disabled).toBe(permission !== 'edit');
   });
 
   describe('查询', () => {
@@ -334,6 +335,8 @@ describe('存储配置', () => {
   });
 
   describe('切换默认配置', () => {
+    beforeEach(() => backend.guardedBy(['system:ossConfig:edit']));
+
     it('确认后启用，原来的默认配置自动取消', async () => {
       const screen = await openPage();
       backend.on('PUT /resource/oss/config/changeStatus', () => {

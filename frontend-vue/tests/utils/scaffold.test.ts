@@ -9,7 +9,8 @@ import {
   handleTree,
   tansParams,
   getNormalPath,
-  blobValidate
+  blobValidate,
+  parseMenuQuery
 } from '@/utils/scaffold';
 
 describe('utils/scaffold', () => {
@@ -22,8 +23,10 @@ describe('utils/scaffold', () => {
 
   it('formats time from different inputs', () => {
     expect(parseTime(undefined)).toBeNull();
-    expect(parseTime(1700000000, '{y}-{m}-{d}')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(parseTime('1700000000', '{y}')).toMatch(/^\d{4}$/);
+    const seconds = new Date(2024, 0, 2, 3, 4, 5).getTime() / 1000;
+    // 秒、毫秒和数字文字都可以
+    for (const time of [seconds, String(seconds), seconds * 1000]) expect(parseTime(time)).toBe('2024-01-02 03:04:05');
+    expect(parseTime('2024-01-02T00:00:00.000')).toBe('2024-01-02 00:00:00');
     expect(parseTime(new Date('2024-01-07T00:00:00'), '{a}')).toBe('日');
     expect(parseTime('2024-01-01 12:00:01', '{y}/{m}/{d} {h}:{i}:{s}')).toBe('2024/01/01 12:00:01');
   });
@@ -36,6 +39,11 @@ describe('utils/scaffold', () => {
     const target2 = addDateRange({ params: null }, ['2024-02-01', '2024-02-02'], 'CreateTime');
     expect(target2.params.beginCreateTime).toBe('2024-02-01');
     expect(target2.params.endCreateTime).toBe('2024-02-02');
+
+    // 清空日期后不再带上次的范围
+    expect(addDateRange({ params: { beginTime: '2024-01-01', other: 1 } }, null as never)).toEqual({
+      params: { beginTime: undefined, endTime: undefined, other: 1 }
+    });
   });
 
   it('maps dictionary labels', () => {
@@ -50,6 +58,10 @@ describe('utils/scaffold', () => {
     expect(selectDictLabels(datas, '1,0', ',')).toBe('启用,禁用');
     expect(selectDictLabels(datas, ['1', '9'], ',')).toBe('启用,9');
     expect(selectDictLabels(datas, '', ',')).toBe('');
+    expect(selectDictLabels(datas, undefined)).toBe('');
+    expect(selectDictLabels(datas, '1,0')).toBe('启用,禁用');
+    expect(selectDictLabels(datas, '1;0', ';')).toBe('启用;禁用');
+    expect(selectDictLabel({ a: datas[0], b: datas[1] }, 0)).toBe('禁用');
   });
 
   it('formats strings and empty values', () => {
@@ -145,6 +157,18 @@ describe('utils/scaffold', () => {
     const tree = handleTree<TreeNode>(list);
     expect(tree).toHaveLength(1);
     expect(tree[0].children[0].id).toBe(2);
+
+    // 自定义字段；已有的下级保留
+    const custom = handleTree(
+      [
+        { key: 'a', up: '', nodes: [] },
+        { key: 'b', up: 'a' }
+      ],
+      'key',
+      'up',
+      'nodes'
+    );
+    expect(custom).toEqual([{ key: 'a', up: '', nodes: [{ key: 'b', up: 'a', nodes: [] }] }]);
   });
 
   it('transforms params and normal paths', () => {
@@ -156,5 +180,15 @@ describe('utils/scaffold', () => {
   it('validates blob type', () => {
     expect(blobValidate({ type: 'application/octet-stream' })).toBe(true);
     expect(blobValidate({ type: 'application/json' })).toBe(false);
+    for (const data of [undefined, null, 'text', {}]) expect(blobValidate(data)).toBe(false);
+  });
+
+  it('parses menu query and ignores invalid JSON', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(parseMenuQuery('{"id":1}')).toEqual({ id: 1 });
+    expect(parseMenuQuery('')).toEqual({});
+    expect(error).not.toHaveBeenCalled();
+    expect(parseMenuQuery('id=1')).toEqual({});
+    expect(error).toHaveBeenCalledOnce();
   });
 });

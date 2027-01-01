@@ -54,11 +54,6 @@ const setting: DefaultSettings = {
   animationEnable: false,
 
   /**
-   * 是否暗黑模式
-   */
-  dark: false,
-
-  /**
    * 默认语言
    */
   language: LanguageEnum.zh_CN,

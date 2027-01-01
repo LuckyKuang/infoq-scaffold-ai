@@ -262,6 +262,16 @@ export const getNormalPath = (p: string): string => {
   return res;
 };
 
+/** 菜单的路由参数；内容不是 JSON 时忽略，不影响其他菜单。 */
+export const parseMenuQuery = (query?: string): Record<string, string> => {
+  try {
+    return JSON.parse(query || '{}');
+  } catch {
+    console.error(`菜单的路由参数不是 JSON：${query}`);
+    return {};
+  }
+};
+
 // 验证是否为blob格式
 export const blobValidate = (data: unknown): boolean => {
   if (typeof data !== 'object' || data === null || !('type' in data)) {

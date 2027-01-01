@@ -8,7 +8,7 @@
       :headers="uploadHeaders"
       :accept="accept"
       :limit="limit"
-      :disabled="disabled"
+      :disabled="disabled || hydrating"
       :before-upload="handleBeforeUpload"
       :before-remove="handleBeforeRemove"
       :on-success="handleUploadSuccess"
@@ -77,6 +77,8 @@ const normalizedFileTypes = computed(() => props.fileType.map((item) => item.rep
 const accept = computed(() => normalizedFileTypes.value.map((item) => `.${item}`).join(','));
 
 let hydrateVersion = 0;
+/** 已有内容读取完成前不能上传，否则会丢失其中一部分 */
+const hydrating = ref(false);
 
 const normalizeModelValue = (value?: string) =>
   (value || '')
@@ -87,17 +89,13 @@ const normalizeModelValue = (value?: string) =>
 
 const toValueString = (list: OssUploadUserFile[]) =>
   list
-    .filter((item) => item.ossId !== undefined && item.ossId !== null && item.ossId !== '')
     .map((item) => item.ossId)
+    .filter(Boolean)
     .join(',');
 
-const toUploadUid = (value: string | number | undefined, fallback: number) => {
-  const uid = Number(value);
-  return Number.isFinite(uid) ? uid : fallback;
-};
-
 const toUploadFile = (item: OssVO, index: number): OssUploadUserFile => ({
-  uid: toUploadUid(item.ossId, Date.now() + index),
+  // 文件编号超出数字精度，不能转为数字作为标识
+  uid: index,
   name: item.originalName || item.fileName || String(item.ossId),
   status: 'success',
   url: item.url,
@@ -108,21 +106,13 @@ const syncModelValue = () => {
   emit('update:modelValue', toValueString(fileList.value));
 };
 
-const findCurrentFile = (uploadFile: UploadFile) =>
-  fileList.value.find((item) => item.uid === uploadFile.uid || (item.ossId !== undefined && String(item.ossId) === String(uploadFile.uid)));
-
-const removeFile = (uid: number) => {
-  fileList.value = fileList.value.filter((item) => item.uid !== uid);
-  syncModelValue();
-};
-
-const assertUploadResponse = (response: unknown): Required<Pick<UploadResponse, 'data'>> & UploadResponse => {
-  const payload = response as UploadResponse;
-  if (payload?.code !== 200 || !payload.data?.ossId) {
-    throw new Error(payload?.msg || '上传文件响应格式错误');
+/** 全部上传结束，或表单被清空后，关闭上传提示 */
+watch(
+  () => fileList.value.some((item) => item.status === 'ready' || item.status === 'uploading'),
+  (busy) => {
+    if (!busy) modal.closeLoading();
   }
-  return payload as Required<Pick<UploadResponse, 'data'>> & UploadResponse;
-};
+);
 
 watch(
   () => props.modelValue,
@@ -130,6 +120,7 @@ watch(
     const nextValue = normalizeModelValue(value);
     if (!nextValue) {
       hydrateVersion++;
+      hydrating.value = false;
       fileList.value = [];
       return;
     }
@@ -139,27 +130,26 @@ watch(
     }
 
     const currentVersion = ++hydrateVersion;
+    hydrating.value = true;
     try {
-      const response = await listByIds(nextValue);
-      if (!Array.isArray(response.data)) {
-        throw new Error('文件列表响应格式错误');
-      }
-      if (currentVersion !== hydrateVersion) {
-        return;
-      }
-      fileList.value = response.data.map(toUploadFile);
-    } catch {
+      const { data } = await listByIds(nextValue);
       if (currentVersion === hydrateVersion) {
-        fileList.value = [];
+        fileList.value = data.map(toUploadFile);
       }
-      modal.msgError('加载已上传文件失败，请稍后重试');
+    } catch {
+      // 失败原因已由请求封装提示；保留编号，继续上传时不会丢失已有文件
+      if (currentVersion === hydrateVersion) {
+        fileList.value = nextValue.split(',').map((ossId, index) => toUploadFile({ ossId } as OssVO, index));
+      }
+    } finally {
+      if (currentVersion === hydrateVersion) hydrating.value = false;
     }
   },
   { immediate: true }
 );
 
 const handleBeforeUpload: UploadProps['beforeUpload'] = (file: UploadRawFile) => {
-  const fileName = file.name || '';
+  const fileName = file.name;
   const fileExt = fileName.includes('.') ? fileName.slice(fileName.lastIndexOf('.') + 1).toLowerCase() : '';
   if (!normalizedFileTypes.value.includes(fileExt)) {
     modal.msgError(`文件格式不正确，请上传 ${normalizedFileTypes.value.join('/')} 格式文件`);
@@ -177,47 +167,26 @@ const handleBeforeUpload: UploadProps['beforeUpload'] = (file: UploadRawFile) =>
   return true;
 };
 
-const handleUploadSuccess: UploadProps['onSuccess'] = (response: unknown, uploadFile: UploadFile) => {
-  try {
-    const payload = assertUploadResponse(response);
-    const uploadedFile: OssUploadUserFile = {
-      ...uploadFile,
-      name: payload.data.originalName || payload.data.fileName || uploadFile.name,
-      status: 'success',
-      url: payload.data.url || uploadFile.url,
-      ossId: payload.data.ossId
-    };
-    const fileIndex = fileList.value.findIndex((item) => item.uid === uploadFile.uid);
-    if (fileIndex === -1) {
-      fileList.value.push(uploadedFile);
-    } else {
-      fileList.value.splice(fileIndex, 1, uploadedFile);
-    }
-    modal.closeLoading();
-    syncModelValue();
-  } catch (error) {
-    modal.closeLoading();
-    modal.msgError(error instanceof Error ? error.message : '上传文件失败');
-    removeFile(uploadFile.uid);
+const handleUploadSuccess: UploadProps['onSuccess'] = ({ code, msg, data }: UploadResponse, uploadFile: UploadFile) => {
+  if (code !== 200 || !data?.ossId) {
+    modal.msgError((code !== 200 && msg) || '上传文件响应格式错误');
+    fileList.value = fileList.value.filter((item) => item.uid !== uploadFile.uid);
+    return;
   }
+  Object.assign(uploadFile, { name: data.originalName || data.fileName, url: data.url, ossId: data.ossId });
+  syncModelValue();
 };
 
-const handleUploadError: UploadProps['onError'] = (_error: Error, uploadFile: UploadFile) => {
-  modal.closeLoading();
-  modal.msgError('上传文件失败');
-  removeFile(uploadFile.uid);
-};
+const handleUploadError: UploadProps['onError'] = () => modal.msgError('上传文件失败');
 
-const handleBeforeRemove: UploadProps['beforeRemove'] = async (uploadFile: UploadFile) => {
-  const current = findCurrentFile(uploadFile) as OssUploadFile | undefined;
-  if (!current?.ossId) {
-    return true;
-  }
+const handleBeforeRemove: UploadProps['beforeRemove'] = async ({ ossId }: OssUploadFile) => {
+  // 没有上传成功的文件不需要删除
+  if (!ossId) return true;
   try {
-    await delOss(current.ossId);
+    await delOss(ossId);
     return true;
   } catch {
-    modal.msgError('删除已上传文件失败，请稍后重试');
+    // 失败原因已由请求封装提示
     return false;
   }
 };

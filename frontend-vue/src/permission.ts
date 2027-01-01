@@ -22,7 +22,6 @@ router.beforeEach(async (to) => {
     routesInstalled = await useUserStore().bootstrap();
   } catch (error) {
     ElMessage.error((error as Error).message);
-    NProgress.done();
     return false;
   } finally {
     isRelogin.show = false;
@@ -31,7 +30,6 @@ router.beforeEach(async (to) => {
     to.meta.title && useSettingsStore().setTitle(to.meta.title as string);
     /* has token*/
     if (to.path === '/login') {
-      NProgress.done();
       return { path: '/' };
     } else if (isPublicRoute(to.path)) {
       return true;
@@ -45,12 +43,12 @@ router.beforeEach(async (to) => {
       return true;
     } else {
       const redirect = encodeURIComponent(to.fullPath);
-      NProgress.done();
       return `/login?redirect=${redirect}`; // 否则全部重定向到登录页
     }
   }
 });
 
+// 进入、取消或被拦截时都会执行
 router.afterEach(() => {
   NProgress.done();
 });

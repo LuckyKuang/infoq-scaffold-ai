@@ -65,7 +65,15 @@
           <template #default="scope">
             <div class="invite-code-cell">
               <span class="invite-code-text">{{ scope.row.inviteCode }}</span>
-              <el-button link type="primary" icon="DocumentCopy" @click="handleCopy(scope.row.inviteCode)">复制</el-button>
+              <el-button
+                v-copyText="scope.row.inviteCode"
+                v-copyText:callback="() => proxy?.$modal.msgSuccess('邀请码已复制')"
+                link
+                type="primary"
+                icon="DocumentCopy"
+              >
+                复制
+              </el-button>
             </div>
           </template>
         </el-table-column>
@@ -266,12 +274,12 @@ const getList = async () => {
 
 const resetGenerateForm = () => {
   Object.assign(generateForm, initGenerateFormData);
-  generateFormRef.value?.resetFields();
+  generateFormRef.value?.clearValidate();
 };
 
 const resetCancelForm = () => {
   Object.assign(cancelForm, initCancelFormData);
-  cancelFormRef.value?.resetFields();
+  cancelFormRef.value?.clearValidate();
 };
 
 const handleQuery = () => {
@@ -298,7 +306,6 @@ const handleOpenGenerate = () => {
 
 const closeGenerateDialog = () => {
   generateDialog.visible = false;
-  resetGenerateForm();
 };
 
 const submitGenerateForm = () => {
@@ -330,7 +337,6 @@ const handleOpenCancel = (row?: InviteCodeVO) => {
 
 const closeCancelDialog = () => {
   cancelDialog.visible = false;
-  resetCancelForm();
 };
 
 const submitCancelForm = () => {
@@ -363,18 +369,6 @@ const handleDelete = async (row?: InviteCodeVO) => {
 
 const handleExport = () => {
   proxy?.download('system/invite/export', proxy?.addDateRange({ ...queryParams }, dateRange.value), `invite_${new Date().getTime()}.xlsx`);
-};
-
-const handleCopy = async (inviteCode: string) => {
-  const textArea = document.createElement('textarea');
-  textArea.value = inviteCode;
-  textArea.style.position = 'fixed';
-  textArea.style.left = '-9999px';
-  document.body.appendChild(textArea);
-  textArea.select();
-  document.execCommand('copy');
-  document.body.removeChild(textArea);
-  proxy?.$modal.msgSuccess('邀请码已复制');
 };
 
 onMounted(() => {

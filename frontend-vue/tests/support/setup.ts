@@ -1,6 +1,6 @@
 import { config } from '@vue/test-utils';
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus/es';
-import { afterEach, beforeEach, expect, vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { installBrowser, stubBrowser } from './browser';
 
 installBrowser();
@@ -33,10 +33,10 @@ afterEach(() => {
   ElNotification.closeAll();
   ElMessageBox.close();
   document.body.innerHTML = '';
-  const problems = { 没有登记的接口: backend.unexpected(), 'Vue 警告': [...warnings] };
+  const problems = [...backend.unexpected().map((request) => `不应发出的请求：${request}`), ...warnings.map((warning) => `Vue 警告：${warning}`)];
   backend.reset();
   warnings.length = 0;
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  expect(problems).toEqual({ 没有登记的接口: [], 'Vue 警告': [] });
+  if (problems.length) throw new Error(problems.join('\n'));
 });

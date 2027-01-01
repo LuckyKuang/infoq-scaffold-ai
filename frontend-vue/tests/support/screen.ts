@@ -1,7 +1,12 @@
 import { flushPromises } from '@vue/test-utils';
 import { vi } from 'vitest';
+import type { VNode } from 'vue';
+import { hasPermi } from '@/directive/permission';
 import router from '@/router';
 import { backend } from './backend';
+
+/** 用例可能使用假定时器，这里始终用真实的。 */
+const realTimeout = globalThis.setTimeout;
 
 let navigating = false;
 router.beforeEach(() => void (navigating = true));
@@ -17,12 +22,28 @@ export const settle = async () => {
   let previous = '';
   for (let quiet = 0, round = 0; quiet < 3 && round < 60; round++) {
     await flushPromises();
+    // 零延迟定时器实际至少等 1 毫秒，页面很小时前几轮可能还没等到它
+    if (quiet === 1) await new Promise((resolve) => realTimeout(resolve, 1));
     if (navigating) return settle();
     const current = document.body.innerHTML;
     quiet = !backend.busy() && !animating() && current === previous ? quiet + 1 : 0;
     previous = current;
   }
+  // 日期已固定；Vue 会忽略与事件绑定同一时刻的点击，用户总是稍后才操作
+  vi.setSystemTime(Date.now() + 1);
 };
+
+/**
+ * 全屏加载提示已关闭。请求瞬间返回时提示还没有播放动画就被关闭，
+ * Element Plus 在 400 毫秒后才移除它，因此需要等待；一直没有关闭时失败。
+ */
+export const loadingClosed = () =>
+  vi.waitFor(
+    () => {
+      if (document.querySelector('.el-loading-mask')) throw new Error('加载提示没有关闭');
+    },
+    { timeout: 2000, interval: 10 }
+  );
 
 const waitFor = <T>(find: () => T) => vi.waitFor(find, { timeout: 1500, interval: 10 });
 const clean = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
@@ -56,7 +77,19 @@ const nameOf = (button: Element) => {
 
 const BUTTONS = 'button, [role="button"], a.el-link, [role="menuitem"], a[href]';
 
+/** 按钮或它所在元素上 v-hasPermi 的权限标识。 */
+const guardOf = (element: Element | null): string[] | undefined => {
+  for (let node = element; node; node = node.parentElement) {
+    const { dirs } = (node as Element & { __vnode?: VNode }).__vnode ?? {};
+    const guard = dirs?.find(({ dir }) => dir === hasPermi);
+    if (guard) return guard.value;
+  }
+  return undefined;
+};
+
 const press = async (element: Element) => {
+  const guard = guardOf(element);
+  if (guard) backend.guardedBy(guard);
   element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
   await settle();
 };
@@ -256,6 +289,8 @@ export class Screen {
 
   find = (selector: string) => this.all(selector)[0];
 
+  findAll = (selector: string) => this.all(selector);
+
   /** 当前可见按钮的名称；不含表格行内的按钮。 */
   buttons = () =>
     this.all(BUTTONS)
@@ -411,10 +446,10 @@ export class Screen {
     await press(this.all('.el-tabs__item').find((element) => clean(element.textContent) === name)!);
   }
 
-  /** 在上传控件中选择一个文件。 */
-  async chooseFile(file: File) {
+  /** 在上传控件中选择文件。 */
+  async chooseFile(...files: File[]) {
     const input = this.root().querySelector<HTMLInputElement>('input[type="file"]')!;
-    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    Object.defineProperty(input, 'files', { value: files, configurable: true });
     input.dispatchEvent(new Event('change', { bubbles: true }));
     await settle();
   }

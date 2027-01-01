@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { runtimeConfig } from '@/config/runtime';
+import { useUserStore } from '@/store/modules/user';
 import request from '@/utils/request';
 
 /**
@@ -39,6 +41,36 @@ class ReplyWithHeaders {
   ) {}
 }
 
+/** 后端的接口清单：方法、地址和访问条件；由后端的 EndpointAccessTest 保证与实现一致。 */
+export const endpoints = readFileSync('../backend/infoq-admin/src/test/resources/endpoint-access.csv', 'utf8')
+  .split(/\r?\n/)
+  .filter((line) => line && !line.startsWith('#'))
+  .map((line) => {
+    const [method, path, access, permission] = line.split(',');
+    return { method, path, access, permission, pattern: new RegExp(`^${path.replace(/\{\w+\}/g, '[^/]+')}$`) };
+  });
+/** 与后端一致：固定地址优先于带路径参数的地址。 */
+export const endpointOf = (method: string, path: string) => {
+  const matched = endpoints.filter((item) => item.method === method && item.pattern.test(path));
+  return matched.find((item) => !item.path.includes('{')) ?? matched[0];
+};
+
+/** 与后端一致：接口必须存在，当前用户必须满足它的访问条件。{@code /example/} 开头的是只用于测试请求封装的虚构地址。 */
+const refuse = (method: string, path: string) => {
+  if (path.startsWith('/example/')) return undefined;
+  const endpoint = endpointOf(method, path);
+  if (!endpoint) return '后端没有这个接口';
+  const { permissions, roles, bootstrapState } = useUserStore();
+  if (bootstrapState !== 'authenticated' || !endpoint.permission) return undefined;
+  if (endpoint.access === 'admin' && !roles.includes('superadmin')) return '只有超级管理员可以访问';
+  if (!permissions.some((item) => item === '*:*:*' || item === endpoint.permission)) return `没有权限 ${endpoint.permission}`;
+  // 查询用到的权限由页面打开时检查；导出和修改所需的权限必须与按钮的权限标识一致
+  if (method === 'GET' || guard.includes(endpoint.permission)) return undefined;
+  return `需要权限 ${endpoint.permission}，而按钮的权限标识是 ${guard.join('、') || '空'}`;
+};
+/** 最近点击的带权限标识的按钮。 */
+let guard: string[] = [];
+
 const routes: { method: string; pattern: RegExp; reply: Reply }[] = [];
 const history: Call[] = [];
 const unexpected: string[] = [];
@@ -57,6 +89,8 @@ const answer = async (method: string, url: string, body: unknown, headers: Recor
     params: {}
   };
   history.push(call);
+  const refused = refuse(call.method, call.path);
+  if (refused) unexpected.push(`${call.method} ${call.path} ${refused}`);
   const matched = routes.filter((item) => item.method === call.method && item.pattern.test(call.path));
   // 与后端一致：固定地址优先于带路径参数的地址；同一地址以后登记的为准
   const route = matched.findLast((item) => !item.pattern.source.includes('(?<')) ?? matched.at(-1);
@@ -141,6 +175,8 @@ class UploadRequest extends EventTarget {
 }
 
 export const backend = {
+  /** 未登记的接口、后端没有的接口，以及后端会因权限拒绝的请求。 */
+  unexpected: () => [...new Set(unexpected)],
   /** 登记应答，例如 {@code 'GET /system/user/:id'}；同一接口后登记的优先。 */
   on(route: string, reply: Reply = ok()) {
     const [method, path] = route.split(' ');
@@ -163,6 +199,11 @@ export const backend = {
     history.length = 0;
   },
   busy: () => pending > 0,
+  /** 之后的修改请求由带有这些权限标识的按钮触发；不使用 v-hasPermi 控制的操作，由用例说明它受什么权限控制。 */
+  guardedBy(permissions: string[]) {
+    guard = permissions;
+    return backend;
+  },
   install() {
     request.defaults.adapter = axios.defaults.adapter = adapter as never;
     vi.stubGlobal('fetch', fetchStub);
@@ -170,6 +211,6 @@ export const backend = {
   },
   reset() {
     routes.length = history.length = unexpected.length = 0;
-  },
-  unexpected: () => [...new Set(unexpected)]
+    guard = [];
+  }
 };

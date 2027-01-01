@@ -31,13 +31,13 @@
     <div class="drawer-item">
       <span>主题颜色</span>
       <span class="comp-style">
-        <el-color-picker v-model="theme" :predefine="predefineColors" @change="themeChange" />
+        <el-color-picker v-model="theme" :clearable="false" :predefine="predefineColors" @change="themeChange" />
       </span>
     </div>
     <div class="drawer-item">
       <span>深色模式</span>
       <span class="comp-style">
-        <el-switch v-model="isDark" class="drawer-switch" @change="toggleDark" />
+        <el-switch v-model="isDark" class="drawer-switch" />
       </span>
     </div>
 
@@ -101,7 +101,6 @@ import { useSettingsStore } from '@/store/modules/settings';
 import { usePermissionStore } from '@/store/modules/permission';
 import { handleThemeStyle } from '@/utils/theme';
 import { SideThemeEnum } from '@/enums/SideThemeEnum';
-import defaultSettings from '@/settings';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const appStore = useAppStore();
@@ -111,7 +110,6 @@ const permissionStore = usePermissionStore();
 const showSettings = ref(false);
 const theme = ref(settingsStore.theme);
 const sideTheme = ref(settingsStore.sideTheme);
-const storeSettings = computed(() => settingsStore);
 const predefineColors = ref(['#1F6FD0', '#ff4500', '#ff8c00', '#ffd700', '#90ee90', '#00ced1', '#1e90ff', '#c71585']);
 
 // 是否暗黑模式
@@ -121,14 +119,13 @@ const isDark = useDark({
   valueLight: 'light'
 });
 // 匹配菜单颜色
-watch(isDark, () => {
-  if (isDark.value) {
-    settingsStore.sideTheme = SideThemeEnum.DARK;
-  } else {
-    settingsStore.sideTheme = sideTheme.value;
-  }
-});
-const toggleDark = () => useToggle(isDark);
+watch(
+  isDark,
+  () => {
+    settingsStore.sideTheme = isDark.value ? SideThemeEnum.DARK : sideTheme.value;
+  },
+  { immediate: true }
+);
 
 const topNavChange = (val: boolean) => {
   if (!val) {
@@ -148,24 +145,15 @@ const themeChange = (val: string) => {
 };
 const handleTheme = (val: string) => {
   sideTheme.value = val;
-  if (isDark.value && val === SideThemeEnum.LIGHT) {
-    // 暗黑模式颜色不变
-    settingsStore.sideTheme = SideThemeEnum.DARK;
-    return;
-  }
-  settingsStore.sideTheme = val;
+  // 暗黑模式颜色不变
+  settingsStore.sideTheme = isDark.value ? SideThemeEnum.DARK : val;
 };
 const saveSetting = () => {
   proxy?.$modal.loading('正在保存到本地，请稍候...');
-  const settings = useStorage<LayoutSetting>('layout-setting', defaultSettings);
-  settings.value.topNav = storeSettings.value.topNav;
-  settings.value.tagsView = storeSettings.value.tagsView;
-  settings.value.tagsIcon = storeSettings.value.tagsIcon;
-  settings.value.fixedHeader = storeSettings.value.fixedHeader;
-  settings.value.sidebarLogo = storeSettings.value.sidebarLogo;
-  settings.value.dynamicTitle = storeSettings.value.dynamicTitle;
-  settings.value.sideTheme = storeSettings.value.sideTheme;
-  settings.value.theme = storeSettings.value.theme;
+  const { topNav, tagsView, tagsIcon, fixedHeader, sidebarLogo, dynamicTitle, theme } = settingsStore;
+  // 侧边栏主题保存用户的选择，而不是深色模式下的临时颜色
+  const settings = { topNav, tagsView, tagsIcon, fixedHeader, sidebarLogo, dynamicTitle, sideTheme: sideTheme.value, theme };
+  useStorage<Partial<LayoutSetting>>('layout-setting', {}).value = settings;
   setTimeout(() => {
     proxy?.$modal.closeLoading();
   }, 1000);

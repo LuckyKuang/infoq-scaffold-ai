@@ -92,7 +92,7 @@ describe('菜单管理', () => {
     ['remove', ['级联删除'], ['删除']],
     ['list', [], []]
   ])('只有 %s 权限时只显示对应操作', async (permission, toolbar, row) => {
-    const screen = await open(MenuPage, { permissions: [`system:menu:${permission}`], roles: ['common'] });
+    const screen = await open(MenuPage, { permissions: ['system:menu:list', `system:menu:${permission}`] });
 
     expect(actions(screen)).toEqual({ toolbar, row });
   });
@@ -276,6 +276,20 @@ describe('菜单管理', () => {
       await form.fill({ 上级菜单: '用户管理', 菜单类型: '按钮', 菜单名称: '用户导入', 显示排序: 1, 权限字符: 'system:user:import' });
       await form.click('确定');
       expect(backend.last('POST /system/menu').body).toMatchObject({ parentId: 100, menuType: 'F', perms: 'system:user:import' });
+    });
+
+    it.each(['id=1', '[1]', '"1"', '1', 'null'])('路由参数 %s 不是 JSON 对象时提示，不提交', async (query) => {
+      const { form } = await openForm();
+      await form.fill({ 菜单类型: '菜单', 菜单名称: '用户详情', 显示排序: 1, 路由地址: 'detail', 路由参数: query });
+
+      await form.click('确定');
+
+      expect(await form.errors()).toEqual({ 路由参数: '路由参数必须是 JSON 对象，如 {"id": 1}' });
+      expect(backend.calls('POST /system/menu')).toEqual([]);
+
+      await form.fill({ 路由参数: '{"id": 1}' });
+      await form.click('确定');
+      expect(backend.last('POST /system/menu').body).toMatchObject({ queryParam: '{"id": 1}' });
     });
 
     it('超过长度时提示或不能继续输入', async () => {

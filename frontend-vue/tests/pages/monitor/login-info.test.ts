@@ -48,7 +48,7 @@ describe('登录日志', () => {
     ['export', ['导出']],
     ['list', []]
   ])('只有 %s 权限时只显示对应操作', async (permission, toolbar) => {
-    const screen = await open(LoginInfoPage, { permissions: [`monitor:loginInfo:${permission}`], roles: ['common'] });
+    const screen = await open(LoginInfoPage, { permissions: ['monitor:loginInfo:list', `monitor:loginInfo:${permission}`], roles: ['common'] });
 
     expect(['删除', '清空', '解锁', '导出'].filter((name) => screen.has(name))).toEqual(toolbar);
   });

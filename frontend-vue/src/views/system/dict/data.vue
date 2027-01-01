@@ -124,7 +124,7 @@
 <script setup name="Data" lang="ts">
 import { useDictStore } from '@/store/modules/dict';
 import { maxLength } from '@/utils/validate';
-import { getType, optionselect as getDictOptionselect } from '@/api/system/dict/type';
+import { optionselect as getDictOptionselect } from '@/api/system/dict/type';
 import { addData, delData, getData, listData, updateData } from '@/api/system/dict/data';
 import { DictTypeVO } from '@/api/system/dict/type/types';
 import { DictDataForm, DictDataQuery, DictDataVO } from '@/api/system/dict/data/types';
@@ -190,23 +190,23 @@ const data = reactive<PageData<DictDataForm, DictDataQuery>>({
 
 const { queryParams, form, rules } = toRefs(data);
 
-/** 查询字典类型详细 */
-const getTypes = async (dictId: string | number) => {
+/** 从全部字典中找到当前字典，再查询它的数据 */
+const openDict = async () => {
   try {
-    const { data } = await getType(dictId);
-    queryParams.value.dictType = data.dictType;
-    defaultDictType.value = data.dictType;
+    const { data } = await getDictOptionselect();
+    typeOptions.value = data;
+    const current = data.find((item) => String(item.dictId) === route.params.dictId);
+    if (!current) {
+      proxy?.$modal.msgError('字典不存在');
+      return;
+    }
+    queryParams.value.dictType = defaultDictType.value = current.dictType;
     await getList();
   } finally {
     loading.value = false;
   }
 };
 
-/** 查询字典类型列表 */
-const getTypeList = async () => {
-  const res = await getDictOptionselect();
-  typeOptions.value = res.data;
-};
 /** 查询字典数据列表 */
 const getList = async () => {
   loading.value = true;
@@ -320,8 +320,5 @@ const handleExport = () => {
   );
 };
 
-onMounted(() => {
-  getTypes(route.params.dictId as string);
-  getTypeList();
-});
+onMounted(openDict);
 </script>

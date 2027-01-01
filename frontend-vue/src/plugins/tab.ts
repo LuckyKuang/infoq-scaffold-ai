@@ -1,82 +1,47 @@
 import router from '@/router';
-import { NavigationFailure, RouteLocationMatched, RouteLocationNormalized, RouteLocationRaw } from 'vue-router';
+import { RouteLocationNormalized, RouteLocationRaw } from 'vue-router';
 import { useTagsViewStore } from '@/store/modules/tagsView';
+
+const current = () => router.currentRoute.value;
 
 export default {
   /**
-   * 刷新当前tab页签
-   * @param obj 标签对象
+   * 刷新tab页签，默认刷新当前页签
+   * @param view 标签对象
    */
-  async refreshPage(obj?: RouteLocationNormalized): Promise<void> {
-    const { path, query, matched } = router.currentRoute.value;
-    if (obj === undefined) {
-      matched.forEach((m: RouteLocationMatched) => {
-        if (m.components && m.components.default && m.components.default.name) {
-          if (!['Layout', 'ParentView'].includes(m.components.default.name)) {
-            obj = {
-              name: m.components.default.name,
-              path: path,
-              query: query,
-              matched: undefined,
-              fullPath: undefined,
-              hash: undefined,
-              params: undefined,
-              redirectedFrom: undefined,
-              meta: undefined
-            };
-          }
-        }
-      });
-    }
-    let query1: undefined | {} = {};
-    let path1: undefined | string = '';
-    if (obj) {
-      query1 = obj.query;
-      path1 = obj.path;
-    }
-    await useTagsViewStore().delCachedView(obj);
-    await router.replace({
-      path: '/redirect' + path1,
-      query: query1
-    });
+  async refreshPage(view: RouteLocationNormalized = current()) {
+    useTagsViewStore().delCachedView(view);
+    await router.replace({ path: '/redirect' + view.path, query: view.query });
+    // 已离开原地址，此时移除内嵌网页，返回后重新加载
+    useTagsViewStore().delIframeView(view);
   },
   // 关闭当前tab页签，打开新页签
-  closeOpenPage(obj: RouteLocationRaw): void {
-    useTagsViewStore().delView(router.currentRoute.value);
-    if (obj !== undefined) {
-      router.push(obj);
-    }
+  closeOpenPage(target: RouteLocationRaw) {
+    useTagsViewStore().delView(current());
+    return router.push(target);
   },
-  // 关闭指定tab页签
-  async closePage(
-    obj?: RouteLocationNormalized
-  ): Promise<{ visitedViews: RouteLocationNormalized[]; cachedViews: string[] } | void | NavigationFailure> {
-    if (obj === undefined) {
-      // prettier-ignore
-      const { visitedViews } = await useTagsViewStore().delView(router.currentRoute.value);
-      const latestView = visitedViews.slice(-1)[0];
-      if (latestView) {
-        return router.push(latestView.fullPath);
-      }
-      return router.push('/');
-    }
-    return useTagsViewStore().delView(obj);
+  /**
+   * 关闭tab页签，默认关闭当前页签；当前页签被关闭后回到最后一个页签
+   * @param view 标签对象
+   */
+  async closePage(view: RouteLocationNormalized = current()) {
+    return leaveClosed(useTagsViewStore().delView(view));
   },
   // 关闭所有tab页签
-  closeAllPage() {
-    return useTagsViewStore().delAllViews();
+  async closeAllPage() {
+    return leaveClosed(useTagsViewStore().delAllViews());
   },
   // 关闭左侧tab页签
-  closeLeftPage(obj?: RouteLocationNormalized) {
-    return useTagsViewStore().delLeftTags(obj || router.currentRoute.value);
+  async closeLeftPage(view: RouteLocationNormalized = current()) {
+    return leaveClosed(useTagsViewStore().delLeftTags(view));
   },
   // 关闭右侧tab页签
-  closeRightPage(obj?: RouteLocationNormalized) {
-    return useTagsViewStore().delRightTags(obj || router.currentRoute.value);
+  async closeRightPage(view: RouteLocationNormalized = current()) {
+    return leaveClosed(useTagsViewStore().delRightTags(view));
   },
   // 关闭其他tab页签
-  closeOtherPage(obj?: RouteLocationNormalized) {
-    return useTagsViewStore().delOthersViews(obj || router.currentRoute.value);
+  async closeOtherPage(view: RouteLocationNormalized = current()) {
+    return leaveClosed(useTagsViewStore().delOthersViews(view));
   },
   /**
    * 打开tab页签
@@ -85,14 +50,19 @@ export default {
    * @param query 参数
    */
   openPage(url: string, title?: string, query?: Record<string, unknown>) {
-    const obj = { path: url, query: { ...query, title } };
-    return router.push(obj);
+    return router.push({ path: url, query: { ...query, title } as Record<string, string> });
   },
   /**
    * 修改tab页签
-   * @param obj 标签对象
+   * @param view 标签对象
    */
-  updatePage(obj: RouteLocationNormalized) {
-    return useTagsViewStore().updateVisitedView(obj);
+  updatePage(view: RouteLocationNormalized) {
+    useTagsViewStore().updateVisitedView(view);
   }
+};
+
+/** 当前页签仍然打开时留在原处，否则转到剩余的最后一个页签。 */
+const leaveClosed = async (remaining: RouteLocationNormalized[]) => {
+  if (remaining.some((view) => view.path === current().path)) return;
+  await router.push(remaining.at(-1)?.fullPath ?? '/');
 };

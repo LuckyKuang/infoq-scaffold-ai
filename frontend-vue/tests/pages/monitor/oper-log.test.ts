@@ -82,7 +82,7 @@ describe('操作日志', () => {
     ['query', [], ['详细']],
     ['list', [], []]
   ])('只有 %s 权限时只显示对应操作', async (permission, toolbar, row) => {
-    const screen = await open(OperLogPage, { permissions: [`monitor:operLog:${permission}`], roles: ['common'] });
+    const screen = await open(OperLogPage, { permissions: ['monitor:operLog:list', `monitor:operLog:${permission}`], roles: ['common'] });
 
     expect(['删除', '清空', '导出'].filter((name) => screen.has(name))).toEqual(toolbar);
     expect(screen.rows()[0].buttons()).toEqual(row);

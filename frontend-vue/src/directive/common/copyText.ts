@@ -3,37 +3,37 @@
  * Copyright (c) 2022 infoq-scaffold-backend
  */
 import { DirectiveBinding } from 'vue';
+import modal from '@/plugins/modal';
 
 type CopyBindingValue = string | ((value: string) => void);
 
 interface CopyTextElement extends HTMLElement {
   $copyCallback?: (value: string) => void;
   $copyValue?: string;
-  $destroyCopy?: () => void;
 }
 
 export default {
   beforeMount(el: CopyTextElement, { value, arg }: DirectiveBinding<CopyBindingValue>) {
-    if (arg === 'callback' && typeof value === 'function') {
-      el.$copyCallback = value;
-    } else {
-      el.$copyValue = typeof value === 'string' ? value : '';
-      const handler = () => {
-        copyTextToClipboard(el.$copyValue || '');
-        if (el.$copyCallback) {
-          el.$copyCallback(el.$copyValue || '');
-        }
-      };
-      el.addEventListener('click', handler);
-      el.$destroyCopy = () => el.removeEventListener('click', handler);
+    if (arg === 'callback') {
+      el.$copyCallback = value as (value: string) => void;
+      return;
     }
+    el.$copyValue = value as string;
+    el.addEventListener('click', () => {
+      if (copyTextToClipboard(el.$copyValue)) el.$copyCallback?.(el.$copyValue);
+      else modal.msgError('复制失败，请手动复制');
+    });
+  },
+  updated(el: CopyTextElement, { value, arg }: DirectiveBinding<CopyBindingValue>) {
+    if (arg !== 'callback') el.$copyValue = value as string;
   }
 };
 
-function copyTextToClipboard(input: string, { target = document.body } = {}) {
+const copyTextToClipboard = (input: string) => {
   const element = document.createElement('textarea');
-  const previouslyFocusedElement = document.activeElement as HTMLInputElement;
+  const previouslyFocusedElement = document.activeElement as HTMLElement | null;
   element.value = input;
+
   // Prevent keyboard from showing on mobile
   element.setAttribute('readonly', '');
 
@@ -43,33 +43,22 @@ function copyTextToClipboard(input: string, { target = document.body } = {}) {
   element.style.fontSize = '12pt'; // Prevent zooming on iOS
 
   const selection = document.getSelection();
-  let originalRange;
-  if (selection) {
-    originalRange = selection?.rangeCount > 0 && selection.getRangeAt(0);
-  }
-  target.append(element);
+  const originalRange = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
+  document.body.append(element);
   element.select();
 
   // Explicit selection workaround for iOS
-  element.selectionStart = 0;
-  element.selectionEnd = input.length;
+  element.setSelectionRange(0, element.value.length);
 
-  let isSuccess = false;
-  try {
-    isSuccess = document.execCommand('copy');
-  } catch (err) {
-    console.error(err);
-  }
+  const copied = document.execCommand('copy');
   element.remove();
 
   if (originalRange) {
-    selection?.removeAllRanges();
-    selection?.addRange(originalRange);
+    selection.removeAllRanges();
+    selection.addRange(originalRange);
   }
 
   // Get the focus back on the previously focused element, if it exists
-  if (previouslyFocusedElement) {
-    previouslyFocusedElement.focus();
-  }
-  return isSuccess;
-}
+  previouslyFocusedElement?.focus();
+  return copied;
+};
