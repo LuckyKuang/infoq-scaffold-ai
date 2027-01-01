@@ -1,7 +1,7 @@
 # AGENTS.md
 |IMPORTANT: Prefer retrieval-led reasoning over pre-training-led reasoning for any project tasks. Read repository files before relying on framework pretraining data.
 |Scope:本文件适用于 `frontend-react` 及其子目录，用于把根规则收窄到 React admin 语境。
-|Stack:React 19.3.1|TypeScript 6.0.3|Vite 8.4.5|Ant Design 6.7.4|React Router 7.18.6|Zustand|Vitest 5.1.2|Testing Library
+|Stack:React 19.3.1|TypeScript 6.0.3|Vite 8.4.6|Ant Design 6.7.5|React Router 7.18.8|Zustand|Vitest 5.1.2|Testing Library
 |Workspace Layout:src/pages|src/components|src/api|src/store|src/router|src/utils|src/hooks|tests
 |Environment Baseline:Node 26.15.1|Docker builder 固定 node:26.15.1|pnpm >=12.30.1 <13|packageManager pnpm@12.30.1
 |Runtime Config:React admin production 镜像是环境无关产物，运行期从同源 `/config.js` 读取 API、标题、客户端、开关与两组浏览器 RSA；部署期由受控配置渲染并挂载，target RSA 由 `tools/production_config.mjs check --scope deploy` 校验。|`VITE_APP_*` 只用于本地 dev/build 默认值，不得把生产密钥固化进镜像；后端请求私钥不得进入 `/config.js`。|浏览器协议私钥是公开内容，公网仍须 HTTPS，静态产物与运行时配置检查不能替代真实登录验收。

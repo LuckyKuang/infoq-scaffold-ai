@@ -28,15 +28,15 @@
         <redisson.version>4.9.0</redisson.version>
         <lock4j.version>2.2.7</lock4j.version>
         <dynamic-ds.version>4.6.0</dynamic-ds.version>
-        <mapstruct-plus.version>1.5.4</mapstruct-plus.version>
+        <mapstruct-plus.version>1.5.6</mapstruct-plus.version>
         <mapstruct-plus.lombok.version>0.2.0</mapstruct-plus.lombok.version>
         <lombok.version>1.18.48</lombok.version>
         <bouncycastle.version>1.87</bouncycastle.version>
         <!-- 离线IP地址定位库 -->
         <ip2region.version>3.3.8</ip2region.version>
-        <oshi.version>7.9.0</oshi.version>
+        <oshi.version>7.9.1</oshi.version>
         <!-- OSS 配置 -->
-        <aws.sdk.version>2.61.4</aws.sdk.version>
+        <aws.sdk.version>2.61.10</aws.sdk.version>
         <!-- 可关闭中间件插件 -->
         <paho-mqtt.version>1.2.5</paho-mqtt.version>
         <elasticsearch-java.version>9.5.8</elasticsearch-java.version>
@@ -51,7 +51,7 @@
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
         <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
-        <flatten-maven-plugin.version>1.10.1</flatten-maven-plugin.version>
+        <flatten-maven-plugin.version>1.10.2</flatten-maven-plugin.version>
         <backend.unit.test.timeout.seconds>60</backend.unit.test.timeout.seconds>
         <surefireArgLine/>
         <!-- 默认执行测试，必要时通过命令行显式覆盖 -->
