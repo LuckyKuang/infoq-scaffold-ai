@@ -31,7 +31,7 @@ class OAuthCallbackMappingTest {
         assertEquals("/vue/oauth/callback", properties.resolveFrontendCallbackPath("/vue/user/profile"));
         assertEquals("/react/admin/oauth/callback", properties.resolveFrontendCallbackPath("/react/admin/index"));
         assertThrows(ServiceException.class, () -> properties.resolveFrontendCallbackPath("/react-evil/index"));
-        assertThrows(ServiceException.class, () -> properties.resolveFrontendCallbackPath(null));
+        assertEquals("OAuth redirect has no configured frontend callback", assertThrows(ServiceException.class, () -> properties.resolveFrontendCallbackPath(null)).getMessage());
         assertThrows(ServiceException.class, () -> properties.resolveFrontendCallbackPath("/index"));
     }
     @Test void explicitRootAndLegacySingleFrontendWorkWithoutGuessing() {

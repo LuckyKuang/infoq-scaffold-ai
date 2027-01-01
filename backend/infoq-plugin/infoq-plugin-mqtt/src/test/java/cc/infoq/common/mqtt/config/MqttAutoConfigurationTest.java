@@ -19,8 +19,8 @@ class MqttAutoConfigurationTest {
         contextRunner.run(context -> {
             assertFalse(context.containsBean("mqttClientRegistry"));
             assertTrue(context.getBeansOfType(MqttStatusProvider.class).isEmpty());
-            assertThrows(MqttUnavailableException.class, () -> context.getBean(MqttPublisher.class).publish(
-                new MqttPublishCommand(MqttProtocol.V3_1_1, "device/event", new byte[0], 0, false, null)));
+            assertEquals("MQTT plugin is disabled", assertThrows(MqttUnavailableException.class, () -> context.getBean(MqttPublisher.class).publish(
+                new MqttPublishCommand(MqttProtocol.V3_1_1, "device/event", new byte[0], 0, false, null))).getMessage());
         });
     }
 

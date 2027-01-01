@@ -1,5 +1,6 @@
 package cc.infoq.common.utils;
 
+import cc.infoq.common.constant.Constants;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.convert.Convert;
 import cn.hutool.core.lang.Validator;
@@ -110,7 +111,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @return 结果
      */
     public static boolean ishttp(String link) {
-        return Validator.isUrl(link);
+        // Validator.isUrl 接受任意协议（ftp、file、jar 等），这里只认 http(s)
+        return startWithAnyIgnoreCase(link, Constants.HTTP, Constants.HTTPS) && Validator.isUrl(link);
     }
 
     /**

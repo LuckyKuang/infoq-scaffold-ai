@@ -148,13 +148,9 @@ public class DataPermissionHelper {
     }
 
     private static IgnoreStrategy getIgnoreStrategy() {
-        Object ignoreStrategyLocal = ReflectUtils.getStaticFieldValue(ReflectUtils.getField(InterceptorIgnoreHelper.class, "IGNORE_STRATEGY_LOCAL"));
-        if (ignoreStrategyLocal instanceof ThreadLocal<?> IGNORE_STRATEGY_LOCAL) {
-            if (IGNORE_STRATEGY_LOCAL.get() instanceof IgnoreStrategy ignoreStrategy) {
-                return ignoreStrategy;
-            }
-        }
-        return null;
+        ThreadLocal<?> ignoreStrategyLocal = (ThreadLocal<?>) ReflectUtils.getStaticFieldValue(
+            ReflectUtils.getField(InterceptorIgnoreHelper.class, "IGNORE_STRATEGY_LOCAL"));
+        return (IgnoreStrategy) ignoreStrategyLocal.get();
     }
 
     /**
@@ -175,20 +171,25 @@ public class DataPermissionHelper {
      * 关闭忽略数据权限
      */
     private static void disableIgnore() {
+        // 先出栈再判断：执行期间策略可能已被清除，不出栈会让本线程之后的忽略一直无法关闭
+        Stack<Integer> reentrantStack = REENTRANT_IGNORE.get();
+        reentrantStack.pop();
+        if (!reentrantStack.isEmpty()) {
+            return;
+        }
+        REENTRANT_IGNORE.remove();
         IgnoreStrategy ignoreStrategy = getIgnoreStrategy();
-        if (ObjectUtil.isNotNull(ignoreStrategy)) {
-            boolean noOtherIgnoreStrategy = !Boolean.TRUE.equals(ignoreStrategy.getDynamicTableName())
-                && !Boolean.TRUE.equals(ignoreStrategy.getBlockAttack())
-                && !Boolean.TRUE.equals(ignoreStrategy.getIllegalSql())
-                && CollectionUtil.isEmpty(ignoreStrategy.getOthers());
-            Stack<Integer> reentrantStack = REENTRANT_IGNORE.get();
-            boolean empty = reentrantStack.isEmpty() || reentrantStack.pop() == 1;
-            if (noOtherIgnoreStrategy && empty) {
-                InterceptorIgnoreHelper.clearIgnoreStrategy();
-            } else if (empty) {
-                ignoreStrategy.setDataPermission(false);
-            }
-
+        if (ObjectUtil.isNull(ignoreStrategy)) {
+            return;
+        }
+        boolean noOtherIgnoreStrategy = !Boolean.TRUE.equals(ignoreStrategy.getDynamicTableName())
+            && !Boolean.TRUE.equals(ignoreStrategy.getBlockAttack())
+            && !Boolean.TRUE.equals(ignoreStrategy.getIllegalSql())
+            && CollectionUtil.isEmpty(ignoreStrategy.getOthers());
+        if (noOtherIgnoreStrategy) {
+            InterceptorIgnoreHelper.clearIgnoreStrategy();
+        } else {
+            ignoreStrategy.setDataPermission(false);
         }
     }
 

@@ -27,7 +27,7 @@ class SqlUtilTest {
     void escapeOrderBySqlShouldRejectIllegalCharacters() {
         String invalid = "create_time desc;";
 
-        assertThrows(IllegalArgumentException.class, () -> SqlUtil.escapeOrderBySql(invalid));
+        assertEquals("参数不符合规范，不能进行查询", assertThrows(IllegalArgumentException.class, () -> SqlUtil.escapeOrderBySql(invalid)).getMessage());
         assertFalse(SqlUtil.isValidOrderBySql(invalid));
     }
 

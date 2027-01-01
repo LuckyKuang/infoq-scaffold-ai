@@ -1,15 +1,11 @@
 package cc.infoq.common.security.browser;
 
+import cn.hutool.crypto.digest.DigestUtil;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
-
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 
 public class BrowserSessionCookies {
     public static final String PATH = "/auth/browser-session";
@@ -47,10 +43,6 @@ public class BrowserSessionCookies {
     }
 
     public static String digest(String value) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 is unavailable", exception);
-        }
+        return DigestUtil.sha256Hex(value);
     }
 }

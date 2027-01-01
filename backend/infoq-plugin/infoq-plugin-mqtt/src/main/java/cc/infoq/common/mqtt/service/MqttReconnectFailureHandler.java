@@ -16,11 +16,14 @@ final class MqttReconnectFailureHandler {
                                        MqttPluginMonitor monitor,
                                        Throwable failure) {
         monitor.connectionFailed(protocol, failure);
-        try {
-            client.close();
-        } catch (Exception closeFailure) {
-            log.warn("MQTT {} close after reconnect subscription failure: {}", protocol,
-                closeFailure.getClass().getSimpleName());
-        }
+        // 订阅结果由 Paho 的回调线程通知，而 Paho 禁止在回调线程里断开连接
+        Thread.ofVirtual().name("mqtt-close-" + protocol).start(() -> {
+            try {
+                client.close();
+            } catch (Exception closeFailure) {
+                log.warn("MQTT {} close after reconnect subscription failure: {}", protocol,
+                    closeFailure.getClass().getSimpleName());
+            }
+        });
     }
 }

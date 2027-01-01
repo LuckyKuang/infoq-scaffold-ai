@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @Tag("dev")
@@ -17,7 +18,7 @@ class MqttPropertiesValidatorTest {
         MqttProperties properties = validV3Properties();
         properties.getV3().setConnectTimeout(Duration.ofMillis(999));
 
-        assertThrows(IllegalStateException.class, () -> MqttPropertiesValidator.validate(properties));
+        assertEquals("MQTT V3_1_1 connect timeout must be between 1 second and 2147483647 seconds", assertThrows(IllegalStateException.class, () -> MqttPropertiesValidator.validate(properties)).getMessage());
     }
 
     @Test
@@ -25,7 +26,7 @@ class MqttPropertiesValidatorTest {
         MqttProperties properties = validV3Properties();
         properties.getV3().setCompletionTimeout(Duration.ofNanos(999_999));
 
-        assertThrows(IllegalStateException.class, () -> MqttPropertiesValidator.validate(properties));
+        assertEquals("MQTT V3_1_1 completion timeout must be at least 1 millisecond", assertThrows(IllegalStateException.class, () -> MqttPropertiesValidator.validate(properties)).getMessage());
     }
 
     @Test
@@ -33,7 +34,7 @@ class MqttPropertiesValidatorTest {
         MqttProperties properties = validV3Properties();
         properties.getV3().setSubscriptions(List.of("device/events", " "));
 
-        assertThrows(IllegalStateException.class, () -> MqttPropertiesValidator.validate(properties));
+        assertEquals("MQTT V3_1_1 subscriptions must not contain blank topics", assertThrows(IllegalStateException.class, () -> MqttPropertiesValidator.validate(properties)).getMessage());
     }
 
     @Test
@@ -41,7 +42,7 @@ class MqttPropertiesValidatorTest {
         MqttProperties properties = validV3Properties();
         properties.getV3().setUri("ssl://localhost:8883");
 
-        assertThrows(IllegalStateException.class, () -> MqttPropertiesValidator.validate(properties));
+        assertEquals("MQTT V3_1_1 without TLS requires a tcp or ws URI", assertThrows(IllegalStateException.class, () -> MqttPropertiesValidator.validate(properties)).getMessage());
     }
 
     @Test
@@ -49,7 +50,7 @@ class MqttPropertiesValidatorTest {
         MqttProperties properties = validV3Properties();
         properties.getV3().setUri("tcp://user:password@localhost:1883?trace=true");
 
-        assertThrows(IllegalStateException.class, () -> MqttPropertiesValidator.validate(properties));
+        assertEquals("MQTT V3_1_1 URI must not include credentials, query, or fragment", assertThrows(IllegalStateException.class, () -> MqttPropertiesValidator.validate(properties)).getMessage());
     }
 
     @Test
@@ -60,7 +61,7 @@ class MqttPropertiesValidatorTest {
         properties.getV5().setUri("ws://localhost:80/mqtt");
         properties.getV5().setClientId("mqtt-v5-test");
 
-        assertThrows(IllegalStateException.class, () -> MqttPropertiesValidator.validate(properties));
+        assertEquals("MQTT V5 without TLS requires a tcp URI", assertThrows(IllegalStateException.class, () -> MqttPropertiesValidator.validate(properties)).getMessage());
     }
 
     @Test

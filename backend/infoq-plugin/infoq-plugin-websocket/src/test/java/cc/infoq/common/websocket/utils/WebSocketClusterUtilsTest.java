@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -127,7 +128,7 @@ class WebSocketClusterUtilsTest {
 
     @Test
     @DisplayName("unregisterUser: should remove current node from shared registry and reverse index")
-    void unregisterUserShouldRemoveCurrentNodeAndDeleteEmptyRegistryKey() {
+    void unregisterUserShouldRemoveOnlyTheCurrentNode() {
         String currentNodeId = WebSocketClusterUtils.currentNodeId();
         @SuppressWarnings("unchecked")
         RSet<String> nodeSet = mock(RSet.class);
@@ -141,9 +142,9 @@ class WebSocketClusterUtilsTest {
         WebSocketClusterUtils.unregisterUser(2L);
 
         verify(nodeSet).remove(currentNodeId);
-        verify(nodeSet).delete();
+        verify(nodeSet, never()).delete();
         verify(nodeUsers).remove("2");
-        verify(nodeUsers).delete();
+        verify(nodeUsers, never()).delete();
     }
 
     @Test
@@ -180,7 +181,7 @@ class WebSocketClusterUtilsTest {
         verify(nodeUsers).add("10");
         verify(nodeUsers).add("11");
         verify(user12Nodes).remove(currentNodeId);
-        verify(user12Nodes).delete();
+        verify(user12Nodes, never()).delete();
         verify(nodeUsers).remove("12");
     }
 
@@ -209,7 +210,7 @@ class WebSocketClusterUtilsTest {
 
         verify(user1Nodes).remove("node-dead");
         verify(user2Nodes).remove("node-dead");
-        verify(user2Nodes).delete();
+        verify(user2Nodes, never()).delete();
         verify(deadNodeUsers).delete();
     }
 

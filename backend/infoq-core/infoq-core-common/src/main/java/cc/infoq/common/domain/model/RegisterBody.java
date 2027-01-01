@@ -37,6 +37,7 @@ public class RegisterBody extends LoginBody {
      */
     @NotBlank(message = "{user.email.not.blank}")
     @Email(message = "{user.email.not.valid}")
+    @Length(max = 50, message = "{user.email.length.valid}")
     private String email;
 
     /**

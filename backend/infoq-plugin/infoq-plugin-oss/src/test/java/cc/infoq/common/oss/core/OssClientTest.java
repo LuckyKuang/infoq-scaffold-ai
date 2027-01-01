@@ -318,8 +318,8 @@ class OssClientTest {
             doThrow(new RuntimeException("download fail"))
                 .when(spyClient)
                 .download(eq("dir/file.txt"), nullConsumer());
-            assertThrows(OssException.class,
-                () -> spyClient.download("dir/file.txt", new ByteArrayOutputStream(), null));
+            assertEquals("文件下载失败，错误信息:[download fail]", assertThrows(OssException.class,
+                () -> spyClient.download("dir/file.txt", new ByteArrayOutputStream(), null)).getMessage());
 
             Path temp = Files.createTempFile("oss-object", ".txt");
             Files.writeString(temp, "content");
@@ -395,7 +395,7 @@ class OssClientTest {
     void constructorShouldThrowOnInvalidEndpoint() {
         OssProperties properties = baseProperties();
         properties.setEndpoint("://bad endpoint");
-        assertThrows(OssException.class, () -> new OssClient("bad", properties));
+        assertEquals("OSS endpoint/domain must be an HTTP(S) origin without credentials, path or query", assertThrows(OssException.class, () -> new OssClient("bad", properties)).getMessage());
     }
 
     private static OssProperties baseProperties() {

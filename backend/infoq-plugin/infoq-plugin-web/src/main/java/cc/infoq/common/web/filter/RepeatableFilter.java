@@ -14,11 +14,6 @@ import java.io.IOException;
  */
 public class RepeatableFilter implements Filter {
     @Override
-    public void init(FilterConfig filterConfig) throws ServletException {
-
-    }
-
-    @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
         throws IOException, ServletException {
         ServletRequest requestWrapper = null;
@@ -31,10 +26,5 @@ public class RepeatableFilter implements Filter {
         } else {
             chain.doFilter(requestWrapper, response);
         }
-    }
-
-    @Override
-    public void destroy() {
-
     }
 }

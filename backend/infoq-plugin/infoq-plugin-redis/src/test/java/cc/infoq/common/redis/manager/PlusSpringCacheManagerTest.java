@@ -199,4 +199,39 @@ class PlusSpringCacheManagerTest {
     private static RMapCache<Object, Object> mockMapCache() {
         return (RMapCache<Object, Object>) Mockito.mock(RMapCache.class);
     }
+
+    @Test
+    @DisplayName("setCacheNames: should fix the listed caches and refuse others until dynamic mode is restored")
+    void setCacheNamesShouldLimitAvailableCaches() {
+        org.mockito.Mockito.when(redissonClient.getMapCache(org.mockito.ArgumentMatchers.anyString())).thenReturn(Mockito.mock(org.redisson.api.RMapCache.class));
+        PlusSpringCacheManager manager = new PlusSpringCacheManager();
+        manager.setTransactionAware(false);
+        manager.setCacheNames(java.util.List.of("dict#60s#30s#5"));
+        assertInstanceOf(org.redisson.spring.cache.RedissonCache.class, manager.getCache("dict"));
+        assertNull(manager.getCache("other#60s"));
+        manager.setCacheNames(null);
+        org.junit.jupiter.api.Assertions.assertNotNull(manager.getCache("other#60s"));
+        assertEquals(java.util.Set.of("dict", "other"), java.util.Set.copyOf(manager.getCacheNames()));
+    }
+
+    @Test
+    @DisplayName("getCache: simultaneous first use should give everyone the same cache")
+    void getCacheShouldBeSharedUnderConcurrency() throws Exception {
+        org.mockito.Mockito.when(redissonClient.getMapCache(org.mockito.ArgumentMatchers.anyString())).thenReturn(Mockito.mock(org.redisson.api.RMapCache.class));
+        org.mockito.Mockito.when(redissonClient.getMap(org.mockito.ArgumentMatchers.anyString())).thenReturn(Mockito.mock(org.redisson.api.RMap.class));
+        for (String name : new String[]{"limited#60s", "plain#0#0#0#0"}) {
+            PlusSpringCacheManager manager = new PlusSpringCacheManager();
+            java.util.Set<Cache> seen = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+            java.util.concurrent.CyclicBarrier together = new java.util.concurrent.CyclicBarrier(8);
+            try (var pool = java.util.concurrent.Executors.newFixedThreadPool(8)) {
+                for (int i = 0; i < 8; i++) {
+                    pool.submit(() -> {
+                        together.await();
+                        return seen.add(manager.getCache(name));
+                    });
+                }
+            }
+            assertEquals(1, seen.size());
+        }
+    }
 }

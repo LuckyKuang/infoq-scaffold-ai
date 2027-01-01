@@ -105,11 +105,4 @@ class InjectionMetaObjectHandlerTest {
         assertNull(entity.getUpdateBy());
         assertNotNull(entity.getUpdateTime());
     }
-
-    @Test
-    @DisplayName("insertFill/updateFill: should throw service exception when meta object is invalid")
-    void fillShouldThrowServiceExceptionWhenMetaObjectInvalid() {
-        assertThrows(ServiceException.class, () -> handler.insertFill(null));
-        assertThrows(ServiceException.class, () -> handler.updateFill(null));
-    }
 }

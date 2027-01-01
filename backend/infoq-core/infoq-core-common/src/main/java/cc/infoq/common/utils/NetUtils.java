@@ -7,7 +7,6 @@ import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 
@@ -49,24 +48,20 @@ public class NetUtils extends NetUtil {
             throw new IllegalArgumentException("Invalid IPv6 address!");
         }
         try {
-            // 判断是否为IPv6地址
-            if (InetAddress.getByName(ip) instanceof Inet6Address inet6Address) {
-                // isAnyLocalAddress 判断是否为通配符地址，通常不会将其视为内网地址，根据业务场景自行处理判断
-                // isLinkLocalAddress 判断是否为链路本地地址，通常不算内网地址，是否划分归属于内网需要根据业务场景自行处理判断
-                // isLoopbackAddress 判断是否为环回地址，与IPv4的 127.0.0.1 同理，用于表示本机
-                // isSiteLocalAddress 判断是否为本地站点地址，IPv6唯一本地地址（Unique Local Addresses，简称ULA）
-                if (inet6Address.isAnyLocalAddress()
-                    || inet6Address.isLinkLocalAddress()
-                    || inet6Address.isLoopbackAddress()
-                    || inet6Address.isSiteLocalAddress()) {
-                    return true;
-                }
-            }
+            // ::ffff:10.0.0.1 这类映射地址会被解析为 IPv4，同样按内网规则判断
+            InetAddress address = InetAddress.getByName(ip);
+            byte[] bytes = address.getAddress();
+            // isSiteLocalAddress 只认已废弃的 fec0::/10，现行的唯一本地地址（ULA）是 fc00::/7
+            boolean uniqueLocal = bytes.length == 16 && (bytes[0] & 0xFE) == 0xFC;
+            return uniqueLocal
+                || address.isAnyLocalAddress()
+                || address.isLinkLocalAddress()
+                || address.isLoopbackAddress()
+                || address.isSiteLocalAddress();
         } catch (UnknownHostException e) {
             // 注意，isInnerIPv6方法和isIPv6方法的适用范围不同，所以此处不能忽略其异常信息。
             throw new IllegalArgumentException("Invalid IPv6 address!", e);
         }
-        return false;
     }
 
     /**

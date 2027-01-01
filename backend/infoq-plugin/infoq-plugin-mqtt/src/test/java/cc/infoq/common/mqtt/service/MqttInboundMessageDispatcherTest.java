@@ -24,10 +24,10 @@ class MqttInboundMessageDispatcherTest {
         MqttInboundMessage message = new MqttInboundMessage(MqttProtocol.V5, "device/event", new byte[0], 1,
             false, false, Instant.now(), null);
 
-        assertThrows(IllegalStateException.class, () -> MqttInboundMessageDispatcher.dispatch(MqttProtocol.V5,
+        assertEquals("handler failure", assertThrows(IllegalStateException.class, () -> MqttInboundMessageDispatcher.dispatch(MqttProtocol.V5,
             message, List.of(inbound -> {
                 throw new IllegalStateException("handler failure");
-            }), monitor));
+            }), monitor)).getMessage());
 
         assertEquals(1, monitor.status().protocols().get(MqttProtocol.V5).consumeFailures());
     }

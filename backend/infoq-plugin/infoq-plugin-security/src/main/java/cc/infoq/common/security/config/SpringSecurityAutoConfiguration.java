@@ -202,9 +202,7 @@ public class SpringSecurityAutoConfiguration {
                 authorize.requestMatchers(HttpMethod.GET, BrowserSessionCookies.PATH + "/csrf").permitAll();
                 authorize.requestMatchers(HttpMethod.POST, BrowserSessionCookies.PATH).permitAll();
                 authorize.requestMatchers(HttpMethod.DELETE, BrowserSessionCookies.PATH).permitAll();
-                if (!publicMatchers.isEmpty()) {
-                    authorize.requestMatchers(publicMatchers.toArray(String[]::new)).permitAll();
-                }
+                authorize.requestMatchers(publicMatchers.toArray(String[]::new)).permitAll();
                 if (strictAuthentication) {
                     authorize.anyRequest().authenticated();
                 } else {

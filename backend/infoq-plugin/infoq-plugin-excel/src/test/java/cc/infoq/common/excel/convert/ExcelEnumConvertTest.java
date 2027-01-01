@@ -44,7 +44,7 @@ class ExcelEnumConvertTest {
         ExcelContentProperty contentProperty = property("gender");
         ReadCellData<Object> cellData = new ReadCellData<>(CellDataTypeEnum.ERROR);
 
-        assertThrows(IllegalArgumentException.class, () -> converter.convertToJavaData(cellData, contentProperty, null));
+        assertEquals("单元格类型异常!", assertThrows(IllegalArgumentException.class, () -> converter.convertToJavaData(cellData, contentProperty, null)).getMessage());
     }
 
     @Test

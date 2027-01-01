@@ -193,7 +193,7 @@ class PlusDataPermissionHandlerTest {
             helper.when(DataPermissionHelper::getContext).thenReturn(context);
             loginHelper.when(() -> LoginUserContext.isSuperAdmin(loginUser.getUserId())).thenReturn(false);
 
-            assertThrows(ServiceException.class, () -> handler.getSqlSegment(null, true));
+            assertEquals("角色数据范围异常 => unknown", assertThrows(ServiceException.class, () -> handler.getSqlSegment(null, true)).getMessage());
         }
     }
 
@@ -213,7 +213,7 @@ class PlusDataPermissionHandlerTest {
             helper.when(DataPermissionHelper::getContext).thenReturn(context);
             loginHelper.when(() -> LoginUserContext.isSuperAdmin(loginUser.getUserId())).thenReturn(false);
 
-            assertThrows(ServiceException.class, () -> handler.getSqlSegment(null, false));
+            assertEquals("角色数据范围异常 => key与value长度不匹配", assertThrows(ServiceException.class, () -> handler.getSqlSegment(null, false)).getMessage());
         }
     }
 

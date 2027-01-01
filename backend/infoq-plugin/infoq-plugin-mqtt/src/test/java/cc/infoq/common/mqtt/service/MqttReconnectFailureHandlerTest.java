@@ -24,7 +24,7 @@ class MqttReconnectFailureHandlerTest {
             new IllegalStateException("subscription denied"));
 
         MqttProtocolStatus status = monitor.status().protocols().get(MqttProtocol.V5);
-        assertTrue(client.closed);
+        MqttBrokerStub.await("关闭客户端", () -> client.closed);
         assertFalse(status.connected());
         assertEquals(1, status.connectionFailures());
         assertEquals("IllegalStateException", status.lastFailure());
@@ -32,7 +32,7 @@ class MqttReconnectFailureHandlerTest {
 
     private static final class CloseTrackingClient implements MqttProtocolClient {
 
-        private boolean closed;
+        private volatile boolean closed;
 
         @Override
         public void connect() {

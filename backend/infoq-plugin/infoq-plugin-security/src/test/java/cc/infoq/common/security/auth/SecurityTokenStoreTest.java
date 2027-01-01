@@ -61,7 +61,6 @@ class SecurityTokenStoreTest {
         when(redissonClient.getBucket(anyString())).thenAnswer(invocation -> bucket);
         when(redissonClient.getBuckets()).thenReturn(buckets);
         when(redissonClient.<String>getSet(anyString())).thenAnswer(invocation -> set);
-        when(set.expire(any(Duration.class))).thenReturn(true);
         when(redissonClient.createBatch()).thenReturn(batch);
         when(batch.getBucket(anyString())).thenReturn(batchBucket);
         when(batch.<String>getSet(anyString())).thenReturn(batchSet);
@@ -104,10 +103,10 @@ class SecurityTokenStoreTest {
         verify(bucket).set(argThat(value ->
             value instanceof UserOnlineDTO dto && "clear-access-token".equals(dto.getTokenId())
         ), any(Duration.class));
-        verify(redissonClient, times(2)).getSet(store.loginIndexKey("sys_user:1"));
-        verify(redissonClient, times(2)).getSet(store.userIndexKey(1L));
+        verify(redissonClient).getSet(store.loginIndexKey("sys_user:1"));
+        verify(redissonClient).getSet(store.userIndexKey(1L));
         verify(set, times(2)).add("digest-1");
-        verify(set, times(2)).expire(any(Duration.class));
+        verify(set, times(2)).expireIfGreater(any(Duration.class));
     }
 
     @Test

@@ -83,7 +83,7 @@ public class WebSocketUtils {
     public static int publishMessage(WebSocketMessageDto webSocketMessage) {
         Map<String, List<Long>> routedSessionKeys = WebSocketClusterUtils.routeSessionKeysByNode(webSocketMessage.getSessionKeys());
         if (routedSessionKeys.isEmpty()) {
-            log.info("WebSocket publish skipped, status:offline, recipients:{}", webSocketMessage.getSessionKeys().size());
+            log.info("WebSocket publish skipped, status:offline");
             return 0;
         }
         routedSessionKeys.forEach((nodeId, sessionKeys) -> {
@@ -143,7 +143,7 @@ public class WebSocketUtils {
         } else {
             try {
                 session.sendMessage(message);
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
                 log.warn("WebSocket client send failed, type:{}", e.getClass().getSimpleName());
             }
         }

@@ -44,6 +44,7 @@ public class SysDictTypeBo extends BaseEntity {
     /**
      * 备注
      */
+    @Size(max = 500, message = "备注长度不能超过{max}个字符")
     private String remark;
 
 

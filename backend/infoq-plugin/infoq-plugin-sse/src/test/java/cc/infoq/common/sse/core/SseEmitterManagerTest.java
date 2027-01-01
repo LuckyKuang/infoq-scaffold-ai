@@ -212,7 +212,6 @@ class SseEmitterManagerTest {
         SseEmitter badEmitter = mock(SseEmitter.class);
         doThrow(new IOException("broken")).when(badEmitter).send(any(SseEmitter.SseEventBuilder.class));
 
-        SseEmitterManager.emitterStore().put(1L, new ConcurrentHashMap<>()); // empty user map -> remove
         SseEmitterManager.emitterStore().put(2L, new ConcurrentHashMap<>(Map.of("ok", okEmitter)));
         SseEmitterManager.emitterStore().put(3L, new ConcurrentHashMap<>(Map.of("bad", badEmitter)));
 
@@ -220,7 +219,6 @@ class SseEmitterManagerTest {
 
         verify(okEmitter).send(any(SseEmitter.SseEventBuilder.class));
         verify(badEmitter).complete();
-        assertFalse(SseEmitterManager.emitterStore().containsKey(1L));
         assertTrue(SseEmitterManager.emitterStore().containsKey(2L));
         assertFalse(SseEmitterManager.emitterStore().containsKey(3L));
     }

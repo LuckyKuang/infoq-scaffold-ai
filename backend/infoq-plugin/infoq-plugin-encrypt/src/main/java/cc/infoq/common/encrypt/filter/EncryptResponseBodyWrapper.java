@@ -21,13 +21,11 @@ import java.nio.charset.StandardCharsets;
 public class EncryptResponseBodyWrapper extends HttpServletResponseWrapper {
 
     private final ByteArrayOutputStream byteArrayOutputStream;
-    private final ServletOutputStream servletOutputStream;
     private final PrintWriter printWriter;
 
     public EncryptResponseBodyWrapper(HttpServletResponse response) throws IOException {
         super(response);
         this.byteArrayOutputStream = new ByteArrayOutputStream();
-        this.servletOutputStream = this.getOutputStream();
         this.printWriter = new PrintWriter(new OutputStreamWriter(byteArrayOutputStream));
     }
 
@@ -38,12 +36,7 @@ public class EncryptResponseBodyWrapper extends HttpServletResponseWrapper {
 
     @Override
     public void flushBuffer() throws IOException {
-        if (servletOutputStream != null) {
-            servletOutputStream.flush();
-        }
-        if (printWriter != null) {
-            printWriter.flush();
-        }
+        printWriter.flush();
     }
 
     @Override

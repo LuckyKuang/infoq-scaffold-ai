@@ -5,6 +5,7 @@ import cc.infoq.system.domain.entity.SysPost;
 import io.github.linpeilie.annotations.AutoMapper;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -65,11 +66,13 @@ public class SysPostBo extends BaseEntity {
     /**
      * 状态（0正常 1停用）
      */
+    @Pattern(regexp = "[01]?", message = "状态不合法")
     private String status;
 
     /**
      * 备注
      */
+    @Size(max = 500, message = "备注长度不能超过{max}个字符")
     private String remark;
 
 }

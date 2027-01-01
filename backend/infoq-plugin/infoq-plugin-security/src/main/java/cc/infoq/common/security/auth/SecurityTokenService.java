@@ -3,6 +3,7 @@ package cc.infoq.common.security.auth;
 import cc.infoq.common.domain.model.LoginUser;
 import cc.infoq.common.exception.SecurityDependencyException;
 import cc.infoq.common.utils.StringUtils;
+import cn.hutool.crypto.digest.DigestUtil;
 import org.redisson.client.RedisException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
@@ -12,7 +13,6 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -152,7 +152,11 @@ public class SecurityTokenService {
     }
 
     public int revokeByLoginId(String loginId) {
-        return tokenStore.revokeByLoginId(loginId);
+        try {
+            return tokenStore.revokeByLoginId(loginId);
+        } catch (RedisException exception) {
+            throw new SecurityDependencyException("revoke_login", exception.getClass());
+        }
     }
 
     public int revokeByUserId(Long userId) {
@@ -180,18 +184,7 @@ public class SecurityTokenService {
     }
 
     public String digest(String accessToken) {
-        String token = requireText(accessToken, "access token is required");
-        try {
-            MessageDigest messageDigest = MessageDigest.getInstance("SHA-256");
-            byte[] bytes = messageDigest.digest(token.getBytes(StandardCharsets.UTF_8));
-            StringBuilder builder = new StringBuilder(bytes.length * 2);
-            for (byte b : bytes) {
-                builder.append(String.format("%02x", b));
-            }
-            return builder.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is unavailable", e);
-        }
+        return DigestUtil.sha256Hex(requireText(accessToken, "access token is required"));
     }
 
     public String shortDigest(String accessToken) {

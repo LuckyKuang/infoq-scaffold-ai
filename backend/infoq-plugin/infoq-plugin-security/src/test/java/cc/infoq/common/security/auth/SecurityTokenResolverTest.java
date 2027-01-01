@@ -59,7 +59,7 @@ class SecurityTokenResolverTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Beareraccess-token");
 
-        assertThrows(SecurityAuthenticationException.class, () -> resolver.resolve(request));
+        assertEquals("Unsupported token prefix from header", assertThrows(SecurityAuthenticationException.class, () -> resolver.resolve(request)).getMessage());
     }
 
     @Test

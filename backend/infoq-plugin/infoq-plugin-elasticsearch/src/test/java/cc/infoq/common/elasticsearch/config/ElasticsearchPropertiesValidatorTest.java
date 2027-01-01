@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @Tag("dev")
@@ -17,7 +18,7 @@ class ElasticsearchPropertiesValidatorTest {
         ElasticsearchProperties properties = validProperties();
         properties.setConnectTimeout(Duration.ofNanos(999_999));
 
-        assertThrows(IllegalStateException.class, () -> ElasticsearchPropertiesValidator.validate(properties));
+        assertEquals("Elasticsearch connect timeout must be between 1 millisecond and 2147483647 milliseconds", assertThrows(IllegalStateException.class, () -> ElasticsearchPropertiesValidator.validate(properties)).getMessage());
     }
 
     @Test
@@ -25,7 +26,7 @@ class ElasticsearchPropertiesValidatorTest {
         ElasticsearchProperties properties = validProperties();
         properties.setRequestTimeout(Duration.ofMillis(Integer.MAX_VALUE).plusMillis(1));
 
-        assertThrows(IllegalStateException.class, () -> ElasticsearchPropertiesValidator.validate(properties));
+        assertEquals("Elasticsearch request timeout must be between 1 millisecond and 2147483647 milliseconds", assertThrows(IllegalStateException.class, () -> ElasticsearchPropertiesValidator.validate(properties)).getMessage());
     }
 
     @Test

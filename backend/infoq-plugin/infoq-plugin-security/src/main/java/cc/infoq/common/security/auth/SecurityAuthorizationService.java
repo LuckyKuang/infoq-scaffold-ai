@@ -102,11 +102,7 @@ public class SecurityAuthorizationService {
 
     private LoginUser requireLoginUser() {
         try {
-            LoginUser loginUser = currentUserService.getLoginUser();
-            if (loginUser == null) {
-                throw new SecurityAuthenticationException("LoginUser is missing from token session");
-            }
-            return loginUser;
+            return currentUserService.getLoginUser();
         } catch (SecurityAuthenticationException ex) {
             throw new AuthenticationCredentialsNotFoundException("Current security authentication is required", ex);
         }

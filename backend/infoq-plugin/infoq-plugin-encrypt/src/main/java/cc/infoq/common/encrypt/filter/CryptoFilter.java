@@ -104,22 +104,15 @@ public class CryptoFilter implements Filter {
         // 获取注解
         try {
             HandlerExecutionChain mappingHandler = handlerMapping.getHandler(servletRequest);
-            if (ObjectUtil.isNotNull(mappingHandler)) {
-                Object handler = mappingHandler.getHandler();
-                if (ObjectUtil.isNotNull(handler)) {
-                    // 从handler获取注解
-                    if (handler instanceof HandlerMethod handlerMethod) {
-                        return handlerMethod.getMethodAnnotation(ApiEncrypt.class);
-                    }
-                }
+            if (mappingHandler != null && mappingHandler.getHandler() instanceof HandlerMethod handlerMethod) {
+                return handlerMethod.getMethodAnnotation(ApiEncrypt.class);
             }
+            return null;
+        } catch (ServletException e) {
+            // 请求方式、内容类型等不匹配时没有目标接口，交给 MVC 返回准确原因
+            return null;
         } catch (Exception e) {
             throw new ServiceException("获取接口加密配置失败", HttpStatus.ERROR).setDetailMessage(e.getMessage());
         }
-        return null;
-    }
-
-    @Override
-    public void destroy() {
     }
 }

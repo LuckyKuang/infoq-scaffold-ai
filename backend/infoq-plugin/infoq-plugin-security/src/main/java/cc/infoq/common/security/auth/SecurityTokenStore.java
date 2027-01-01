@@ -15,6 +15,9 @@ import java.util.*;
 
 public class SecurityTokenStore {
 
+    /** Redis TTL 命令对不存在的键返回 -2。 */
+    private static final long KEY_NOT_FOUND = -2L;
+
     public void save(String accessToken, SecurityTokenSession session) {
         validateSession(accessToken, session);
         Duration ttl = sessionTtl(session);
@@ -232,7 +235,7 @@ public class SecurityTokenStore {
     }
 
     private Duration sessionTtl(SecurityTokenSession session) {
-        if (session == null || session.getExpireTime() == null || session.getExpireTime() <= 0) {
+        if (session.getExpireTime() == null || session.getExpireTime() <= 0) {
             return null;
         }
         long millis = session.getExpireTime() - System.currentTimeMillis();
@@ -243,9 +246,6 @@ public class SecurityTokenStore {
     }
 
     private void markRevoked(String tokenDigest, Duration ttl) {
-        if (StringUtils.isBlank(tokenDigest)) {
-            return;
-        }
         if (ttl == null) {
             RedisUtils.setCacheObject(revokedKey(tokenDigest), Boolean.TRUE);
         } else {
@@ -254,15 +254,22 @@ public class SecurityTokenStore {
     }
 
     private void addIndex(String key, String tokenDigest, Duration ttl) {
-        RedisUtils.addCacheSet(key, tokenDigest);
-        if (ttl != null) {
-            RedisUtils.getClient().getSet(key).expire(ttl);
+        RSet<String> index = RedisUtils.getClient().getSet(key);
+        boolean created = index.remainTimeToLive() == KEY_NOT_FOUND;
+        index.add(tokenDigest);
+        // 索引不能早于其中任何一个会话过期，否则停用用户、改密或调整角色时会漏掉仍然有效的会话
+        if (ttl == null) {
+            index.clearExpire();
+            return;
         }
+        if (created) {
+            index.expireIfNotSet(ttl);
+        }
+        index.expireIfGreater(ttl);
     }
 
     private Set<String> readIndex(String key) {
-        Set<String> digests = RedisUtils.getCacheSet(key);
-        return digests == null ? Set.of() : Set.copyOf(digests);
+        return Set.copyOf(RedisUtils.getCacheSet(key));
     }
 
     private int revokeDigests(Collection<String> digests) {

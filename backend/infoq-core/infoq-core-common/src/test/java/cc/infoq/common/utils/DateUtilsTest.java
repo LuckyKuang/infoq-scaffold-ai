@@ -75,12 +75,12 @@ class DateUtilsTest {
     void validateDateRangeShouldEnforceRules() {
         Date start = DateUtils.parseDateTime(FormatsType.YYYY_MM_DD_HH_MM_SS, "2026-03-10 00:00:00");
         Date end = DateUtils.parseDateTime(FormatsType.YYYY_MM_DD_HH_MM_SS, "2026-03-08 00:00:00");
-        assertThrows(ServiceException.class, () -> DateUtils.validateDateRange(start, end, 1, TimeUnit.DAYS));
+        assertEquals("结束日期不能早于开始日期", assertThrows(ServiceException.class, () -> DateUtils.validateDateRange(start, end, 1, TimeUnit.DAYS)).getMessage());
 
         Date validStart = DateUtils.parseDateTime(FormatsType.YYYY_MM_DD_HH_MM_SS, "2026-03-01 00:00:00");
         Date validEnd = DateUtils.parseDateTime(FormatsType.YYYY_MM_DD_HH_MM_SS, "2026-03-02 00:00:00");
         assertDoesNotThrow(() -> DateUtils.validateDateRange(validStart, validEnd, 2, TimeUnit.DAYS));
-        assertThrows(ServiceException.class, () -> DateUtils.validateDateRange(validStart, validEnd, 12, TimeUnit.HOURS));
+        assertEquals("最大时间跨度为 12 hours", assertThrows(ServiceException.class, () -> DateUtils.validateDateRange(validStart, validEnd, 12, TimeUnit.HOURS)).getMessage());
     }
 
     @Test

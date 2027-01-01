@@ -34,17 +34,12 @@ class CellMergeHandlerTest {
 
         List<CellRangeAddress> ranges = CellMergeHandler.of(true).handle(rows);
 
-        assertEquals(2, ranges.size());
+        assertEquals(1, ranges.size(), "第三行分组不同，第四行部门不同，都不能合并");
 
         CellRangeAddress firstRange = ranges.get(0);
         assertEquals(1, firstRange.getFirstRow());
         assertEquals(2, firstRange.getLastRow());
         assertEquals(0, firstRange.getFirstColumn());
-
-        CellRangeAddress secondRange = ranges.get(1);
-        assertEquals(3, secondRange.getFirstRow());
-        assertEquals(4, secondRange.getLastRow());
-        assertEquals(0, secondRange.getFirstColumn());
     }
 
     @Test

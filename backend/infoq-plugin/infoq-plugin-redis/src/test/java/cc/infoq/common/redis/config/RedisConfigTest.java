@@ -15,13 +15,12 @@ import org.redisson.config.Config;
 import org.redisson.config.ReadMode;
 import org.redisson.config.SingleServerConfig;
 import org.redisson.config.SubscriptionMode;
+import org.springframework.core.task.VirtualThreadTaskExecutor;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mockStatic;
 
 @Tag("dev")
@@ -131,8 +130,35 @@ class RedisConfigTest {
         Config config = new Config();
         try (MockedStatic<SpringUtils> springUtils = mockStatic(SpringUtils.class)) {
             springUtils.when(SpringUtils::isVirtual).thenReturn(true);
-            // JDK 25 原生支持虚拟线程，不应该抛出异常
-            assertDoesNotThrow(() -> redisConfig.redissonCustomizer().customize(config));
+            redisConfig.redissonCustomizer().customize(config);
+        }
+        assertInstanceOf(VirtualThreadTaskExecutor.class, config.getNettyExecutor());
+    }
+
+    @Test
+    @DisplayName("redissonCustomizer: options left out or set to zero should keep the client defaults")
+    void redissonCustomizerShouldKeepDefaultsForMissingOptions() {
+        for (Integer value : new Integer[]{null, 0}) {
+            RedissonProperties properties = buildSingleServerProperties();
+            properties.getSingleServerConfig().setConnectTimeout(value);
+            properties.getSingleServerConfig().setPingConnectionInterval(value);
+            properties.getSingleServerConfig().setKeepAlive(null);
+            properties.getSingleServerConfig().setTcpNoDelay(null);
+            RedisConfig redisConfig = new RedisConfig();
+            ReflectionTestUtils.setField(redisConfig, "redissonProperties", properties);
+            Config defaults = new Config();
+            int connectTimeout = defaults.useSingleServer().getConnectTimeout();
+            int pingInterval = defaults.useSingleServer().getPingConnectionInterval();
+
+            Config config = new Config();
+            try (MockedStatic<SpringUtils> springUtils = mockStatic(SpringUtils.class)) {
+                redisConfig.redissonCustomizer().customize(config);
+            }
+            SingleServerConfig single = (SingleServerConfig) ReflectionTestUtils.getField(config, "singleServerConfig");
+            assertEquals(connectTimeout, single.getConnectTimeout());
+            assertEquals(pingInterval, single.getPingConnectionInterval());
+            assertEquals(defaults.isTcpKeepAlive(), config.isTcpKeepAlive());
+            assertEquals(defaults.isTcpNoDelay(), config.isTcpNoDelay());
         }
     }
 

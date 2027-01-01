@@ -31,6 +31,7 @@ import java.lang.reflect.Field;
 import java.sql.Connection;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -119,6 +120,10 @@ class PlusDataPermissionInterceptorTest {
         when(handler.getSqlSegment(any(), eq(true))).thenReturn(null);
         interceptor.setWhere(plainSelect, "ms");
         assertNull(plainSelect.getWhere());
+
+        Select wrapped = (Select) CCJSqlParserUtil.parse("(select * from sys_user)");
+        assertEquals("数据权限不支持该查询结构", org.junit.jupiter.api.Assertions.assertThrows(cc.infoq.common.exception.ServiceException.class,
+            () -> interceptor.processSelect(wrapped, 0, wrapped.toString(), "ms")).getMessage());
     }
 
     @Test
@@ -137,6 +142,17 @@ class PlusDataPermissionInterceptorTest {
         Statement deleteStatement = CCJSqlParserUtil.parse("delete from sys_user where user_id = 1");
         interceptor.processDelete((Delete) deleteStatement, 0, deleteStatement.toString(), "ms");
         assertTrue(deleteStatement.toString().toLowerCase().contains("dept_id = 400"));
+
+        when(handler.getSqlSegment(any(), eq(false))).thenReturn(null);
+        for (String sql : new String[]{"UPDATE sys_user SET user_name = 'n'", "DELETE FROM sys_user"}) {
+            Statement unrestricted = CCJSqlParserUtil.parse(sql);
+            if (unrestricted instanceof Update update) {
+                interceptor.processUpdate(update, 0, sql, "ms");
+            } else {
+                interceptor.processDelete((Delete) unrestricted, 0, sql, "ms");
+            }
+            assertEquals(sql, unrestricted.toString());
+        }
 
         MultiSqlSegmentHandler multiHandler = new MultiSqlSegmentHandler(expression);
         setHandler(interceptor, multiHandler);

@@ -38,4 +38,9 @@ class KeyPrefixHandlerTest {
         assertNull(handler.map(""));
         assertNull(handler.unmap(" "));
     }
+
+    @Test
+    void unmapShouldKeepKeysThatNeverHadThePrefix() {
+        org.junit.jupiter.api.Assertions.assertEquals("other:token", new KeyPrefixHandler("infoq").unmap("other:token"));
+    }
 }

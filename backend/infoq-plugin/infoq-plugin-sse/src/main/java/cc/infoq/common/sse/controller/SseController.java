@@ -8,7 +8,6 @@ import cc.infoq.common.sse.core.SseEmitterManager;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.DisposableBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,7 +25,7 @@ import java.util.Optional;
 @ConditionalOnProperty(value = "sse.enabled", havingValue = "true")
 @AllArgsConstructor
 @Slf4j
-public class SseController implements DisposableBean {
+public class SseController {
 
     private final SseEmitterManager sseEmitterManager;
 
@@ -53,13 +52,6 @@ public class SseController implements DisposableBean {
         SecurityTokenAuthentication authentication = currentAuthentication();
         sseEmitterManager.disconnect(requireUserId(authentication), authentication.accessToken());
         return ApiResult.ok();
-    }
-
-    /**
-     * 连接资源由管理器维护，容器销毁时无需额外处理
-     */
-    @Override
-    public void destroy() throws Exception {
     }
 
     private SecurityTokenAuthentication authenticate(HttpServletRequest request) {

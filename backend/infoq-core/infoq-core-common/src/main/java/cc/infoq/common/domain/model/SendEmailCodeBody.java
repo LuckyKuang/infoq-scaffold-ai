@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import lombok.Data;
+import org.hibernate.validator.constraints.Length;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -25,6 +26,7 @@ public class SendEmailCodeBody implements Serializable {
      */
     @NotBlank(message = "{user.email.not.blank}")
     @Email(message = "{user.email.not.valid}")
+    @Length(max = 50, message = "{user.email.length.valid}")
     private String email;
 
     /**

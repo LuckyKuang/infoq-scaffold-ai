@@ -36,14 +36,6 @@ import static org.mockito.Mockito.when;
 class CryptoFilterTest {
 
     @Test
-    @DisplayName("destroy: should be callable as no-op")
-    void destroyShouldBeCallable() {
-        ApiDecryptProperties properties = new ApiDecryptProperties();
-        CryptoFilter filter = new CryptoFilter(properties);
-        filter.destroy();
-    }
-
-    @Test
     @DisplayName("doFilter: should decrypt request body when post header is present")
     void doFilterShouldDecryptRequestBodyWhenHeaderPresent() throws Exception {
         Map<String, String> rsaKey = EncryptUtils.generateRsaKey();

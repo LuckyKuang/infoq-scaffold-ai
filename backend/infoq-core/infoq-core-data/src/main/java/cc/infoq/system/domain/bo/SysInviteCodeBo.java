@@ -70,13 +70,13 @@ public class SysInviteCodeBo extends BaseEntity {
     /**
      * 备注.
      */
-    @Size(max = 255, message = "备注长度不能超过255个字符")
+    @Size(max = 255, message = "备注长度不能超过255个字符", groups = { AddGroup.class })
     private String remark;
 
     /**
      * 作废原因.
      */
     @NotBlank(message = "作废原因不能为空", groups = { EditGroup.class })
-    @Size(max = 255, message = "作废原因长度不能超过255个字符")
+    @Size(max = 255, message = "作废原因长度不能超过255个字符", groups = { EditGroup.class })
     private String canceledReason;
 }

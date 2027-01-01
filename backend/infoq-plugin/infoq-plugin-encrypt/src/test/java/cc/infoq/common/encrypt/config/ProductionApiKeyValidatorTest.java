@@ -34,12 +34,12 @@ class ProductionApiKeyValidatorTest {
         properties.setPrivateKey("private-secret-invalid");
         assertFalse(assertThrows(IllegalStateException.class, validator::afterPropertiesSet).getMessage().contains("private-secret-invalid"));
         properties.setPrivateKey(null);
-        assertThrows(IllegalStateException.class, validator::afterPropertiesSet);
+        assertEquals("Production api-decrypt.private-key must be a single-line Base64 DER RSA key of at least 2048 bits (private PKCS8/public SPKI)", assertThrows(IllegalStateException.class, validator::afterPropertiesSet).getMessage());
         String validPrivate = Base64.getEncoder().encodeToString(request.getPrivate().getEncoded());
         for (String invalid : new String[]{"-----BEGIN PRIVATE KEY-----\n" + validPrivate + "\n-----END PRIVATE KEY-----",
             validPrivate + "\n", " " + validPrivate, validPrivate + "\\n"}) {
             properties.setPrivateKey(invalid);
-            assertThrows(IllegalStateException.class, validator::afterPropertiesSet);
+            assertEquals("Production api-decrypt.private-key must be a single-line Base64 DER RSA key of at least 2048 bits (private PKCS8/public SPKI)", assertThrows(IllegalStateException.class, validator::afterPropertiesSet).getMessage());
         }
         properties.setPrivateKey(validPrivate);
         properties.setPublicKey(Base64.getEncoder().encodeToString(generator.generateKeyPair().getPublic().getEncoded()));

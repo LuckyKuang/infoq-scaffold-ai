@@ -59,7 +59,7 @@ class DataPermissionAdviceTest {
         when(invocation.proceed()).thenThrow(new IllegalStateException("boom"));
 
         try (MockedStatic<DataPermissionHelper> helper = mockStatic(DataPermissionHelper.class)) {
-            assertThrows(IllegalStateException.class, () -> advice.invoke(invocation));
+            assertEquals("boom", assertThrows(IllegalStateException.class, () -> advice.invoke(invocation)).getMessage());
 
             helper.verify(() -> DataPermissionHelper.setPermission(
                 ClassPermissionApi.class.getAnnotation(DataPermission.class)));

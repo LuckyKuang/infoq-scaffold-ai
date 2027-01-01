@@ -5,6 +5,7 @@ import cc.infoq.common.xss.Xss;
 import cc.infoq.system.domain.entity.SysNotice;
 import io.github.linpeilie.annotations.AutoMapper;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -36,6 +37,8 @@ public class SysNoticeBo extends BaseEntity {
     /**
      * 公告类型（1通知 2公告）
      */
+    @NotBlank(message = "公告类型不能为空")
+    @Size(max = 1, message = "公告类型长度不能超过{max}个字符")
     private String noticeType;
 
     /**
@@ -46,11 +49,13 @@ public class SysNoticeBo extends BaseEntity {
     /**
      * 公告状态（0正常 1关闭）
      */
+    @Pattern(regexp = "[01]?", message = "公告状态不合法")
     private String status;
 
     /**
      * 备注
      */
+    @Size(max = 255, message = "备注长度不能超过{max}个字符")
     private String remark;
 
     /**

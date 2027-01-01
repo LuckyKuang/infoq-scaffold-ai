@@ -13,15 +13,15 @@ class BrowserSessionPropertiesTest {
         properties.afterPropertiesSet();
         assertEquals(java.util.Set.of("https://admin.example.com"), properties.getAllowedOrigins());
         properties.setOrigins(List.of("https://other.example.com"));
-        assertThrows(IllegalArgumentException.class, properties::afterPropertiesSet);
+        assertEquals("production browser sessions require HTTPS, Secure cookies and only INFOQ_PUBLIC_BASE_URL", assertThrows(IllegalArgumentException.class, properties::afterPropertiesSet).getMessage());
         properties.setOrigins(List.of());
         properties.setSecure(false);
-        assertThrows(IllegalArgumentException.class, properties::afterPropertiesSet);
+        assertEquals("production browser sessions require HTTPS, Secure cookies and only INFOQ_PUBLIC_BASE_URL", assertThrows(IllegalArgumentException.class, properties::afterPropertiesSet).getMessage());
         properties.setSecure(true);
         properties.setPublicBaseUrl("http://admin.example.com");
-        assertThrows(IllegalArgumentException.class, properties::afterPropertiesSet);
+        assertEquals("production browser sessions require HTTPS, Secure cookies and only INFOQ_PUBLIC_BASE_URL", assertThrows(IllegalArgumentException.class, properties::afterPropertiesSet).getMessage());
         properties.setPublicBaseUrl("https://admin.example.com/path");
-        assertThrows(IllegalArgumentException.class, properties::afterPropertiesSet);
+        assertEquals("browser session public URL must be a root origin", assertThrows(IllegalArgumentException.class, properties::afterPropertiesSet).getMessage());
     }
 
     @Test
@@ -36,11 +36,11 @@ class BrowserSessionPropertiesTest {
         properties.setOrigins(List.of("http://localhost"));
         for (long invalid : new long[]{0, -1, 2592001}) {
             properties.setTtlSeconds(invalid);
-            assertThrows(IllegalArgumentException.class, properties::afterPropertiesSet);
+            assertEquals("browser session TTL must be 1..2592000 seconds", assertThrows(IllegalArgumentException.class, properties::afterPropertiesSet).getMessage());
         }
         properties.setTtlSeconds(30);
         properties.setCookiePath("/auth/browser-session");
-        assertThrows(IllegalArgumentException.class, properties::afterPropertiesSet);
+        assertEquals("browser session cookie path must match the external API prefix", assertThrows(IllegalArgumentException.class, properties::afterPropertiesSet).getMessage());
     }
 
     private BrowserSessionProperties production() {

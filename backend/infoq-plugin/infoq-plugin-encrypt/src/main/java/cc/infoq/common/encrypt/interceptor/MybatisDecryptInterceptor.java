@@ -7,12 +7,9 @@ import cc.infoq.common.encrypt.enumd.AlgorithmType;
 import cc.infoq.common.encrypt.enumd.EncodeType;
 import cc.infoq.common.encrypt.properties.EncryptorProperties;
 import cc.infoq.common.utils.StringUtils;
-import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.convert.Convert;
-import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ReflectUtil;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.ibatis.executor.parameter.ParameterHandler;
 import org.apache.ibatis.executor.resultset.ResultSetHandler;
 import org.apache.ibatis.plugin.*;
 
@@ -39,22 +36,7 @@ public class MybatisDecryptInterceptor implements Interceptor {
 
     @Override
     public Object intercept(Invocation invocation) throws Throwable {
-        // 开始进行参数解密
-        ResultSetHandler resultSetHandler = (ResultSetHandler) invocation.getTarget();
-        Field parameterHandlerField = resultSetHandler.getClass().getDeclaredField("parameterHandler");
-        parameterHandlerField.setAccessible(true);
-        Object target = parameterHandlerField.get(resultSetHandler);
-        if (target instanceof ParameterHandler parameterHandler) {
-            Object parameterObject = parameterHandler.getParameterObject();
-            if (ObjectUtil.isNotNull(parameterObject) && !(parameterObject instanceof String)) {
-                this.decryptHandler(parameterObject);
-            }
-        }
-        // 获取执行mysql执行结果
         Object result = invocation.proceed();
-        if (result == null) {
-            return null;
-        }
         this.decryptHandler(result);
         return result;
     }
@@ -65,36 +47,27 @@ public class MybatisDecryptInterceptor implements Interceptor {
      * @param sourceObject 待加密对象
      */
     private void decryptHandler(Object sourceObject) {
-        if (ObjectUtil.isNull(sourceObject)) {
+        if (sourceObject == null) {
             return;
         }
-        if (sourceObject instanceof Map<?, ?> map) {
-            new HashSet<>(map.values()).forEach(this::decryptHandler);
+        if (sourceObject instanceof Collection<?> values) {
+            values.forEach(this::decryptHandler);
             return;
         }
-        if (sourceObject instanceof List<?> list) {
-            if(CollUtil.isEmpty(list)) {
-                return;
-            }
-            // 判断第一个元素是否含有注解。如果没有直接返回，提高效率
-            Object firstItem = list.get(0);
-            if (ObjectUtil.isNull(firstItem) || CollUtil.isEmpty(encryptorManager.getFieldCache(firstItem.getClass()))) {
-                return;
-            }
-            list.forEach(this::decryptHandler);
-            return;
-        }
-        // 不在缓存中的类,就是没有加密注解的类(当然也有可能是typeAliasesPackage写错)
         Set<Field> fields = encryptorManager.getFieldCache(sourceObject.getClass());
-        if(ObjectUtil.isNull(fields)){
+        if (fields == null) {
             return;
         }
-        try {
-            for (Field field : fields) {
-                field.set(sourceObject, this.decryptField(Convert.toStr(field.get(sourceObject)), field));
+        for (Field field : fields) {
+            try {
+                String value = (String) ReflectUtil.getFieldValue(sourceObject, field);
+                if (value != null) {
+                    ReflectUtil.setFieldValue(sourceObject, field, decryptField(value, field));
+                }
+            } catch (Exception e) {
+                // 单个字段解密失败时保留原值，不影响其他字段
+                log.error("处理解密字段时出错, field={}", field.getName(), e);
             }
-        } catch (Exception e) {
-            log.error("处理解密字段时出错", e);
         }
     }
 
@@ -106,9 +79,6 @@ public class MybatisDecryptInterceptor implements Interceptor {
      * @return 加密后结果
      */
     private String decryptField(String value, Field field) {
-        if (ObjectUtil.isNull(value)) {
-            return null;
-        }
         EncryptField encryptField = field.getAnnotation(EncryptField.class);
         EncryptContext encryptContext = new EncryptContext();
         encryptContext.setAlgorithm(encryptField.algorithm() == AlgorithmType.DEFAULT ? defaultProperties.getAlgorithm() : encryptField.algorithm());

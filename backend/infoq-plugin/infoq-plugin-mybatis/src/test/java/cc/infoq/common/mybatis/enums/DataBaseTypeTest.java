@@ -32,6 +32,7 @@ class DataBaseTypeTest {
         assertFalse(DataBaseType.MY_SQL.isPostgreSql());
         assertFalse(DataBaseType.MY_SQL.isSqlServer());
 
+        assertFalse(DataBaseType.ORACLE.isMySql());
         assertTrue(DataBaseType.ORACLE.isOracle());
         assertTrue(DataBaseType.POSTGRE_SQL.isPostgreSql());
         assertTrue(DataBaseType.SQL_SERVER.isSqlServer());

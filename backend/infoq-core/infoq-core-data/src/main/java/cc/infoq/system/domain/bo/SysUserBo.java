@@ -14,6 +14,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.groups.Default;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
@@ -60,6 +61,7 @@ public class SysUserBo extends BaseEntity {
     /**
      * 用户类型（sys_user系统用户）
      */
+    @Size(max = 10, message = "用户类型长度不能超过{max}个字符")
     private String userType;
 
     /**
@@ -72,11 +74,13 @@ public class SysUserBo extends BaseEntity {
     /**
      * 手机号码
      */
+    @Size(min = 0, max = 11, message = "手机号码长度不能超过{max}个字符")
     private String phonenumber;
 
     /**
      * 用户性别（0男 1女 2未知）
      */
+    @Size(max = 1, message = "用户性别长度不能超过{max}个字符")
     private String sex;
 
     /**
@@ -91,11 +95,13 @@ public class SysUserBo extends BaseEntity {
      * 帐号状态（0正常 1停用）
      */
     @NotBlank(message = "状态不能为空", groups = { StatusGroup.class })
+    @Pattern(regexp = "[01]?", message = "帐号状态不合法", groups = { Default.class, StatusGroup.class })
     private String status;
 
     /**
      * 备注
      */
+    @Size(max = 500, message = "备注长度不能超过{max}个字符")
     private String remark;
 
     /**

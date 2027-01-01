@@ -31,10 +31,6 @@ public class ManagedQuartzKeyBuilder {
         return properties.getManagedGroupPrefix() + jobGroup;
     }
 
-    public boolean isManagedGroup(String quartzGroup) {
-        return quartzGroup != null && quartzGroup.startsWith(properties.getManagedGroupPrefix());
-    }
-
     private String jobName(Long jobId) {
         return "TASK_" + jobId;
     }

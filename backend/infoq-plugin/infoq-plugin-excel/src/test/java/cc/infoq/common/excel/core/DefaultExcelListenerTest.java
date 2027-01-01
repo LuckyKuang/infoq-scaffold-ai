@@ -66,7 +66,7 @@ class DefaultExcelListenerTest {
             "convert failed"
         );
 
-        assertThrows(ExcelAnalysisException.class, () -> listener.onException(exception, context));
+        assertEquals("第1行-第1列-表头姓名: 解析异常<br/>", assertThrows(ExcelAnalysisException.class, () -> listener.onException(exception, context)).getMessage());
         assertEquals(1, listener.getExcelResult().getErrorList().size());
         assertEquals("第1行-第1列-表头姓名: 解析异常<br/>", listener.getExcelResult().getErrorList().get(0));
     }
@@ -84,7 +84,7 @@ class DefaultExcelListenerTest {
         when(context.readRowHolder()).thenReturn(readRowHolder);
 
         ConstraintViolationException exception = new ConstraintViolationException(Set.of(violation));
-        assertThrows(ExcelAnalysisException.class, () -> listener.onException(exception, context));
+        assertEquals("第5行数据校验异常: 不能为空", assertThrows(ExcelAnalysisException.class, () -> listener.onException(exception, context)).getMessage());
         assertEquals("第5行数据校验异常: 不能为空", listener.getExcelResult().getErrorList().get(0));
     }
 

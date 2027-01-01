@@ -40,7 +40,7 @@ class MqttClientRegistryTest {
         MqttClientRegistry registry = new MqttClientRegistry(properties, new MqttPluginMonitor(properties),
             Map.of(MqttProtocol.V5, v5Client));
 
-        assertThrows(MqttUnavailableException.class, () -> registry.publish(command(MqttProtocol.V3_1_1)));
+        assertEquals("MQTT V3_1_1 is disabled", assertThrows(MqttUnavailableException.class, () -> registry.publish(command(MqttProtocol.V3_1_1))).getMessage());
 
         assertNull(v5Client.publishedCommand);
     }
@@ -54,7 +54,7 @@ class MqttClientRegistryTest {
             MqttProtocol.V3_1_1, v3Client,
             MqttProtocol.V5, v5Client));
 
-        assertThrows(MqttUnavailableException.class, () -> registry.publish(command(MqttProtocol.V3_1_1)));
+        assertEquals("MQTT V3_1_1 is unavailable", assertThrows(MqttUnavailableException.class, () -> registry.publish(command(MqttProtocol.V3_1_1))).getMessage());
 
         assertNull(v5Client.publishedCommand);
     }
@@ -69,7 +69,7 @@ class MqttClientRegistryTest {
             MqttProtocol.V5, v5Client));
 
         assertTrue(v3Client.closed);
-        assertThrows(MqttUnavailableException.class, () -> registry.publish(command(MqttProtocol.V3_1_1)));
+        assertEquals("MQTT V3_1_1 is unavailable", assertThrows(MqttUnavailableException.class, () -> registry.publish(command(MqttProtocol.V3_1_1))).getMessage());
 
         registry.publish(command(MqttProtocol.V5));
         assertSame(command(MqttProtocol.V5).protocol(), v5Client.publishedCommand.protocol());
@@ -82,8 +82,8 @@ class MqttClientRegistryTest {
         RecordingClient v3Client = new RecordingClient();
         RecordingClient v5Client = new RecordingClient(true, new IllegalStateException("subscription denied"));
 
-        assertThrows(MqttUnavailableException.class, () -> new MqttClientRegistry(properties,
-            new MqttPluginMonitor(properties), Map.of(MqttProtocol.V3_1_1, v3Client, MqttProtocol.V5, v5Client)));
+        assertEquals("MQTT V5 connection failed", assertThrows(MqttUnavailableException.class, () -> new MqttClientRegistry(properties,
+            new MqttPluginMonitor(properties), Map.of(MqttProtocol.V3_1_1, v3Client, MqttProtocol.V5, v5Client))).getMessage());
 
         assertTrue(v3Client.closed);
         assertTrue(v5Client.closed);

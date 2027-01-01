@@ -106,13 +106,6 @@ class SseControllerTest {
         verifyNoInteractions(sseEmitterManager);
     }
 
-    @Test
-    @DisplayName("destroy: should not throw any exception")
-    void destroyShouldNotThrow() {
-        SseController controller = controller();
-        assertDoesNotThrow(controller::destroy);
-    }
-
     private SseController controller() {
         return new SseController(sseEmitterManager, tokenResolver, tokenService, currentUserService);
     }

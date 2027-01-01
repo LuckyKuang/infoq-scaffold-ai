@@ -6,6 +6,7 @@ import cc.infoq.common.mqtt.MqttUnavailableException;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @Tag("dev")
@@ -15,7 +16,7 @@ class DisabledMqttPublisherTest {
     void shouldFailExplicitlyWhenPluginIsDisabled() {
         DisabledMqttPublisher publisher = new DisabledMqttPublisher();
 
-        assertThrows(MqttUnavailableException.class, () -> publisher.publish(new MqttPublishCommand(
-            MqttProtocol.V3_1_1, "device/event", new byte[0], 0, false, null)));
+        assertEquals("MQTT plugin is disabled", assertThrows(MqttUnavailableException.class, () -> publisher.publish(new MqttPublishCommand(
+            MqttProtocol.V3_1_1, "device/event", new byte[0], 0, false, null))).getMessage());
     }
 }

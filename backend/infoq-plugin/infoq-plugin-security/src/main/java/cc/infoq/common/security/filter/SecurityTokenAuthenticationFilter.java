@@ -49,7 +49,7 @@ public class SecurityTokenAuthenticationFilter extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
         Optional<SecurityResolvedToken> resolvedToken = Optional.empty();
         try {
-            if (BrowserSessionGuardFilter.isResource(request) && "PUT".equals(request.getMethod())) {
+            if (BrowserSessionGuardFilter.isResource(request)) {
                 String authorization = request.getHeader("Authorization");
                 if (authorization == null || !authorization.matches("(?i)Bearer [^\\s]+")) {
                     throw new SecurityAuthenticationException("browser session requires an explicit HEADER Bearer");

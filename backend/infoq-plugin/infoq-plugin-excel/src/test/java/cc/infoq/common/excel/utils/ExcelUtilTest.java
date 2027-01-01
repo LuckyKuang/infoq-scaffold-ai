@@ -233,17 +233,17 @@ class ExcelUtilTest {
         HttpServletResponse brokenResponse = mock(HttpServletResponse.class);
         when(brokenResponse.getOutputStream()).thenThrow(new IOException("io"));
 
-        assertThrows(RuntimeException.class, () -> ExcelUtil.exportExcel(rows, "users", DemoRow.class, brokenResponse));
-        assertThrows(RuntimeException.class, () -> ExcelUtil.exportExcel(rows, "users", DemoRow.class, brokenResponse, null));
-        assertThrows(RuntimeException.class, () -> ExcelUtil.exportExcel(rows, "users", DemoRow.class, true, brokenResponse));
-        assertThrows(RuntimeException.class, () -> ExcelUtil.exportExcel(rows, "users", DemoRow.class, true, brokenResponse, null));
-        assertThrows(RuntimeException.class, () -> ExcelUtil.exportTemplate(rows, "tpl", TEMPLATE_PATH, brokenResponse));
-        assertThrows(RuntimeException.class, () -> ExcelUtil.exportTemplateMultiList(multiListData, "tpl", TEMPLATE_PATH, brokenResponse));
-        assertThrows(RuntimeException.class, () -> ExcelUtil.exportTemplateMultiSheet(multiSheetData, "tpl", TEMPLATE_PATH, brokenResponse));
+        assertEquals("导出Excel异常", assertThrows(RuntimeException.class, () -> ExcelUtil.exportExcel(rows, "users", DemoRow.class, brokenResponse)).getMessage());
+        assertEquals("导出Excel异常", assertThrows(RuntimeException.class, () -> ExcelUtil.exportExcel(rows, "users", DemoRow.class, brokenResponse, null)).getMessage());
+        assertEquals("导出Excel异常", assertThrows(RuntimeException.class, () -> ExcelUtil.exportExcel(rows, "users", DemoRow.class, true, brokenResponse)).getMessage());
+        assertEquals("导出Excel异常", assertThrows(RuntimeException.class, () -> ExcelUtil.exportExcel(rows, "users", DemoRow.class, true, brokenResponse, null)).getMessage());
+        assertEquals("导出Excel异常", assertThrows(RuntimeException.class, () -> ExcelUtil.exportTemplate(rows, "tpl", TEMPLATE_PATH, brokenResponse)).getMessage());
+        assertEquals("导出Excel异常", assertThrows(RuntimeException.class, () -> ExcelUtil.exportTemplateMultiList(multiListData, "tpl", TEMPLATE_PATH, brokenResponse)).getMessage());
+        assertEquals("导出Excel异常", assertThrows(RuntimeException.class, () -> ExcelUtil.exportTemplateMultiSheet(multiSheetData, "tpl", TEMPLATE_PATH, brokenResponse)).getMessage());
 
-        assertThrows(IllegalArgumentException.class, () -> ExcelUtil.exportTemplate(List.of(), "tpl", TEMPLATE_PATH, new MockHttpServletResponse()));
-        assertThrows(IllegalArgumentException.class, () -> ExcelUtil.exportTemplateMultiList(Map.of(), "tpl", TEMPLATE_PATH, new MockHttpServletResponse()));
-        assertThrows(IllegalArgumentException.class, () -> ExcelUtil.exportTemplateMultiSheet(List.of(), "tpl", TEMPLATE_PATH, new MockHttpServletResponse()));
+        assertEquals("数据为空", assertThrows(IllegalArgumentException.class, () -> ExcelUtil.exportTemplate(List.of(), "tpl", TEMPLATE_PATH, new MockHttpServletResponse())).getMessage());
+        assertEquals("数据为空", assertThrows(IllegalArgumentException.class, () -> ExcelUtil.exportTemplateMultiList(Map.of(), "tpl", TEMPLATE_PATH, new MockHttpServletResponse())).getMessage());
+        assertEquals("数据为空", assertThrows(IllegalArgumentException.class, () -> ExcelUtil.exportTemplateMultiSheet(List.of(), "tpl", TEMPLATE_PATH, new MockHttpServletResponse())).getMessage());
     }
 
     private static List<DemoRow> demoRows() {

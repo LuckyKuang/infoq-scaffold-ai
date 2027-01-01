@@ -17,6 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.sf.jsqlparser.JSQLParserException;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
+import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
 import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import org.springframework.context.expression.BeanFactoryResolver;
@@ -37,6 +38,8 @@ import java.util.function.Function;
  */
 @Slf4j
 public class PlusDataPermissionHandler {
+
+    private static final String NO_DATA_SQL = "1 = 0";
 
     /**
      * spel 解析器
@@ -80,11 +83,11 @@ public class PlusDataPermissionHandler {
             Expression expression = CCJSqlParserUtil.parseExpression(dataFilterSql);
             // 数据权限使用单独的括号 防止与其他条件冲突
             ParenthesedExpressionList<Expression> parenthesis = new ParenthesedExpressionList<>(expression);
-            if (ObjectUtil.isNotNull(where)) {
-                return new AndExpression(where, parenthesis);
-            } else {
+            if (ObjectUtil.isNull(where)) {
                 return parenthesis;
             }
+            // 原条件顶层为 OR 时同样要加括号，否则数据权限只约束最后一个分支
+            return new AndExpression(where instanceof OrExpression ? new ParenthesedExpressionList<>(where) : where, parenthesis);
         } catch (JSQLParserException e) {
             throw new ServiceException("数据权限解析异常 => " + e.getMessage());
         } finally {
@@ -134,6 +137,10 @@ public class PlusDataPermissionHandler {
             keys.addAll(Arrays.stream(dataColumn.key()).map(key -> "#" + key).toList());
         }
 
+        // 没有任何角色即没有数据范围，不能等同于不限制
+        if (CollUtil.isEmpty(user.getRoles())) {
+            return NO_DATA_SQL;
+        }
         for (RoleDTO role : user.getRoles()) {
             user.setRoleId(role.getRoleId());
             // 获取角色权限泛型
@@ -168,20 +175,18 @@ public class PlusDataPermissionHandler {
                     parser.parseExpression(type.getSqlTemplate(), parserContext).getValue(context, String.class)
                 );
                 // 解析sql模板并填充
-                conditions.add(joinStr + sql);
+                // 模板自身可能含 OR，必须加括号，否则与其他角色的条件拼接后优先级会改变
+                conditions.add(joinStr + "(" + sql + ")");
                 isSuccess = true;
             }
             // 未处理成功则填充兜底方案
-            if (!isSuccess && StringUtils.isNotBlank(type.getElseSql())) {
+            if (!isSuccess) {
                 conditions.add(joinStr + type.getElseSql());
             }
         }
 
-        if (CollUtil.isNotEmpty(conditions)) {
-            String sql = StreamUtils.join(conditions, Function.identity(), "");
-            return sql.substring(joinStr.length());
-        }
-        return StringUtils.EMPTY;
+        String sql = StreamUtils.join(conditions, Function.identity(), "");
+        return sql.substring(joinStr.length());
     }
 
     private void validateRequiredScopeVariables(DataScopeType type, LoginUser user, RoleDTO role) {

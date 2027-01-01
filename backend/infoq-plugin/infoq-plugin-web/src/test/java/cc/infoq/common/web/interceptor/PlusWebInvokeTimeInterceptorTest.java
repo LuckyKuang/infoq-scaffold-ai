@@ -13,7 +13,6 @@ import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.servlet.ModelAndView;
 
 import java.nio.charset.StandardCharsets;
 
@@ -94,15 +93,5 @@ class PlusWebInvokeTimeInterceptorTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         assertDoesNotThrow(() -> interceptor.afterCompletion(request, response, new Object(), null));
-    }
-
-    @Test
-    @DisplayName("postHandle: should be no-op")
-    void postHandleShouldBeNoOp() {
-        PlusWebInvokeTimeInterceptor interceptor = new PlusWebInvokeTimeInterceptor();
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/health");
-        MockHttpServletResponse response = new MockHttpServletResponse();
-
-        assertDoesNotThrow(() -> interceptor.postHandle(request, response, new Object(), new ModelAndView()));
     }
 }

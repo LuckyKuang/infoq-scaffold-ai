@@ -1,5 +1,6 @@
 package cc.infoq.common.mybatis.interceptor;
 
+import cc.infoq.common.exception.ServiceException;
 import cc.infoq.common.mybatis.handler.PlusDataPermissionHandler;
 import com.baomidou.mybatisplus.core.plugins.InterceptorIgnoreHelper;
 import com.baomidou.mybatisplus.core.toolkit.PluginUtils;
@@ -105,6 +106,9 @@ public class PlusDataPermissionInterceptor extends BaseMultiTableInnerIntercepto
         } else if (select instanceof SetOperationList setOperationList) {
             List<Select> selectBodyList = setOperationList.getSelects();
             selectBodyList.forEach(s -> this.setWhere((PlainSelect) s, (String) obj));
+        } else {
+            // 无法追加条件时必须拒绝，不能跳过数据权限继续查询
+            throw new ServiceException("数据权限不支持该查询结构");
         }
     }
 

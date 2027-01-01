@@ -110,7 +110,7 @@ class ExcelDownHandlerTest {
         WriteSheetHolder sheetHolder = Mockito.mock(WriteSheetHolder.class);
         when(sheetHolder.getSheet()).thenReturn(mainSheet);
 
-        assertThrows(ServiceException.class, () -> handler.afterSheetCreate(workbookHolder, sheetHolder));
+        assertEquals("字典 missing_dict 不存在", assertThrows(ServiceException.class, () -> handler.afterSheetCreate(workbookHolder, sheetHolder)).getMessage());
     }
 
     @Test

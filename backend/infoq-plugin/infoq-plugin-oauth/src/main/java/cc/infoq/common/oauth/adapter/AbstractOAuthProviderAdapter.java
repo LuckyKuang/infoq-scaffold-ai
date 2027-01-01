@@ -9,6 +9,7 @@ import cc.infoq.common.utils.StringUtils;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
@@ -16,6 +17,8 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,11 +34,19 @@ abstract class AbstractOAuthProviderAdapter implements OAuthProviderAdapter {
     private final RestClient restClient;
 
     protected AbstractOAuthProviderAdapter() {
-        this(RestClient.builder().build());
+        this(restClient(Duration.ofSeconds(5), Duration.ofSeconds(10)));
     }
 
     protected AbstractOAuthProviderAdapter(RestClient restClient) {
         this.restClient = restClient;
+    }
+
+    /** 第三方平台无响应时必须及时失败，不能一直占用请求线程。 */
+    static RestClient restClient(Duration connectTimeout, Duration readTimeout) {
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
+            HttpClient.newBuilder().connectTimeout(connectTimeout).build());
+        requestFactory.setReadTimeout(readTimeout);
+        return RestClient.builder().requestFactory(requestFactory).build();
     }
 
     @Override
@@ -130,12 +141,12 @@ abstract class AbstractOAuthProviderAdapter implements OAuthProviderAdapter {
     }
 
     protected String str(Map<String, Object> values, String key) {
-        Object value = values == null ? null : values.get(key);
+        Object value = values.get(key);
         return value == null ? null : String.valueOf(value);
     }
 
     protected Boolean bool(Map<String, Object> values, String key) {
-        Object value = values == null ? null : values.get(key);
+        Object value = values.get(key);
         if (value instanceof Boolean booleanValue) {
             return booleanValue;
         }
@@ -143,7 +154,7 @@ abstract class AbstractOAuthProviderAdapter implements OAuthProviderAdapter {
     }
 
     protected void requireSubject(OAuthIdentityProfile profile) {
-        if (profile == null || StringUtils.isBlank(profile.getSubject())) {
+        if (StringUtils.isBlank(profile.getSubject())) {
             throw new ServiceException(MessageUtils.message("auth.oauth.subject.missing"));
         }
     }

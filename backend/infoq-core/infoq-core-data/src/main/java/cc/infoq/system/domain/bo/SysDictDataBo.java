@@ -4,6 +4,7 @@ import cc.infoq.common.mybatis.core.domain.BaseEntity;
 import cc.infoq.system.domain.entity.SysDictData;
 import io.github.linpeilie.annotations.AutoMapper;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -59,11 +60,13 @@ public class SysDictDataBo extends BaseEntity {
     /**
      * 表格回显样式
      */
+    @Size(max = 100, message = "表格回显样式长度不能超过{max}个字符")
     private String listClass;
 
     /**
      * 是否默认（Y是 N否）
      */
+    @Pattern(regexp = "[YN]?", message = "是否默认不合法")
     private String isDefault;
 
     /**
@@ -74,6 +77,7 @@ public class SysDictDataBo extends BaseEntity {
     /**
      * 备注
      */
+    @Size(max = 500, message = "备注长度不能超过{max}个字符")
     private String remark;
 
 }

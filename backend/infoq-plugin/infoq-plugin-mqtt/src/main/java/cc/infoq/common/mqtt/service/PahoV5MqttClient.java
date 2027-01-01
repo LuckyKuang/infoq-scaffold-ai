@@ -3,6 +3,8 @@ package cc.infoq.common.mqtt.service;
 import cc.infoq.common.mqtt.*;
 import cc.infoq.common.mqtt.config.MqttProperties;
 import org.eclipse.paho.mqttv5.client.*;
+import org.eclipse.paho.mqttv5.client.IMqttToken;
+import org.eclipse.paho.mqttv5.client.MqttClientException;
 import org.eclipse.paho.mqttv5.client.persist.MemoryPersistence;
 import org.eclipse.paho.mqttv5.common.MqttException;
 import org.eclipse.paho.mqttv5.common.MqttMessage;
@@ -120,7 +122,9 @@ final class PahoV5MqttClient implements MqttProtocolClient, MqttCallback {
 
     private void subscribeConfiguredTopics() throws MqttException {
         for (String topic : properties.getSubscriptions()) {
-            client.subscribe(topic, properties.getQos()).waitForCompletion(properties.getCompletionTimeout().toMillis());
+            IMqttToken token = client.subscribe(topic, properties.getQos());
+            token.waitForCompletion(properties.getCompletionTimeout().toMillis());
+            requireAccepted(token);
             monitor.subscribed(MqttProtocol.V5);
         }
     }
@@ -142,6 +146,12 @@ final class PahoV5MqttClient implements MqttProtocolClient, MqttCallback {
                     if (subscriptionEpoch.get() != epoch) {
                         return;
                     }
+                    try {
+                        requireAccepted(token);
+                    } catch (MqttException ex) {
+                        failReconnectSubscription(epoch, ex);
+                        return;
+                    }
                     for (int ignored = 0; ignored < topics.length; ignored++) {
                         monitor.subscribed(MqttProtocol.V5);
                     }
@@ -155,6 +165,15 @@ final class PahoV5MqttClient implements MqttProtocolClient, MqttCallback {
             });
         } catch (MqttException ex) {
             failReconnectSubscription(epoch, ex);
+        }
+    }
+
+    /**
+     * Broker 用 0x80 及以上的返回码拒绝订阅，Paho 异步客户端不会把它当作失败，需要自行检查
+     */
+    private static void requireAccepted(IMqttToken token) throws MqttException {
+        if (Arrays.stream(token.getGrantedQos()).anyMatch(code -> code >= 0x80)) {
+            throw new MqttException(MqttClientException.REASON_CODE_SUBSCRIBE_FAILED);
         }
     }
 

@@ -1,13 +1,20 @@
 package cc.infoq.common.config;
 
 import cc.infoq.common.utils.SpringUtils;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.mockito.MockedStatic;
+import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.concurrent.RunnableFuture;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -15,6 +22,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -57,7 +65,7 @@ class ThreadPoolConfigTest {
             });
             failed.run();
 
-            assertDoesNotThrow(() -> afterExecute.invoke(executor, failed, null));
+            assertEquals(List.of("boom"), logged(() -> afterExecute.invoke(executor, failed, null)));
             service.shutdownNow();
         }
     }
@@ -154,11 +162,26 @@ class ThreadPoolConfigTest {
             }
         };
 
-        assertDoesNotThrow(() -> ThreadPoolConfig.printException(success, null));
-        assertDoesNotThrow(() -> ThreadPoolConfig.printException(failed, null));
-        assertDoesNotThrow(() -> ThreadPoolConfig.printException(cancelled, null));
-        assertDoesNotThrow(() -> ThreadPoolConfig.printException(interrupted, null));
-        Thread.interrupted();
+        assertEquals(List.of(), logged(() -> ThreadPoolConfig.printException(success, null)));
+        assertEquals(List.of("boom"), logged(() -> ThreadPoolConfig.printException(failed, null)));
+        assertEquals(1, logged(() -> ThreadPoolConfig.printException(cancelled, null)).size());
+        assertEquals(List.of("direct"), logged(() -> ThreadPoolConfig.printException(() -> { }, new IllegalStateException("direct"))));
+        logged(() -> ThreadPoolConfig.printException(interrupted, null));
+        assertTrue(Thread.interrupted(), "中断标记必须保留给调用方");
+    }
+
+    /** 执行动作并返回期间写出的错误日志对应的异常消息。 */
+    private static List<String> logged(Executable action) {
+        Logger logger = (Logger) LoggerFactory.getLogger(ThreadPoolConfig.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            assertDoesNotThrow(action);
+            return appender.list.stream().filter(event -> event.getLevel() == Level.ERROR).map(event -> String.valueOf(event.getMessage())).toList();
+        } finally {
+            logger.detachAppender(appender);
+        }
     }
 
     private static void setPool(ThreadPoolConfig config, ScheduledExecutorService pool) throws Exception {

@@ -7,7 +7,6 @@ import cc.infoq.common.utils.StringUtils;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ReflectUtil;
 import lombok.NoArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.io.Resources;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.io.Resource;
@@ -30,7 +29,6 @@ import java.util.stream.Collectors;
  *
  * @author Pontus
  */
-@Slf4j
 @NoArgsConstructor
 public class EncryptorManager {
 
@@ -137,7 +135,8 @@ public class EncryptorManager {
                 }
             }
         } catch (Exception e) {
-            log.error("初始化数据安全缓存时出错:{}", e.getMessage());
+            // 扫描不完整会让字段以明文入库，必须阻止启动
+            throw new IllegalStateException("初始化数据安全缓存时出错", e);
         }
     }
 

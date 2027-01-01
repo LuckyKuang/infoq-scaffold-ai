@@ -18,7 +18,6 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import java.io.IOException;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -76,13 +75,6 @@ class XssFilterTest {
         CapturingFilterChain postChain = new CapturingFilterChain();
         filter.doFilter(postRequest, response, postChain);
         assertInstanceOf(XssHttpServletRequestWrapper.class, postChain.capturedRequest);
-    }
-
-    @Test
-    @DisplayName("destroy: should be no-op")
-    void destroyShouldBeNoOp() {
-        XssFilter filter = new XssFilter();
-        assertDoesNotThrow(filter::destroy);
     }
 
     private static final class CapturingFilterChain implements FilterChain {

@@ -39,16 +39,13 @@ public class ExcelEnumConvert implements Converter<Object> {
     public Object convertToJavaData(ReadCellData<?> cellData, ExcelContentProperty contentProperty, GlobalConfiguration globalConfiguration) {
         cellData.checkEmpty();
         // Excel中填入的是枚举中指定的描述
-        Object textValue = switch (cellData.getType()) {
+        // 用户在 Excel 中重新填写后，纯数字的文本会变成数值单元格
+        String textValue = switch (cellData.getType()) {
             case STRING, DIRECT_STRING, RICH_TEXT_STRING -> cellData.getStringValue();
-            case NUMBER -> cellData.getNumberValue();
-            case BOOLEAN -> cellData.getBooleanValue();
+            case NUMBER -> cellData.getNumberValue().stripTrailingZeros().toPlainString();
+            case BOOLEAN -> String.valueOf(cellData.getBooleanValue());
             default -> throw new IllegalArgumentException("单元格类型异常!");
         };
-        // 如果是空值
-        if (ObjectUtil.isNull(textValue)) {
-            return null;
-        }
         Map<Object, String> enumCodeToTextMap = beforeConvert(contentProperty);
         // 从Java输出至Excel是code转text
         // 因此从Excel转Java应该将text与code对调

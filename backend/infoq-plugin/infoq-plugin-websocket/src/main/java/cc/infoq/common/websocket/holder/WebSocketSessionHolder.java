@@ -6,11 +6,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketSession;
 
-import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * WebSocketSession 用于保存当前所有在线的会话信息
@@ -47,10 +48,15 @@ public class WebSocketSessionHolder {
         if (sessionKey == null || sessionId == null || session == null) {
             return;
         }
-        Map<String, WebSocketSession> sessions = USER_SESSION_MAP.computeIfAbsent(sessionKey, key -> new ConcurrentHashMap<>());
-        WebSocketSession previous = sessions.put(sessionId, session);
-        if (previous != null && previous != session) {
-            closeSession(previous, sessionKey, sessionId);
+        // 登记与移除都在同一把键锁内完成，避免最后一个旧会话关闭时把刚加入的新会话一起移除
+        AtomicReference<WebSocketSession> previous = new AtomicReference<>();
+        USER_SESSION_MAP.compute(sessionKey, (key, existing) -> {
+            Map<String, WebSocketSession> sessions = existing == null ? new ConcurrentHashMap<>() : existing;
+            previous.set(sessions.put(sessionId, session));
+            return sessions;
+        });
+        if (previous.get() != null && previous.get() != session) {
+            closeSession(previous.get(), sessionKey, sessionId);
         }
     }
 
@@ -77,14 +83,10 @@ public class WebSocketSessionHolder {
         if (sessionKey == null || sessionId == null) {
             return;
         }
-        Map<String, WebSocketSession> sessions = USER_SESSION_MAP.get(sessionKey);
-        if (sessions == null) {
-            return;
-        }
-        sessions.remove(sessionId);
-        if (sessions.isEmpty()) {
-            USER_SESSION_MAP.remove(sessionKey, sessions);
-        }
+        USER_SESSION_MAP.computeIfPresent(sessionKey, (key, sessions) -> {
+            sessions.remove(sessionId);
+            return sessions.isEmpty() ? null : sessions;
+        });
     }
 
     /**
@@ -95,10 +97,7 @@ public class WebSocketSessionHolder {
      */
     public static Collection<WebSocketSession> getSessions(Long sessionKey) {
         Map<String, WebSocketSession> sessions = USER_SESSION_MAP.get(sessionKey);
-        if (sessions == null || sessions.isEmpty()) {
-            return java.util.List.of();
-        }
-        return new ArrayList<>(sessions.values());
+        return sessions == null ? List.of() : List.copyOf(sessions.values());
     }
 
     /**
@@ -117,8 +116,7 @@ public class WebSocketSessionHolder {
      * @return 如果存在对应的会话键，则返回true；否则返回false
      */
     public static Boolean existSession(Long sessionKey) {
-        Map<String, WebSocketSession> sessions = USER_SESSION_MAP.get(sessionKey);
-        return sessions != null && !sessions.isEmpty();
+        return USER_SESSION_MAP.containsKey(sessionKey);
     }
 
     /**

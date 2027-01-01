@@ -2,6 +2,7 @@ package cc.infoq.common.utils;
 
 import cn.hutool.extra.spring.SpringUtil;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
+import org.springframework.boot.thread.Threading;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
@@ -60,8 +61,8 @@ public final class SpringUtils extends SpringUtil {
     }
 
     public static boolean isVirtual() {
-        // Spring Boot 4.x: Virtual threads detection changed
-        return Thread.currentThread().isVirtual();
+        // 启动线程本身始终是平台线程，必须按配置 spring.threads.virtual.enabled 判断
+        return Threading.VIRTUAL.isActive(getBean(Environment.class));
     }
 
 }

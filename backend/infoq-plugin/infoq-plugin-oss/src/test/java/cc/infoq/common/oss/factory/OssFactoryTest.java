@@ -75,7 +75,7 @@ class OssFactoryTest {
     @DisplayName("instance: should throw when default config key is missing")
     void instanceShouldThrowWhenDefaultConfigMissing() {
         doReturn(null).when(redissonBucket).get();
-        assertThrows(OssException.class, OssFactory::instance);
+        assertEquals("文件存储服务类型无法找到!", assertThrows(OssException.class, OssFactory::instance).getMessage());
     }
 
     @Test

@@ -19,4 +19,12 @@ public interface SysOauthIdentityMapper extends BaseMapperPlus<SysOauthIdentity,
      * @return 删除行数
      */
     int deleteByUserIdsPhysically(@Param("userIds") Collection<Long> userIds);
+
+    /**
+     * 物理删除单个身份，解绑后该第三方账号可以重新绑定。
+     *
+     * @param identityId 身份ID
+     * @return 影响行数
+     */
+    int deleteByIdPhysically(@Param("identityId") Long identityId);
 }

@@ -208,7 +208,7 @@ public class ExcelDownHandler implements SheetWriteHandler {
         String firstOptionsFunction = String.format("%s!$%s$1:$%s$1",
             linkedOptionsSheetName,
             getExcelColumnName(0),
-            getExcelColumnName(firstOptions.size())
+            getExcelColumnName(firstOptions.size() - 1)
         );
         // 设置名称管理器的引用位置
         name.setRefersToFormula(firstOptionsFunction);
@@ -248,48 +248,19 @@ public class ExcelDownHandler implements SheetWriteHandler {
             }
         }
 
-        // 将二级数据处理为按行区分
-        Map<Integer, List<String>> columnValueMap = new HashMap<>();
-        int currentRow = 1;
-        while (currentRow >= 0) {
-            boolean flag = false;
-            List<String> rowData = new ArrayList<>();
-            for (String columnName : columnNames) {
-                List<String> data = secoundOptionsMap.get(columnName);
-                if (CollUtil.isEmpty(data)) {
-                    // 添加空字符串填充位置
-                    rowData.add(" ");
-                    continue;
+        // 填充第二级选项数据，每一列对应一个一级选项
+        List<List<String>> columns = columnNames.stream()
+            .map(columnName -> CollUtil.emptyIfNull(secoundOptionsMap.get(columnName)))
+            .toList();
+        int rowCount = columns.stream().mapToInt(List::size).max().orElse(0);
+        for (int rowIndex = 0; rowIndex < rowCount; rowIndex++) {
+            Row row = linkedOptionsDataSheet.createRow(rowIndex + 1);
+            for (int columnIndex = 0; columnIndex < columns.size(); columnIndex++) {
+                if (rowIndex < columns.get(columnIndex).size()) {
+                    row.createCell(columnIndex).setCellValue(columns.get(columnIndex).get(rowIndex));
                 }
-                // 取第一个
-                String str = data.get(0);
-                rowData.add(str);
-                // 通过移除的方式避免重复
-                data.remove(0);
-                // 设置可以继续
-                flag = true;
-            }
-            columnValueMap.put(currentRow, rowData);
-            // 可以继续，则增加行数，否则置为负数跳出循环
-            if (flag) {
-                currentRow++;
-            } else {
-                currentRow = -1;
             }
         }
-
-        // 填充第二级选项数据
-        columnValueMap.forEach((rowIndex, rowValues) -> {
-            Row row = linkedOptionsDataSheet.createRow(rowIndex);
-            for (int columnIndex = 0; columnIndex < rowValues.size(); columnIndex++) {
-                String rowValue = rowValues.get(columnIndex);
-                // 填充位置的部分不渲染
-                if (StrUtil.isNotBlank(rowValue)) {
-                    row.createCell(columnIndex)
-                        .setCellValue(rowValue);
-                }
-            }
-        });
 
         currentLinkedOptionsSheetIndex++;
     }
@@ -378,7 +349,6 @@ public class ExcelDownHandler implements SheetWriteHandler {
             //选定提示
             dataValidation.createPromptBox("填写说明：", "填写内容只能为下拉中数据，其他数据将导致导入失败");
             dataValidation.setShowPromptBox(true);
-            sheet.addValidationData(dataValidation);
         } else {
             dataValidation.setSuppressDropDownArrow(false);
         }

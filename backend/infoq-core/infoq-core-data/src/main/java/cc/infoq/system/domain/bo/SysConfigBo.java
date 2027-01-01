@@ -5,6 +5,7 @@ import cc.infoq.common.validate.UpdateByKeyGroup;
 import cc.infoq.system.domain.entity.SysConfig;
 import io.github.linpeilie.annotations.AutoMapper;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.groups.Default;
 import lombok.Data;
@@ -82,11 +83,13 @@ public class SysConfigBo extends BaseEntity {
     /**
      * 系统内置（Y是 N否）
      */
+    @Pattern(regexp = "[YN]?", message = "系统内置不合法")
     private String configType;
 
     /**
      * 备注
      */
+    @Size(max = 500, message = "备注长度不能超过{max}个字符")
     private String remark;
 
 

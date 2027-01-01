@@ -9,7 +9,6 @@ import cc.infoq.common.redis.utils.RedisUtils;
 import cc.infoq.common.utils.MessageUtils;
 import cc.infoq.common.utils.ServletUtils;
 import cc.infoq.common.utils.StringUtils;
-import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.crypto.SecureUtil;
 import jakarta.servlet.http.HttpServletRequest;
@@ -78,16 +77,13 @@ public class RepeatSubmitAspect {
      */
     @AfterReturning(pointcut = "@annotation(repeatSubmit)", returning = "jsonResult")
     public void doAfterReturning(JoinPoint joinPoint, RepeatSubmit repeatSubmit, Object jsonResult) {
-        if (jsonResult instanceof ApiResult<?> apiResult) {
-            try {
-                // 成功则不删除redis数据 保证在有效时间内无法重复提交
-                if (apiResult.getCode() == ApiResult.SUCCESS) {
-                    return;
-                }
+        try {
+            // 业务失败时允许立即重试；成功则在间隔内保持拦截
+            if (jsonResult instanceof ApiResult<?> apiResult && apiResult.getCode() != ApiResult.SUCCESS) {
                 RedisUtils.deleteObject(KEY_CACHE.get());
-            } finally {
-                KEY_CACHE.remove();
             }
+        } finally {
+            KEY_CACHE.remove();
         }
     }
 
@@ -108,9 +104,6 @@ public class RepeatSubmitAspect {
      */
     private String argsArrayToString(Object[] paramsArray) {
         StringJoiner params = new StringJoiner(" ");
-        if (ArrayUtil.isEmpty(paramsArray)) {
-            return params.toString();
-        }
         for (Object o : paramsArray) {
             if (ObjectUtil.isNotNull(o) && !isFilterObject(o)) {
                 params.add(JsonUtils.toJsonString(o));
@@ -160,15 +153,9 @@ public class RepeatSubmitAspect {
         if (clazz.isArray()) {
             return MultipartFile.class.isAssignableFrom(clazz.getComponentType());
         } else if (Collection.class.isAssignableFrom(clazz)) {
-            Collection<?> collection = (Collection<?>) o;
-            for (Object value : collection) {
-                return value instanceof MultipartFile;
-            }
+            return ((Collection<?>) o).stream().anyMatch(MultipartFile.class::isInstance);
         } else if (Map.class.isAssignableFrom(clazz)) {
-            Map<?, ?> map = (Map<?, ?>) o;
-            for (Object value : map.values()) {
-                return value instanceof MultipartFile;
-            }
+            return ((Map<?, ?>) o).values().stream().anyMatch(MultipartFile.class::isInstance);
         }
         return o instanceof MultipartFile || o instanceof HttpServletRequest || o instanceof HttpServletResponse
                || o instanceof BindingResult;

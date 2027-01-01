@@ -10,8 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @Tag("dev")
 class ExcelBigNumberConvertTest {
@@ -19,12 +18,12 @@ class ExcelBigNumberConvertTest {
     private final ExcelBigNumberConvert converter = new ExcelBigNumberConvert();
 
     @Test
-    @DisplayName("convertToJavaData: should parse read cell value to long")
-    void convertToJavaDataShouldParseLong() {
-        ReadCellData<?> cellData = mock(ReadCellData.class);
-        when(cellData.getData()).thenReturn("12345");
-        Long value = converter.convertToJavaData(cellData, null, null);
-        assertEquals(12345L, value);
+    @DisplayName("convertToJavaData: should accept text and numeric cells without losing digits")
+    void convertToJavaDataShouldAcceptTextAndNumbers() {
+        assertEquals(1234567890123456789L, converter.convertToJavaData(new ReadCellData<>(" 1234567890123456789 "), null, null));
+        assertEquals(12345L, converter.convertToJavaData(new ReadCellData<>(new BigDecimal("12345.0")), null, null));
+        assertThrows(NumberFormatException.class, () -> converter.convertToJavaData(new ReadCellData<>("abc"), null, null));
+        assertThrows(ArithmeticException.class, () -> converter.convertToJavaData(new ReadCellData<>(new BigDecimal("1.5")), null, null));
     }
 
     @Test

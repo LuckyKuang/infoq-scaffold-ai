@@ -208,15 +208,9 @@ public class LogAspect {
         if (clazz.isArray()) {
             return MultipartFile.class.isAssignableFrom(clazz.getComponentType());
         } else if (Collection.class.isAssignableFrom(clazz)) {
-            Collection<?> collection = (Collection<?>) o;
-            for (Object value : collection) {
-                return value instanceof MultipartFile;
-            }
+            return ((Collection<?>) o).stream().anyMatch(MultipartFile.class::isInstance);
         } else if (Map.class.isAssignableFrom(clazz)) {
-            Map<?, ?> map = (Map<?, ?>) o;
-            for (Object value : map.values()) {
-                return value instanceof MultipartFile;
-            }
+            return ((Map<?, ?>) o).values().stream().anyMatch(MultipartFile.class::isInstance);
         }
         return o instanceof MultipartFile || o instanceof HttpServletRequest || o instanceof HttpServletResponse
                || o instanceof BindingResult;

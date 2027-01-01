@@ -97,14 +97,8 @@ public class WebSocketClusterUtils {
         String nodeId = currentNodeId();
         RSet<String> nodeSet = RedisUtils.getClient().getSet(userNodeSetKey(userId));
         nodeSet.remove(nodeId);
-        if (nodeSet.isEmpty()) {
-            nodeSet.delete();
-        }
         RSet<Object> nodeUsers = RedisUtils.getClient().getSet(nodeUserSetKey(nodeId));
         removeNodeUserEntry(nodeUsers, userId);
-        if (nodeUsers.isEmpty()) {
-            nodeUsers.delete();
-        }
     }
 
     /**
@@ -125,9 +119,6 @@ public class WebSocketClusterUtils {
             .filter(userId -> !localUsers.contains(userId))
             .forEach(userId -> removeNodeRegistration(userId, nodeId));
 
-        if (nodeUsers.isEmpty()) {
-            nodeUsers.delete();
-        }
     }
 
     /**
@@ -209,9 +200,6 @@ public class WebSocketClusterUtils {
     private static void removeNodeRegistration(Long userId, String nodeId) {
         RSet<String> userNodes = RedisUtils.getClient().getSet(userNodeSetKey(userId));
         userNodes.remove(nodeId);
-        if (userNodes.isEmpty()) {
-            userNodes.delete();
-        }
         if (StrUtil.equals(nodeId, currentNodeId())) {
             RSet<Object> nodeUsers = RedisUtils.getClient().getSet(nodeUserSetKey(nodeId));
             removeNodeUserEntry(nodeUsers, userId);

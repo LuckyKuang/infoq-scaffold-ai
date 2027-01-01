@@ -37,16 +37,15 @@ public final class OAuthRedirectValidator {
                 || java.util.Arrays.stream(path.split("/", -1)).anyMatch(part -> part.equals(".") || part.equals(".."))) {
                 throw invalidRedirect();
             }
-            String decoded = decodePercent(candidate, depth == 0);
+            String decoded = decodePercent(candidate);
             if (decoded.equals(candidate)) return redirect;
-            path = decodePercent(path, depth == 0);
+            path = decodePercent(path);
             candidate = decoded;
         }
         throw invalidRedirect();
     }
 
-    private static String decodePercent(String value, boolean strict) {
-        if (strict && Pattern.compile("%(?![0-9a-fA-F]{2})").matcher(value).find()) throw invalidRedirect();
+    private static String decodePercent(String value) {
         Matcher encoded = ENCODED_BYTES.matcher(value);
         StringBuilder decoded = new StringBuilder();
         while (encoded.find()) {

@@ -4,14 +4,13 @@ import cc.infoq.common.excel.annotation.CellMerge;
 import cc.infoq.common.utils.reflect.ReflectUtils;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ReflectUtil;
-import cn.hutool.core.util.StrUtil;
 import cn.idev.excel.annotation.ExcelIgnore;
 import cn.idev.excel.annotation.ExcelIgnoreUnannotated;
 import cn.idev.excel.annotation.ExcelProperty;
-import lombok.SneakyThrows;
 import org.apache.poi.ss.util.CellRangeAddress;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.*;
 
 /**
@@ -35,7 +34,6 @@ public class CellMergeHandler {
         this.rowIndex = hasTitle ? rowIndex : 0;
     }
 
-    @SneakyThrows
     public List<CellRangeAddress> handle(List<?> rows) {
         // 如果入参为空集合则返回空集
         if (CollUtil.isEmpty(rows)) {
@@ -52,68 +50,21 @@ public class CellMergeHandler {
         // 结果集
         List<CellRangeAddress> result = new ArrayList<>();
 
-        // 生成两两合并单元格
-        Map<Field, RepeatCell> rowRepeatCellMap = new HashMap<>();
         for (Map.Entry<Field, FieldColumnIndex> item : mergeFields.entrySet()) {
-            Field field = item.getKey();
-            FieldColumnIndex itemValue = item.getValue();
-            int colNum = itemValue.colIndex();
-            CellMerge cellMerge = itemValue.cellMerge();
+            String fieldName = item.getKey().getName();
+            int colNum = item.getValue().colIndex();
+            CellMerge cellMerge = item.getValue().cellMerge();
 
-            for (int i = 0; i < rows.size(); i++) {
-                // 当前行数据
-                Object currentRowObj = rows.get(i);
-                // 当前行数据字段值
-                Object currentRowObjFieldVal = ReflectUtils.invokeGetter(currentRowObj, field.getName());
-
-                // 空值跳过不处理
-                if (currentRowObjFieldVal == null || "".equals(currentRowObjFieldVal)) {
+            // 逐行比较，值发生变化或到达末尾时，合并此前连续相同的行
+            int start = 0;
+            for (int i = 1; i <= rows.size(); i++) {
+                if (i < rows.size() && isMerge(rows.get(i), rows.get(i - 1), fieldName, cellMerge)) {
                     continue;
                 }
-
-                // 单元格合并Map是否存在数据，如果不存在则添加当前行的字段值
-                if (!rowRepeatCellMap.containsKey(field)) {
-                    rowRepeatCellMap.put(field, RepeatCell.of(currentRowObjFieldVal, i));
-                    continue;
+                if (i - start > 1) {
+                    result.add(new CellRangeAddress(start + rowIndex, i - 1 + rowIndex, colNum, colNum));
                 }
-
-                // 获取 单元格合并Map 中字段值
-                RepeatCell repeatCell = rowRepeatCellMap.get(field);
-                Object cellValue = repeatCell.value();
-                int current = repeatCell.current();
-
-                // 检查是否满足合并条件
-                // currentRowObj 当前行数据
-                // rows.get(i - 1) 上一行数据 注：由于 if (!rowRepeatCellMap.containsKey(field)) 条件的存在，所以该 i 必不可能小于1
-                // cellMerge 当前行字段合并注解
-                boolean merge = isMerge(currentRowObj, rows.get(i - 1), cellMerge);
-
-                // 是否添加到结果集
-                boolean isAddResult = false;
-                // 最新行
-                int lastRow = i + rowIndex - 1;
-
-                // 如果当前行字段值和缓存中的字段值不相等，或不满足合并条件，则替换
-                if (!currentRowObjFieldVal.equals(cellValue) || !merge) {
-                    rowRepeatCellMap.put(field, RepeatCell.of(currentRowObjFieldVal, i));
-                    isAddResult = true;
-                }
-
-                // 如果最后一行不能合并，检查之前的数据是否需要合并；如果最后一行可以合并，则直接合并到最后
-                if (i == rows.size() - 1) {
-                    isAddResult = true;
-                    if (i > current) {
-                        lastRow = i + rowIndex;
-                    }
-                }
-
-                if (isAddResult && i > current) {
-                    //如果是同一行，则跳过合并
-                    if (current + rowIndex == lastRow) {
-                        continue;
-                    }
-                    result.add(new CellRangeAddress(current + rowIndex, lastRow, colNum, colNum));
-                }
+                start = i;
             }
         }
         return result;
@@ -125,17 +76,14 @@ public class CellMergeHandler {
     private Map<Field, FieldColumnIndex> getFieldColumnIndexMap(Class<?> clazz) {
         boolean annotationPresent = clazz.isAnnotationPresent(ExcelIgnoreUnannotated.class);
         Field[] fields = ReflectUtils.getFields(clazz, field -> {
-            if ("serialVersionUID".equals(field.getName())) {
-                return false;
-            }
-            if (field.isAnnotationPresent(ExcelIgnore.class)) {
+            if (Modifier.isStatic(field.getModifiers()) || field.isAnnotationPresent(ExcelIgnore.class)) {
                 return false;
             }
             return !annotationPresent || field.isAnnotationPresent(ExcelProperty.class);
         });
 
         // 有注解的字段
-        Map<Field, FieldColumnIndex> mergeFields = new HashMap<>();
+        Map<Field, FieldColumnIndex> mergeFields = new LinkedHashMap<>();
         for (int i = 0; i < fields.length; i++) {
             Field field = fields[i];
             if (!field.isAnnotationPresent(CellMerge.class)) {
@@ -147,35 +95,26 @@ public class CellMergeHandler {
 
             if (hasTitle) {
                 ExcelProperty property = field.getAnnotation(ExcelProperty.class);
-                rowIndex = Math.max(rowIndex, property.value().length);
+                rowIndex = Math.max(rowIndex, property == null ? 1 : property.value().length);
             }
         }
         return mergeFields;
     }
 
-    private boolean isMerge(Object currentRow, Object preRow, CellMerge cellMerge) {
-        final String[] mergeBy = cellMerge.mergeBy();
-        if (StrUtil.isAllNotBlank(mergeBy)) {
-            // 比对当前行和上一行的各个属性值一一比对 如果全为真 则为真
-            for (String fieldName : mergeBy) {
-                final Object valCurrent = ReflectUtil.getFieldValue(currentRow, fieldName);
-                final Object valPre = ReflectUtil.getFieldValue(preRow, fieldName);
-                if (!Objects.equals(valPre, valCurrent)) {
-                    // 依赖字段如有任一不等值,则标记为不可合并
-                    return false;
-                }
+    /**
+     * 当前行与上一行是否应合并：值非空且相同，并且依赖字段也全部相同
+     */
+    private boolean isMerge(Object currentRow, Object preRow, String fieldName, CellMerge cellMerge) {
+        Object current = ReflectUtils.invokeGetter(currentRow, fieldName);
+        if (current == null || "".equals(current) || !current.equals(ReflectUtils.invokeGetter(preRow, fieldName))) {
+            return false;
+        }
+        for (String dependency : cellMerge.mergeBy()) {
+            if (!Objects.equals(ReflectUtil.getFieldValue(preRow, dependency), ReflectUtil.getFieldValue(currentRow, dependency))) {
+                return false;
             }
         }
         return true;
-    }
-
-    /**
-     * 单元格合并
-     */
-    record RepeatCell(Object value, int current) {
-        static RepeatCell of(Object value, int current) {
-            return new RepeatCell(value, current);
-        }
     }
 
     /**

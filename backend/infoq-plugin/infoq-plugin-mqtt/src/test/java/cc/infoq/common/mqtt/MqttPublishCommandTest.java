@@ -10,9 +10,9 @@ class MqttPublishCommandTest {
 
     @Test
     void shouldRejectV5PropertiesForV3() {
-        assertThrows(IllegalArgumentException.class, () -> new MqttPublishCommand(MqttProtocol.V3_1_1,
+        assertEquals("MQTT 5 properties require protocol V5", assertThrows(IllegalArgumentException.class, () -> new MqttPublishCommand(MqttProtocol.V3_1_1,
             "device/event", new byte[]{1}, 1, false,
-            new MqttV5Properties(null, null, null, null, null)));
+            new MqttV5Properties(null, null, null, null, null))).getMessage());
     }
 
     @Test
@@ -28,8 +28,8 @@ class MqttPublishCommandTest {
 
     @Test
     void shouldRejectMessageExpiryBeyondMqttV5UnsignedIntRange() {
-        assertThrows(IllegalArgumentException.class, () -> new MqttV5Properties(null, null, null,
-            MqttV5Properties.MAX_MESSAGE_EXPIRY_INTERVAL_SECONDS + 1, null));
+        assertEquals("messageExpiryIntervalSeconds must be between 0 and 4294967295", assertThrows(IllegalArgumentException.class, () -> new MqttV5Properties(null, null, null,
+            MqttV5Properties.MAX_MESSAGE_EXPIRY_INTERVAL_SECONDS + 1, null)).getMessage());
     }
 
     @Test

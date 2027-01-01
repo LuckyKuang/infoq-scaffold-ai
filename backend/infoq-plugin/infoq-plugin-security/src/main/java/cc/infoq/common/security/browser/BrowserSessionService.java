@@ -138,13 +138,6 @@ public class BrowserSessionService {
     }
 
     static boolean validHandle(String handle) {
-        if (handle == null || !handle.matches("[A-Za-z0-9_-]{43}")) {
-            return false;
-        }
-        try {
-            return Base64.getUrlDecoder().decode(handle).length == 32;
-        } catch (IllegalArgumentException exception) {
-            return false;
-        }
+        return handle != null && handle.matches("[A-Za-z0-9_-]{43}");
     }
 }

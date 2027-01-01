@@ -7,16 +7,18 @@ import cc.infoq.common.utils.SpringUtils;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /**
@@ -54,35 +56,29 @@ public class SseEmitterManager {
      * @return 返回一个 SseEmitter 实例，客户端可以通过该实例接收 SSE 事件
      */
     public SseEmitter connect(Long userId, String token) {
-        // 从 USER_TOKEN_EMITTERS 中获取或创建当前用户的 SseEmitter 映射表（ConcurrentHashMap）
-        // 每个用户可以有多个 SSE 连接，通过 token 进行区分
-        Map<String, SseEmitter> emitters = USER_TOKEN_EMITTERS.computeIfAbsent(userId, k -> new ConcurrentHashMap<>());
-
-        // 关闭已存在的SseEmitter，防止超过最大连接数
-        SseEmitter oldEmitter = emitters.remove(token);
-        if (oldEmitter != null) {
-            oldEmitter.complete();
-        }
-
-        // 创建一个新的 SseEmitter 实例，超时时间设置为一天 避免连接之后直接关闭浏览器导致连接停滞
+        // 有效期一天，超时后由客户端自动重连
         SseEmitter emitter = new SseEmitter(86400000L);
-
-        emitters.put(token, emitter);
-
-        // 当 emitter 完成、超时或发生错误时，只清理当前回调对应的连接，避免旧连接回调误删同 token 新连接。
+        // 当 emitter 完成、超时或发生错误时，从映射表中移除对应的连接
         emitter.onCompletion(() -> removeEmitter(userId, token, emitter, false));
         emitter.onTimeout(() -> removeEmitter(userId, token, emitter, true));
         emitter.onError((e) -> removeEmitter(userId, token, emitter, true));
+
+        // 同一用户的登记与移除都在同一把键锁内完成，避免旧连接的完成回调把新连接一起移除
+        AtomicReference<SseEmitter> replaced = new AtomicReference<>();
+        USER_TOKEN_EMITTERS.compute(userId, (id, existing) -> {
+            Map<String, SseEmitter> emitters = existing == null ? new ConcurrentHashMap<>() : existing;
+            replaced.set(emitters.put(token, emitter));
+            return emitters;
+        });
+        if (replaced.get() != null) {
+            complete(replaced.get());
+        }
 
         try {
             // 向客户端发送一条连接成功的事件
             emitter.send(SseEmitter.event().comment("connected"));
         } catch (IOException e) {
-            // 如果发送消息失败，则从映射表中移除 emitter
-            emitters.remove(token);
-            if (emitters.isEmpty()) {
-                USER_TOKEN_EMITTERS.remove(userId);
-            }
+            removeEmitter(userId, token, emitter, false);
             try {
                 emitter.completeWithError(e);
             } catch (Exception ex) {
@@ -104,70 +100,45 @@ public class SseEmitterManager {
         if (userId == null || token == null) {
             return;
         }
-        Map<String, SseEmitter> emitters = USER_TOKEN_EMITTERS.get(userId);
-        if (MapUtil.isNotEmpty(emitters)) {
-            SseEmitter sseEmitter = emitters.remove(token);
-            if (sseEmitter == null) {
-                if (emitters.isEmpty()) {
-                    USER_TOKEN_EMITTERS.remove(userId);
-                }
-                return;
-            }
-            try {
-                sseEmitter.send(SseEmitter.event().comment("disconnected"));
-            } catch (Exception e) {
-                log.warn("SSE断开通知发送失败, userId={}", userId, e);
-            }
-            try {
-                sseEmitter.complete();
-            } catch (Exception e) {
-                log.warn("SSE连接关闭失败, type={}", e.getClass().getSimpleName());
-            }
-            if (emitters.isEmpty()) {
-                USER_TOKEN_EMITTERS.remove(userId);
-            }
-        } else {
-            USER_TOKEN_EMITTERS.remove(userId);
+        AtomicReference<SseEmitter> removed = new AtomicReference<>();
+        USER_TOKEN_EMITTERS.computeIfPresent(userId, (id, emitters) -> {
+            removed.set(emitters.remove(token));
+            return emitters.isEmpty() ? null : emitters;
+        });
+        SseEmitter emitter = removed.get();
+        if (emitter == null) {
+            return;
         }
+        try {
+            emitter.send(SseEmitter.event().comment("disconnected"));
+        } catch (Exception e) {
+            log.warn("SSE断开通知发送失败, userId={}", userId, e);
+        }
+        complete(emitter);
+    }
+
+    /**
+     * 应用关闭时主动结束全部连接。SSE 是长期占用的请求，不结束会让 Web 容器的优雅停机一直等到超时
+     */
+    @EventListener(ContextClosedEvent.class)
+    public void closeAll() {
+        USER_TOKEN_EMITTERS.forEach((userId, emitters) ->
+            emitters.keySet().forEach(token -> disconnect(userId, token)));
     }
 
     /**
      * SSE 心跳检测，关闭无效连接
      */
     public void sseMonitor() {
-        final SseEmitter.SseEventBuilder heartbeat = SseEmitter.event().comment("heartbeat");
-        // 记录需要移除的用户ID
-        List<Long> toRemoveUsers = new ArrayList<>();
-
-        USER_TOKEN_EMITTERS.forEach((userId, emitterMap) -> {
-            if (CollUtil.isEmpty(emitterMap)) {
-                toRemoveUsers.add(userId);
-                return;
+        USER_TOKEN_EMITTERS.forEach((userId, emitters) -> emitters.forEach((token, emitter) -> {
+            try {
+                emitter.send(SseEmitter.event().comment("heartbeat"));
+            } catch (Exception ex) {
+                // 发送失败说明连接已失效
+                log.warn("SSE心跳发送失败, userId={}", userId, ex);
+                removeEmitter(userId, token, emitter, true);
             }
-
-            emitterMap.entrySet().removeIf(entry -> {
-                try {
-                    entry.getValue().send(heartbeat);
-                    return false;
-                } catch (Exception ex) {
-                    log.warn("SSE心跳发送失败, userId={}", userId, ex);
-                    try {
-                        entry.getValue().complete();
-                    } catch (Exception ignore) {
-                        log.warn("SSE失效连接关闭失败, userId={}", userId, ignore);
-                    }
-                    return true; // 发送失败 → 移除该连接
-                }
-            });
-
-            // 移除空连接用户
-            if (emitterMap.isEmpty()) {
-                toRemoveUsers.add(userId);
-            }
-        });
-
-        // 循环结束后统一清理空用户，避免并发修改异常
-        toRemoveUsers.forEach(USER_TOKEN_EMITTERS::remove);
+        }));
     }
 
     /**
@@ -203,8 +174,6 @@ public class SseEmitterManager {
                     removeEmitter(userId, entry.getKey(), entry.getValue(), true);
                 }
             }
-        } else {
-            USER_TOKEN_EMITTERS.remove(userId);
         }
     }
 
@@ -247,21 +216,21 @@ public class SseEmitterManager {
     }
 
     private void removeEmitter(Long userId, String token, SseEmitter emitter, boolean complete) {
-        Map<String, SseEmitter> emitters = USER_TOKEN_EMITTERS.get(userId);
-        if (MapUtil.isEmpty(emitters)) {
-            USER_TOKEN_EMITTERS.remove(userId);
-            return;
+        AtomicBoolean removed = new AtomicBoolean();
+        USER_TOKEN_EMITTERS.computeIfPresent(userId, (id, emitters) -> {
+            removed.set(emitters.remove(token, emitter));
+            return emitters.isEmpty() ? null : emitters;
+        });
+        if (removed.get() && complete) {
+            complete(emitter);
         }
-        boolean removed = emitters.remove(token, emitter);
-        if (removed && complete) {
-            try {
-                emitter.complete();
-            } catch (Exception e) {
-                log.warn("SSE连接关闭失败, type={}", e.getClass().getSimpleName());
-            }
-        }
-        if (emitters.isEmpty()) {
-            USER_TOKEN_EMITTERS.remove(userId, emitters);
+    }
+
+    private void complete(SseEmitter emitter) {
+        try {
+            emitter.complete();
+        } catch (Exception e) {
+            log.warn("SSE连接关闭失败, type={}", e.getClass().getSimpleName());
         }
     }
 

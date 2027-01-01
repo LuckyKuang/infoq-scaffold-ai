@@ -49,8 +49,8 @@ class ServletUtilsTest {
         assertNotNull(session);
 
         RequestContextHolder.resetRequestAttributes();
-        assertThrows(IllegalStateException.class, ServletUtils::getRequest);
-        assertThrows(IllegalStateException.class, ServletUtils::getRequestAttributes);
+        assertEquals("当前线程未绑定 ServletRequestAttributes", assertThrows(IllegalStateException.class, ServletUtils::getRequest).getMessage());
+        assertEquals("当前线程未绑定 ServletRequestAttributes", assertThrows(IllegalStateException.class, ServletUtils::getRequestAttributes).getMessage());
     }
 
     @Test

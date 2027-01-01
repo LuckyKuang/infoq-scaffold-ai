@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -112,14 +111,6 @@ class PlusWebSocketInterceptorTest {
             new ServletServerHttpRequest(servletRequest), mock(ServerHttpResponse.class), mock(WebSocketHandler.class), new HashMap<>());
 
         assertFalse(ok);
-    }
-
-    @Test
-    @DisplayName("afterHandshake: should be no-op")
-    void afterHandshakeShouldBeNoOp() {
-        PlusWebSocketInterceptor interceptor = interceptor();
-        assertDoesNotThrow(() -> interceptor.afterHandshake(
-            mock(ServerHttpRequest.class), mock(ServerHttpResponse.class), mock(WebSocketHandler.class), null));
     }
 
     private PlusWebSocketInterceptor interceptor() {

@@ -13,7 +13,6 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
@@ -50,14 +49,6 @@ class RepeatableFilterTest {
 
         assertSame(request, chain.capturedRequest);
         assertSame(response, chain.capturedResponse);
-    }
-
-    @Test
-    @DisplayName("lifecycle: init and destroy should be no-op")
-    void lifecycleShouldBeNoOp() {
-        RepeatableFilter filter = new RepeatableFilter();
-        assertDoesNotThrow(() -> filter.init(null));
-        assertDoesNotThrow(filter::destroy);
     }
 
     private static final class CapturingFilterChain implements FilterChain {

@@ -71,7 +71,7 @@ class MybatisExceptionHandlerTest {
             request);
 
         assertEquals(ApiResult.FAIL, result.getCode());
-        assertEquals("LegacyAuthException: token invalid", result.getMsg());
+        assertEquals("数据保存或读取失败，请检查提交内容或联系管理员", result.getMsg());
     }
 
     @Test
@@ -88,15 +88,17 @@ class MybatisExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("handleCannotFindDataSourceException: should fallback to original message for generic exception")
-    void handleCannotFindDataSourceExceptionShouldFallbackToOriginalMessage() {
+    @DisplayName("data access failures: should never return SQL, table structure or parameter values to the client")
+    void dataAccessFailuresShouldNotExposeDatabaseDetails() {
         HttpServletRequest request = mock(HttpServletRequest.class);
         when(request.getRequestURI()).thenReturn("/sys/dept/list");
-        MyBatisSystemException ex = new MyBatisSystemException("other exception", new RuntimeException("cause"));
+        String detail = "### SQL: update sys_user set password=? ### Cause: Data too long for column 'nick_name'";
 
-        ApiResult<Void> result = handler.handleCannotFindDataSourceException(ex, request);
-
-        assertEquals(ApiResult.FAIL, result.getCode());
-        assertEquals("other exception", result.getMsg());
+        for (ApiResult<Void> result : java.util.List.of(
+            handler.handleCannotFindDataSourceException(new MyBatisSystemException(detail, new RuntimeException("cause")), request),
+            handler.handleDataAccessException(new org.springframework.dao.DataIntegrityViolationException(detail), request))) {
+            assertEquals(ApiResult.FAIL, result.getCode());
+            assertEquals("数据保存或读取失败，请检查提交内容或联系管理员", result.getMsg());
+        }
     }
 }

@@ -58,7 +58,7 @@ class DataBaseHelperTest {
             assertEquals("charindex(',100,' , ','+dept_ids+',') <> 0", DataBaseHelper.findInSet(100, "dept_ids"));
             assertEquals("find_in_set('100' , dept_ids) <> 0", DataBaseHelper.findInSet(100, "dept_ids"));
             assertEquals(2, DataBaseHelper.getDataSourceNameList().size());
-            assertThrows(RuntimeException.class, DataBaseHelper::getDataBaseType);
+            assertEquals("获取数据库类型失败", assertThrows(RuntimeException.class, DataBaseHelper::getDataBaseType).getMessage());
         } finally {
             context.close();
         }

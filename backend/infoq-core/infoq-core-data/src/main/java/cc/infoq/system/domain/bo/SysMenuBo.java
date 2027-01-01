@@ -57,39 +57,45 @@ public class SysMenuBo extends BaseEntity {
     /**
      * 组件路径
      */
-    @Size(min = 0, max = 200, message = "组件路径不能超过{max}个字符")
+    @Size(min = 0, max = 255, message = "组件路径不能超过{max}个字符")
     private String component;
 
     /**
      * 路由参数
      */
     @JsonPattern(type = JsonType.OBJECT, message = "路由参数必须符合JSON格式")
+    @Size(max = 255, message = "路由参数长度不能超过{max}个字符")
     private String queryParam;
 
     /**
      * 是否为外链（0是 1否）
      */
+    @Pattern(regexp = "[01]?", message = "是否为外链不合法")
     private String isFrame;
 
     /**
      * 是否缓存（0缓存 1不缓存）
      */
+    @Pattern(regexp = "[01]?", message = "是否缓存不合法")
     private String isCache;
 
     /**
      * 菜单类型（M目录 C菜单 F按钮）
      */
     @NotBlank(message = "菜单类型不能为空")
+    @Pattern(regexp = "[MCF]?", message = "菜单类型不合法")
     private String menuType;
 
     /**
      * 显示状态（0显示 1隐藏）
      */
+    @Pattern(regexp = "[01]?", message = "显示状态不合法")
     private String visible;
 
     /**
      * 菜单状态（0正常 1停用）
      */
+    @Pattern(regexp = "[01]?", message = "菜单状态不合法")
     private String status;
 
     /**
@@ -103,11 +109,13 @@ public class SysMenuBo extends BaseEntity {
     /**
      * 菜单图标
      */
+    @Size(max = 100, message = "菜单图标长度不能超过{max}个字符")
     private String icon;
 
     /**
      * 备注
      */
+    @Size(max = 500, message = "备注长度不能超过{max}个字符")
     private String remark;
 
 }

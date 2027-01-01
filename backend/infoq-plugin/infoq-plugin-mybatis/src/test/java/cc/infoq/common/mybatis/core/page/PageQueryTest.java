@@ -63,7 +63,7 @@ class PageQueryTest {
         query.setOrderByColumn("id,createTime");
         query.setIsAsc("asc,desc,asc");
 
-        assertThrows(ServiceException.class, query::build);
+        assertEquals("排序参数有误", assertThrows(ServiceException.class, query::build).getMessage());
     }
 
     @Test
@@ -73,7 +73,7 @@ class PageQueryTest {
         query.setOrderByColumn("id");
         query.setIsAsc("up");
 
-        assertThrows(ServiceException.class, query::build);
+        assertEquals("排序参数有误", assertThrows(ServiceException.class, query::build).getMessage());
     }
 
     @Test
@@ -81,5 +81,17 @@ class PageQueryTest {
     void getFirstNumShouldComputeOffset() {
         PageQuery query = new PageQuery(25, 3);
         assertEquals(50, query.getFirstNum());
+    }
+
+    @Test
+    @DisplayName("build: a sort column without a direction should be ignored and injection refused")
+    void buildShouldIgnoreIncompleteSortAndRefuseInjection() {
+        PageQuery query = new PageQuery(10, 1);
+        query.setOrderByColumn("createTime");
+        assertTrue(query.build().orders().isEmpty());
+
+        query.setIsAsc("asc");
+        query.setOrderByColumn("id;drop table sys_user");
+        assertEquals("参数不符合规范，不能进行查询", assertThrows(RuntimeException.class, query::build).getMessage());
     }
 }

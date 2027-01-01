@@ -67,7 +67,7 @@ public class BrowserSessionProperties implements InitializingBean {
                 URI uri = URI.create(value);
                 String host = uri.getHost();
                 if (!"http".equals(uri.getScheme()) || !("localhost".equals(host) || host.endsWith(".localhost")
-                    || "127.0.0.1".equals(host) || "[::1]".equals(host) || "::1".equals(host))) {
+                    || "127.0.0.1".equals(host) || "[::1]".equals(host))) {
                     throw new IllegalArgumentException("development browser sessions require exact HTTP loopback origins");
                 }
             }
@@ -83,7 +83,7 @@ public class BrowserSessionProperties implements InitializingBean {
         String scheme = uri.getScheme();
         if (scheme == null || !(scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))
             || uri.getHost() == null || uri.getUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null
-            || !allowPath && uri.getRawPath() != null && !uri.getRawPath().isEmpty() && !"/".equals(uri.getRawPath())
+            || !allowPath && !uri.getRawPath().isEmpty() && !"/".equals(uri.getRawPath())
             || uri.getPort() > 65535 || uri.getPort() == 0) {
             throw new IllegalArgumentException("invalid exact browser session origin");
         }

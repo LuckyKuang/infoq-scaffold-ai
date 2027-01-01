@@ -50,7 +50,7 @@ class DefaultElasticsearchOperationsTest {
         ElasticsearchPluginMonitor monitor = availableMonitor();
         DefaultElasticsearchOperations operations = operations(client, monitor);
 
-        assertThrows(ElasticsearchOperationException.class, () -> operations.createIndex(definition()));
+        assertEquals("Elasticsearch operation failed", assertThrows(ElasticsearchOperationException.class, () -> operations.createIndex(definition())).getMessage());
 
         assertOperationFailure(operations.status(), "IllegalStateException");
     }
@@ -148,7 +148,7 @@ class DefaultElasticsearchOperationsTest {
         when(client.bulk(any(BulkRequest.class))).thenThrow(new IllegalStateException("mapping conflict"));
         DefaultElasticsearchOperations operations = operations(client, monitor);
 
-        assertThrows(ElasticsearchOperationException.class, () -> operations.bulkIndex(documents()));
+        assertEquals("Elasticsearch operation failed", assertThrows(ElasticsearchOperationException.class, () -> operations.bulkIndex(documents())).getMessage());
 
         assertOperationFailure(operations.status(), "IllegalStateException");
     }
@@ -160,7 +160,7 @@ class DefaultElasticsearchOperationsTest {
         when(client.bulk(any(BulkRequest.class))).thenThrow(new IOException("connection reset"));
         DefaultElasticsearchOperations operations = operations(client, monitor);
 
-        assertThrows(ElasticsearchUnavailableException.class, () -> operations.bulkIndex(documents()));
+        assertEquals("Elasticsearch operation connection failed", assertThrows(ElasticsearchUnavailableException.class, () -> operations.bulkIndex(documents())).getMessage());
 
         ElasticsearchPluginStatus status = operations.status();
         assertFalse(status.available());

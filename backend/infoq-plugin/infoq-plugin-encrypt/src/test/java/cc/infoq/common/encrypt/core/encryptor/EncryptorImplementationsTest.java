@@ -56,8 +56,8 @@ class EncryptorImplementationsTest {
         EncryptContext invalid = new EncryptContext();
         invalid.setPrivateKey("");
         invalid.setPublicKey("");
-        assertThrows(IllegalArgumentException.class, () -> new RsaEncryptor(invalid));
-        assertThrows(IllegalArgumentException.class, () -> new Sm2Encryptor(invalid));
+        assertEquals("RSA公私钥均需要提供，公钥加密，私钥解密。", assertThrows(IllegalArgumentException.class, () -> new RsaEncryptor(invalid)).getMessage());
+        assertEquals("SM2公私钥均需要提供，公钥加密，私钥解密。", assertThrows(IllegalArgumentException.class, () -> new Sm2Encryptor(invalid)).getMessage());
 
         Map<String, String> rsaKey = EncryptUtils.generateRsaKey();
         EncryptContext rsaContext = new EncryptContext();
