@@ -329,6 +329,26 @@ describe('views/system/oss/config', () => {
     expect(ossConfigMocks.msgSuccess).toHaveBeenCalledWith('新增成功');
   });
 
+  it('only lets the config key be entered when creating a config', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const configKey = () => wrapper.find('[placeholder="请输入配置key"]').attributes('disabled');
+
+    await wrapper
+      .findAll('button.el-button-stub')
+      .find((button) => button.attributes('data-icon') === 'Edit' && button.text().trim() === '')!
+      .trigger('click');
+    await flushPromises();
+    expect(configKey()).toBe('true');
+
+    await wrapper
+      .findAll('button.el-button-stub')
+      .find((button) => button.text().trim() === '新增')!
+      .trigger('click');
+    await flushPromises();
+    expect(configKey()).toBe('false');
+  });
+
   it('deletes selected oss config', async () => {
     const wrapper = mountView();
     await flushPromises();

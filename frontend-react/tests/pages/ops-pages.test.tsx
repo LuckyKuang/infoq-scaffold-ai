@@ -427,4 +427,26 @@ describe('pages/ops', () => {
       expect(ossConfigApi.listOssConfig).toHaveBeenCalled();
     });
   });
+
+  it('only lets the oss config key be entered when creating a config', async () => {
+    vi.mocked(ossConfigApi.getOssConfig).mockResolvedValue(
+      asResolvedValue<Awaited<ReturnType<typeof ossConfigApi.getOssConfig>>>({ code: 200, data: { ossConfigId: 1, configKey: 'minio' } })
+    );
+    const { container } = renderWithRouter(<OssConfigPage />, '/system/oss-config/index');
+    await screen.findByText('cdn.example.com');
+
+    fireEvent.click(container.querySelector('tbody .anticon-edit')!.closest('button')!);
+    await screen.findByText('修改对象存储配置');
+    await waitFor(() => expect(screen.getByLabelText('配置Key')).toHaveValue('minio'));
+    expect(screen.getByLabelText('配置Key')).toBeDisabled();
+  });
+
+  it('enables the oss config key for a new config', async () => {
+    renderWithRouter(<OssConfigPage />, '/system/oss-config/index');
+    await screen.findByText('cdn.example.com');
+
+    fireEvent.click(screen.getByRole('button', { name: /新\s*增/ }));
+    await screen.findByText('新增对象存储配置');
+    expect(screen.getByLabelText('配置Key')).toBeEnabled();
+  });
 });

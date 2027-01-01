@@ -353,7 +353,7 @@ export default function OssConfigPage() {
             <Input />
           </Form.Item>
           <Form.Item label="配置Key" name="configKey" rules={[{ required: true, message: '配置Key不能为空' }]}>
-            <Input />
+            <Input disabled={Boolean(editingConfigId)} />
           </Form.Item>
           <Space style={{ width: '100%' }} size={16} align="start">
             <Form.Item style={{ flex: 1 }} label="访问站点" required>
