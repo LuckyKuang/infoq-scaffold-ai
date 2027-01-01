@@ -257,7 +257,7 @@ class OAuthTest extends BlackboxCase {
             .containsEntry("user_type", "sys_user").containsEntry("create_dept", 112L);
         assertThat((String) user.get("user_name")).matches("oauth_[0-9a-f]{14}");
         assertThat((String) user.get("password")).startsWith("$2a$");
-        assertThat(redis.keys()).as("the registration lock is released").noneMatch(key -> key.contains("lock"));
+        assertThat(redis.heldLocks()).as("the registration lock is released").isEmpty();
         assertThat(count("select count(*) from sys_user_role ur join sys_role r on r.role_id = ur.role_id where ur.user_id = ? and r.role_key = 'owner'", user.get("user_id"))).isEqualTo(1);
         assertThat(count("select count(*) from sys_user_post where user_id = ?", user.get("user_id"))).isEqualTo(1);
         assertThat(row("select * from sys_oauth_identity where provider_subject = '42'")).containsEntry("provider_code", "github").containsEntry("open_id", "42")
@@ -368,7 +368,9 @@ class OAuthTest extends BlackboxCase {
         assertThat(asUser(8302L).get("/system/user/profile/oauth/identities").data().size()).isZero();
         assertThat(path(bind(alice, "github"))).isEqualTo("/profile");
         assertThat(count("select count(*) from sys_oauth_identity")).isEqualTo(1);
+        assertThat(redis.heldLocks()).as("the binding lock is released").isEmpty();
         ok(exchange(anonymous, ticket("github")));
+        assertThat(alice.get("/system/user/profile/oauth/identities").data().path(0).path("lastLoginTime").asString("")).isNotBlank();
     }
 
     @Test

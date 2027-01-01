@@ -130,6 +130,11 @@ public final class InMemoryRedisson {
             .collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
     }
 
+    /** 当前仍被持有的分布式锁；业务结束后必须为空，否则同一对象要等锁过期才能再次操作。 */
+    public List<String> heldLocks() {
+        return locks.entrySet().stream().filter(entry -> entry.getValue().lock.isLocked()).map(Map.Entry::getKey).sorted().toList();
+    }
+
     /** 与 Redis PTTL 语义一致：-2 表示 key 不存在，-1 表示永不过期。 */
     public long ttlMillis(String key) {
         Entry entry = live(key);

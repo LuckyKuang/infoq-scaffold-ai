@@ -88,6 +88,7 @@ class DictionaryTest extends BlackboxCase {
         jdbc.update("insert into sys_dict_data(dict_code, dict_sort, dict_label, dict_value, dict_type) values (9901, 1, '红', 'red', 'biz_color')");
         ok(admin.delete("/system/dict/type/refreshCache"));
         assertThat(labels("biz_color")).containsExactly("红");
+        assertThat(types.selectDictTypeByType("biz_color")).as("cached before the deletion").isNotNull();
         jdbc.update("delete from sys_dict_data where dict_code = 9901");
         ok(admin.delete("/system/dict/type/" + typeId("biz_color")));
         assertThat(types.selectDictTypeByType("biz_color")).isNull();
