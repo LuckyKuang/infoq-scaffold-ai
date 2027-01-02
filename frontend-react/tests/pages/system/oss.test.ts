@@ -193,7 +193,10 @@ describe('文件管理', () => {
 
     it.each<[string, (screen: Screen) => Promise<unknown>]>([
       ['点击搜索', (screen) => screen.click('搜索')],
-      ['在“文件名”中按回车', (screen) => screen.field('文件名').enter()]
+      ['在“文件名”中按回车', (screen) => screen.field('文件名').enter()],
+      ['在“原名”中按回车', (screen) => screen.field('原名').enter()],
+      ['在“文件后缀”中按回车', (screen) => screen.field('文件后缀').enter()],
+      ['在“服务商”中按回车', (screen) => screen.field('服务商').enter()]
     ])('刷新停在当前页，%s后回到第一页', async (_way, search) => {
       await expectPageKept(await openPage(), 'GET /resource/oss/list', search);
     });

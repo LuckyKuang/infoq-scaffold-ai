@@ -156,7 +156,8 @@ describe('客户端管理', () => {
 
     it.each<[string, (screen: Screen) => Promise<unknown>]>([
       ['点击搜索', (screen) => screen.click('搜索')],
-      ['在“客户端key”中按回车', (screen) => screen.field('客户端key').enter()]
+      ['在“客户端key”中按回车', (screen) => screen.field('客户端key').enter()],
+      ['在“客户端秘钥”中按回车', (screen) => screen.field('客户端秘钥').enter()]
     ])('刷新停在当前页，%s后回到第一页', async (_way, search) => {
       await expectPageKept(await openPage(), 'GET /system/client/list', search);
     });

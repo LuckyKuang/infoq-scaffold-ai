@@ -156,7 +156,8 @@ describe('存储配置', () => {
 
     it.each<[string, (screen: Screen) => Promise<unknown>]>([
       ['点击搜索', (screen) => screen.click('搜索')],
-      ['在“配置key”中按回车', (screen) => screen.field('配置key').enter()]
+      ['在“配置key”中按回车', (screen) => screen.field('配置key').enter()],
+      ['在“桶名称”中按回车', (screen) => screen.field('桶名称').enter()]
     ])('刷新停在当前页，%s后回到第一页', async (_way, search) => {
       await expectPageKept(await openPage(), 'GET /resource/oss/config/list', search);
     });

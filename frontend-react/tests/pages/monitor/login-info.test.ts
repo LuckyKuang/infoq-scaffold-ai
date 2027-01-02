@@ -133,7 +133,8 @@ describe('登录日志', () => {
 
     it.each<[string, (screen: Screen) => Promise<unknown>]>([
       ['点击搜索', (screen) => screen.click('搜索')],
-      ['在“登录地址”中按回车', (screen) => screen.field('登录地址').enter()]
+      ['在“登录地址”中按回车', (screen) => screen.field('登录地址').enter()],
+      ['在“用户名称”中按回车', (screen) => screen.field('用户名称').enter()]
     ])('刷新停在当前页，%s后回到第一页', async (_way, search) => {
       await expectPageKept(await openPage(), 'GET /monitor/loginInfo/list', search);
     });

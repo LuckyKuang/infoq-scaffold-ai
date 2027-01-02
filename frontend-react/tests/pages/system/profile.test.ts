@@ -291,6 +291,14 @@ describe('个人中心', () => {
       expect(navigations).toEqual(['https://github.com/login/oauth']);
     });
 
+    it('获取授权地址期间不能重复提交，网络中断后可以重试', async () => {
+      const screen = await openPage('账号关联');
+      await screen.click('绑定第三方账号');
+      await screen.dialog().fill({ 第三方平台: 'GitHub' });
+
+      await expectSavesOnce(screen.dialog(), 'GET /system/user/profile/oauth/:provider/bind/authorize');
+    });
+
     it('获取授权地址失败后可以重试或取消', async () => {
       backend.on('GET /system/user/profile/oauth/:provider/bind/authorize', fail('平台未启用'));
       const screen = await openPage('账号关联');
@@ -330,6 +338,18 @@ describe('个人中心', () => {
         expect(backend.last(UNBIND)).toMatchObject({ params: { id: '11' }, body: { currentPassword: 'Old@1234' } });
         expect(screen.hasDialog()).toBe(false);
         expect(backend.calls('GET /system/user/profile/oauth/identities')).toHaveLength(1);
+      });
+
+      it('解绑成功后再解绑其他账号，需要重新输入密码', async () => {
+        backend.on('GET /system/user/profile/oauth/identities', ok([github, { ...linuxdo, passwordConfirmationRequired: true }]));
+        const screen = await openPage('账号关联');
+        await unbind(screen, 'GitHub');
+        await screen.dialog().fill({ 当前密码: 'Old@1234' });
+        await screen.dialog().click('确定');
+
+        await unbind(screen, 'LINUX DO');
+
+        expect(screen.dialog().field('当前密码').value()).toBe('');
       });
 
       it('不需要密码时直接确认', async () => {

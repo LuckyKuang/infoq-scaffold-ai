@@ -226,7 +226,9 @@ describe('操作日志', () => {
 
     it.each<[string, (screen: Screen) => Promise<unknown>]>([
       ['点击搜索', (screen) => screen.click('搜索')],
-      ['在“操作地址”中按回车', (screen) => screen.field('操作地址').enter()]
+      ['在“操作地址”中按回车', (screen) => screen.field('操作地址').enter()],
+      ['在“系统模块”中按回车', (screen) => screen.field('系统模块').enter()],
+      ['在“操作人员”中按回车', (screen) => screen.field('操作人员').enter()]
     ])('刷新停在当前页，%s后回到第一页', async (_way, search) => {
       await expectPageKept(await openPage(), 'GET /monitor/operLog/list', search);
     });
