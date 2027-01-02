@@ -7,8 +7,6 @@ import cc.infoq.common.domain.model.SendEmailCodeBody;
 import cc.infoq.common.encrypt.annotation.ApiEncrypt;
 import cc.infoq.common.enums.EmailCodeScene;
 import cc.infoq.common.exception.ServiceException;
-import cc.infoq.common.exception.user.CaptchaException;
-import cc.infoq.common.exception.user.CaptchaExpireException;
 import cc.infoq.common.redis.annotation.RateLimiter;
 import cc.infoq.common.redis.enums.LimitType;
 import cc.infoq.common.redis.utils.RedisUtils;
@@ -23,6 +21,7 @@ import cc.infoq.system.mapper.SysUserMapper;
 import cc.infoq.system.service.AuthEmailCodeService;
 import cc.infoq.system.service.SysConfigService;
 import cc.infoq.system.service.SysInviteCodeService;
+import cc.infoq.system.support.CaptchaVerifier;
 import cc.infoq.system.support.plugin.OptionalMailHelper;
 import cn.hutool.captcha.AbstractCaptcha;
 import cn.hutool.captcha.generator.CodeGenerator;
@@ -57,6 +56,7 @@ public class CaptchaController {
     private final AuthEmailCodeService authEmailCodeService;
     private final SysUserMapper userMapper;
     private final SysInviteCodeService sysInviteCodeService;
+    private final CaptchaVerifier captchaVerifier;
 
     /**
      * 兼容旧客户端的邮箱验证码发送接口，默认用于邮件登录场景
@@ -91,9 +91,7 @@ public class CaptchaController {
         if (scene == EmailCodeScene.REGISTER && sysConfigService.selectInviteRegisterEnabled()) {
             sysInviteCodeService.validateInviteCodeAvailable(body.getInviteCode());
         }
-        if (captchaProperties.getEnable()) {
-            validateCaptcha(body.getCode(), body.getUuid());
-        }
+        captchaVerifier.verify(body.getCode(), body.getUuid());
         if (scene == EmailCodeScene.REGISTER && emailExists(body.getEmail())) {
             return ApiResult.fail("该邮箱已被注册！");
         }
@@ -184,18 +182,6 @@ public class CaptchaController {
         captchaVo.setInviteRegisterEnabled(sysConfigService.selectInviteRegisterEnabled());
         captchaVo.setForgotPasswordEnabled(sysConfigService.selectForgotPasswordEnabled());
         captchaVo.setMailEnabled(OptionalMailHelper.isEnabled());
-    }
-
-    private void validateCaptcha(String code, String uuid) {
-        String verifyKey = GlobalConstants.CAPTCHA_CODE_KEY + StringUtils.blankToDefault(uuid, "");
-        String captcha = RedisUtils.getCacheObject(verifyKey);
-        RedisUtils.deleteObject(verifyKey);
-        if (captcha == null) {
-            throw new CaptchaExpireException();
-        }
-        if (!StringUtils.equalsIgnoreCase(code, captcha)) {
-            throw new CaptchaException();
-        }
     }
 
     private boolean emailExists(String email) {

@@ -32,7 +32,8 @@
 | `sys_login_info` | 登录审计日志 | `SysLoginInfoServiceImpl` |
 | `sys_oper_log` | 操作审计日志 | `LogAspect`、`SysOperLogServiceImpl` |
 | `QRTZ_*` | Quartz JDBC 任务存储 | `application.yml` |
-| `global:captcha_codes:{uuid}`、`global:captcha_codes:{scene}:{email}` | 图形验证码、按 `register` / `forgot_password` / `email_login` 隔离的邮箱验证码 | `CaptchaController`、`PasswordAuthStrategy`、`AuthEmailCodeServiceImpl` |
+| `global:captcha_codes:{uuid}` | 图形验证码 | `CaptchaController`、`CaptchaVerifier` |
+| `global:email_codes:{scene}:{email}` | 按 `register` / `forgot_password` / `email_login` 隔离的邮箱验证码 | `AuthEmailCodeServiceImpl` |
 | `pwd_err_cnt:*` | 登录失败次数与锁定窗口 | `SysLoginServiceImpl.checkLogin` |
 | `online_tokens:*` | 在线用户快照 | `SecurityTokenStore`；`UserActionListener` 构建元数据 |
 | `security:token:session:*` / `security:token:revoked:*` | token digest 对应的会话与撤销标记 | `SecurityAuthNames`、`SecurityTokenStore` |
@@ -106,8 +107,7 @@ sequenceDiagram
     Auth->>ClientSvc: queryByClientId(clientId)
     ClientSvc-->>Auth: SysClientVo
     Auth->>Strategy: AuthStrategy.loginForResult(body, client, grantType)
-    Strategy->>Redis: GET global:captcha_codes:{uuid}
-    Strategy->>Redis: DEL global:captcha_codes:{uuid}
+    Strategy->>Redis: GETDEL global:captcha_codes:{uuid}
     Strategy->>UserMapper: select user by username
     Strategy->>LoginSvc: checkLogin(...)
     LoginSvc->>Redis: GET/INCR/EXPIRE/DEL pwd_err_cnt:{username}
@@ -128,7 +128,7 @@ sequenceDiagram
 - `CryptoFilter` 先根据 `@ApiEncrypt` 校验 `encrypt-key` 头；缺头时会在 Filter 层直接拒绝。
 - `AuthController` 解析的是解密后的 JSON 请求体，并只先校验 `clientId` 和 `grantType`，说明登录接口把“客户端是否合法”作为第一道门槛。
 - `SysClientServiceImpl.queryByClientId` 结果带缓存，缓存组名是 `global:sys_client#30d`。
-- `PasswordAuthStrategy` 校验验证码时会删除 Redis 验证码 key，因此同一验证码不会重复使用。
+- `CaptchaVerifier` 校验图形验证码时把答案从 Redis 取出并删除（一次完成），因此同一验证码无论答对答错、是否同时提交都只能使用一次；登录、发送邮箱验证码和找回密码共用它。
 - `SysLoginServiceImpl.checkLogin` 使用 `pwd_err_cnt:{username}` 记录错误次数（Redisson OSS 原子自增后重设锁定窗口 TTL，并发失败不会漏计），达到阈值后直接抛出 `UserException`。
 - `buildLoginUser` 会同步聚合部门、角色、岗位、菜单权限和角色权限，因此 token 建立前就已经拿到大部分鉴权上下文。
 - token session 会保存 `clientId`、设备类型、超时时间、活跃超时和完整 `LoginUser`；后续每个请求都会再经过客户端一致性校验。
@@ -151,7 +151,7 @@ sequenceDiagram
 - `CaptchaController.sendEmailCode()` 先检查 `OptionalMailHelper.isEnabled()`；未启用邮件时显式拒绝。
 - 请求 `scene` 必须为 `register`、`forgot_password` 或 `email_login`。注册和忘记密码分别校验功能开关；邀请码注册启用时还校验邀请码。
 - 图形验证码启用时校验并消费 `code` / `uuid`；已注册邮箱不能重复申请注册验证码，忘记密码场景对不存在邮箱返回相同成功结果以避免枚举。
-- `sendEmailCodeImpl()` 按 scene + email 每分钟限流一次，再交给 `AuthEmailCodeServiceImpl` 生成 4 位数字、保存到 `global:captcha_codes:{scene}:{email}`（2 分钟）并调用邮件插件发送。
+- `sendEmailCodeImpl()` 按 scene + email 每分钟限流一次，再交给 `AuthEmailCodeServiceImpl` 生成 4 位数字、保存到 `global:email_codes:{scene}:{email}`（2 分钟）并调用邮件插件发送。
 - `GET /resource/email/code?email=...` 是旧客户端的邮件登录入口，只使用 `email_login` 场景，不承载注册场景和邀请码参数。
 
 ### 3.2 邮箱登录
@@ -159,13 +159,21 @@ sequenceDiagram
 如果登录请求里的 `grantType=email`，`AuthStrategy.loginForResult(...)` 会分发到 [EmailAuthStrategy](../infoq-modules/infoq-system/src/main/java/cc/infoq/system/service/impl/EmailAuthStrategy.java)：
 
 - 按邮箱查询用户；
-- 通过 `AuthEmailCodeService` 从 `global:captcha_codes:email_login:{email}` 读取并删除验证码，失败与成功都会消费该次验证码；
+- 通过 `AuthEmailCodeService` 从 `global:email_codes:email_login:{email}` 取出并删除验证码，失败与成功都会消费该次验证码；
 - 沿用 `SysLoginServiceImpl.checkLogin(...)` 做失败计数；
 - 后续 token 建立、在线用户记录、登录日志落库流程与密码登录一致。
 
 因此当前系统的多认证方式并不是两套完全独立管线，而是“不同凭证校验 + 共享登录后处理”。
 
-### 3.3 公开注册 + 邀请码消费
+### 3.3 找回密码
+
+`POST /auth/forgot-password`（带 `@ApiEncrypt`）接收 `email`、`emailCode`、`newPassword`、`code`、`uuid`，由 `SysForgotPasswordServiceImpl.resetPassword()` 依次处理：
+
+- 图形验证码启用时先校验 `code` / `uuid`，未通过则不继续，邮箱验证码也不被消费。发送邮箱验证码时用过的图不能再用，页面在发送后和提交失败后都会换一张；
+- 再校验 `forgot_password` 场景的邮箱验证码。验证码错误、失效与邮箱未绑定账号返回同一提示，不能据此判断邮箱是否已注册；
+- 最后更新密码并撤销该用户的全部会话。
+
+### 3.4 公开注册 + 邀请码消费
 
 当前公开注册入口由三个接口协同完成：
 
@@ -186,7 +194,7 @@ sequenceDiagram
 
 这条链路说明当前公开注册并不是“前端自己拼规则”，而是由 backend 统一下发能力位、统一校验邀请码、统一分配默认归属，并在事务里完成邀请码一次性消费。
 
-### 3.4 参数配置中心
+### 3.5 参数配置中心
 
 后台参数设置由 [SysConfigController](../infoq-modules/infoq-system/src/main/java/cc/infoq/system/controller/system/SysConfigController.java) 与 [SysConfigServiceImpl](../infoq-modules/infoq-system/src/main/java/cc/infoq/system/service/impl/SysConfigServiceImpl.java) 承载：
 

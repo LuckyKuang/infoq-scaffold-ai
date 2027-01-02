@@ -195,8 +195,8 @@ const handleSubmit = () => {
       return;
     }
     loading.value = true;
-    const { email, emailCode, newPassword } = form.value;
-    const [err] = await to(forgotPassword({ email, emailCode, newPassword }));
+    const { email, emailCode, newPassword, code, uuid } = form.value;
+    const [err] = await to(forgotPassword({ email, emailCode, newPassword, code, uuid }));
     loading.value = false;
     if (!err) {
       ElMessage.success(t('forgotPassword.success'));

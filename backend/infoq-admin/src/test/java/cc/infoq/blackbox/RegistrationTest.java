@@ -195,7 +195,59 @@ class RegistrationTest extends BlackboxCase {
     }
 
     private Map<String, Object> reset(String email, String code) {
-        return with(Map.of(), "email", email, "emailCode", code, "newPassword", SECRET);
+        return with(captcha(), "email", email, "emailCode", code, "newPassword", SECRET);
+    }
+
+    /** 提交新密码时要再答对一张图形验证码；答错时已收到的邮箱验证码仍可使用。 */
+    @Test
+    void resettingNeedsACorrectFreshAndUnusedCaptcha() {
+        Map<String, Object> image = captcha();
+        ok(submit("/auth/email/code", with(image, "email", "alice@example.com", "scene", "forgot_password")));
+        String code = mail.mails().getLast().code();
+        Map<String, Object> request = reset("alice@example.com", code);
+
+        rejected(submit("/auth/forgot-password", with(request, "uuid", image.get("uuid"), "code", image.get("code"))), "验证码已失效");
+        rejected(submit("/auth/forgot-password", with(request, "uuid", null)), "验证码已失效");
+        rejected(submit("/auth/forgot-password", with(request, "code", "wrong")), "验证码错误");
+        rejected(submit("/auth/forgot-password", request), "验证码已失效");
+        rejected(submit("/auth/forgot-password", with(reset("alice@example.com", code), "code", null)), "验证码错误");
+        ok(login(password("alice", "admin123")));
+
+        ok(submit("/auth/forgot-password", reset("alice@example.com", code)));
+        ok(login(password("alice", SECRET)));
+    }
+
+    @Test
+    void resettingRejectsAnExpiredCaptcha() {
+        Map<String, Object> stale = captcha();
+        redis.advance(Duration.ofSeconds(121));
+        String code = code("forgot_password", "alice@example.com");
+
+        rejected(submit("/auth/forgot-password", with(reset("alice@example.com", code), "uuid", stale.get("uuid"), "code", stale.get("code"))), "验证码已失效");
+        ok(login(password("alice", "admin123")));
+    }
+
+    /** 邮箱收到的数字不能当作图形验证码使用，否则不看图也能通过校验。 */
+    @Test
+    void emailCodesCannotReplaceTheImageCaptcha() {
+        String code = code("forgot_password", "alice@example.com");
+        String own = code("email_login", "mine@example.com");
+
+        rejected(submit("/auth/forgot-password", with(reset("alice@example.com", code), "uuid", "email_login:mine@example.com", "code", own)), "验证码已失效");
+        rejected(login(with(password("alice", "admin123"), "uuid", "email_login:mine@example.com", "code", own)), "验证码已失效");
+    }
+
+    @Test
+    void passwordsAreResetWithoutCaptchaWhenItIsSwitchedOff() {
+        var captcha = context.getBean(cc.infoq.common.web.config.properties.CaptchaProperties.class);
+        captcha.setEnable(false);
+        try {
+            ok(submit("/auth/email/code", Map.of("scene", "forgot_password", "email", "alice@example.com")));
+            ok(submit("/auth/forgot-password", Map.of("email", "alice@example.com", "emailCode", mail.mails().getLast().code(), "newPassword", SECRET)));
+        } finally {
+            captcha.setEnable(true);
+        }
+        ok(login(password("alice", SECRET)));
     }
 
     @Test
@@ -226,12 +278,20 @@ class RegistrationTest extends BlackboxCase {
         rejected(submit("/auth/forgot-password", reset("nobody@example.com", "1234")), "邮箱验证码无效或邮箱未绑定账号");
     }
 
+    /** 提示与未注册的邮箱相同，不能据此试探账号；也与图形验证码的提示不同，用户知道该改哪一项。 */
+    @Test
+    void wrongUsedAndMissingResetCodesReadTheSameAsUnknownAddresses() {
+        rejected(submit("/auth/forgot-password", reset("alice@example.com", "1234")), "邮箱验证码无效或邮箱未绑定账号");
+        String code = code("forgot_password", "alice@example.com");
+        rejected(submit("/auth/forgot-password", reset("alice@example.com", "x" + code)), "邮箱验证码无效或邮箱未绑定账号");
+        rejected(submit("/auth/forgot-password", reset("alice@example.com", code)), "邮箱验证码无效或邮箱未绑定账号");
+        ok(login(password("alice", "admin123")));
+    }
+
     @Test
     void resetRules() {
         String code = code("forgot_password", "alice@example.com");
         rejected(submit("/auth/forgot-password", with(reset("alice@example.com", code), "newPassword", "weak")), "密码");
-        rejected(submit("/auth/forgot-password", reset("alice@example.com", "x" + code)), "验证码错误");
-        rejected(submit("/auth/forgot-password", reset("alice@example.com", code)), "验证码已失效");
         toggle("sys.account.forgotPassword", false);
         rejected(submit("/auth/forgot-password", reset("alice@example.com", code)), "没有开启忘记密码功能");
         rejected(requestCode("forgot_password", "alice@example.com"), "没有开启忘记密码功能");

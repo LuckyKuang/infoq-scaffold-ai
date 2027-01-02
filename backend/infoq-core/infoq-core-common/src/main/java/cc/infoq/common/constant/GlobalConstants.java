@@ -13,9 +13,14 @@ public interface GlobalConstants {
     String GLOBAL_REDIS_KEY = "global:";
 
     /**
-     * 验证码 redis key
+     * 图形验证码 redis key
      */
     String CAPTCHA_CODE_KEY = GLOBAL_REDIS_KEY + "captcha_codes:";
+
+    /**
+     * 邮箱验证码 redis key；与图形验证码分开，邮箱收到的数字不能当作图形验证码使用
+     */
+    String EMAIL_CODE_KEY = GLOBAL_REDIS_KEY + "email_codes:";
 
     /**
      * 防重提交 redis key

@@ -112,7 +112,7 @@ export function checkInviteCode(inviteCode: string) {
   });
 }
 
-export function forgotPassword(data: Pick<ForgotPasswordForm, 'email' | 'emailCode' | 'newPassword'>) {
+export function forgotPassword(data: Omit<ForgotPasswordForm, 'confirmPassword'>) {
   return request<ApiResult>({
     url: '/auth/forgot-password',
     headers: {

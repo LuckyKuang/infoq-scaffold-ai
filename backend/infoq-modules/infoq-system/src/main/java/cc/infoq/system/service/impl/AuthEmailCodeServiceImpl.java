@@ -42,9 +42,7 @@ public class AuthEmailCodeServiceImpl implements AuthEmailCodeService {
 
     @Override
     public boolean validateCode(EmailCodeScene scene, String email, String emailCode) {
-        String verifyKey = buildCacheKey(scene, email);
-        String code = RedisUtils.getCacheObject(verifyKey);
-        RedisUtils.deleteObject(verifyKey);
+        String code = RedisUtils.takeCacheObject(buildCacheKey(scene, email));
         if (StringUtils.isBlank(code)) {
             throw new CaptchaExpireException();
         }
@@ -52,6 +50,6 @@ public class AuthEmailCodeServiceImpl implements AuthEmailCodeService {
     }
 
     private String buildCacheKey(EmailCodeScene scene, String email) {
-        return GlobalConstants.CAPTCHA_CODE_KEY + scene.getCode() + ":" + email;
+        return GlobalConstants.EMAIL_CODE_KEY + scene.getCode() + ":" + email;
     }
 }

@@ -181,7 +181,9 @@ describe('api/login', () => {
     forgotPassword({
       email: 'user@example.com',
       emailCode: '888999',
-      newPassword: 'Pass@123'
+      newPassword: 'Pass@123',
+      code: 'ABCD',
+      uuid: 'uuid-3'
     });
 
     expect(loginApiMocks.request).toHaveBeenCalledWith({
@@ -195,7 +197,9 @@ describe('api/login', () => {
       data: {
         email: 'user@example.com',
         emailCode: '888999',
-        newPassword: 'Pass@123'
+        newPassword: 'Pass@123',
+        code: 'ABCD',
+        uuid: 'uuid-3'
       }
     });
   });

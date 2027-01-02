@@ -231,7 +231,7 @@ export function checkInviteCode(inviteCode: string): Promise<ApiResult> {
   });
 }
 
-export function forgotPassword(data: Pick<ForgotPasswordForm, 'email' | 'emailCode' | 'newPassword'>): Promise<ApiResult> {
+export function forgotPassword(data: Omit<ForgotPasswordForm, 'confirmPassword'>): Promise<ApiResult> {
   return request({
     url: '/auth/forgot-password',
     headers: {

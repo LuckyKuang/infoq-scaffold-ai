@@ -1,6 +1,6 @@
 # method,path,fields
 POST,/auth/email/code,code email inviteCode scene uuid
-POST,/auth/forgot-password,email emailCode newPassword
+POST,/auth/forgot-password,code email emailCode newPassword uuid
 POST,/auth/register,clientId code email emailCode grantType inviteCode password rememberMe username uuid
 POST,/monitor/job,concurrent createBy createDept createTime cronExpression handlerKey handlerParams jobGroup jobId jobName misfirePolicy params remark status updateBy updateTime
 POST,/resource/oss/config,accessKey accessPolicy bucketName configKey createBy createDept createTime domain endpoint ext1 isHttps ossConfigId params prefix region remark secretKey status updateBy updateTime

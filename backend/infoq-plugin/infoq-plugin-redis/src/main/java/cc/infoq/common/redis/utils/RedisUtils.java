@@ -224,6 +224,17 @@ public class RedisUtils {
     }
 
     /**
+     * 取出并删除缓存的基本对象，用于只能使用一次的数据；同时调用时只有一次能取到
+     *
+     * @param key 缓存键值
+     * @return 缓存键值对应的数据
+     */
+    public static <T> T takeCacheObject(final String key) {
+        RBucket<T> rBucket = CLIENT.getBucket(key);
+        return rBucket.getAndDelete();
+    }
+
+    /**
      * 获得key剩余存活时间
      *
      * @param key 缓存键值

@@ -35,6 +35,16 @@ public class ForgotPasswordBody implements Serializable {
     private String emailCode;
 
     /**
+     * 图形验证码
+     */
+    private String code;
+
+    /**
+     * 图形验证码 uuid
+     */
+    private String uuid;
+
+    /**
      * 新密码
      */
     @NotBlank(message = "{user.password.not.blank}")

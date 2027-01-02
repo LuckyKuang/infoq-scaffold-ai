@@ -63,7 +63,9 @@ describe('找回密码页', () => {
     expect(call.body).toEqual({
       email: 'me@example.com',
       emailCode: '123456',
-      newPassword: 'Passw0rd!'
+      newPassword: 'Passw0rd!',
+      code: '8',
+      uuid: 'uuid-1'
     });
     expect(messages()).toEqual(['密码重置成功，请使用新密码登录']);
     expect(currentPath()).toBe('/login');
@@ -81,6 +83,32 @@ describe('找回密码页', () => {
     expect(backend.calls('GET /auth/code')).toHaveLength(2);
     expect(screen.field('验证码').value()).toBe('');
     expect(screen.isDisabled('重置密码')).toBe(false);
+  });
+
+  it('发送邮箱验证码和提交各用一张图形验证码；答错后换一张图就能重试，其余内容保留', async () => {
+    const screen = await openPage();
+    await screen.fill({ 邮箱: 'me@example.com', 验证码: '8' });
+    backend.on('GET /auth/code', captcha({ uuid: 'uuid-2' }));
+    await screen.click('发送验证码');
+    expect(backend.last('POST /auth/email/code').body).toMatchObject({ code: '8', uuid: 'uuid-1' });
+    expect(screen.field('验证码').value()).toBe('');
+
+    backend.on('POST /auth/forgot-password', fail('验证码错误')).on('GET /auth/code', captcha({ uuid: 'uuid-3' }));
+    await screen.fill({ ...request, 验证码: '5' });
+    await screen.click('重置密码');
+    expect(backend.last('POST /auth/forgot-password').body).toMatchObject({ code: '5', uuid: 'uuid-2' });
+
+    backend.on('POST /auth/forgot-password');
+    await screen.fill({ 验证码: '6' });
+    await screen.click('重置密码');
+    expect(backend.last('POST /auth/forgot-password').body).toEqual({
+      email: 'me@example.com',
+      emailCode: '123456',
+      newPassword: 'Passw0rd!',
+      code: '6',
+      uuid: 'uuid-3'
+    });
+    expect(currentPath()).toBe('/login');
   });
 
   it('等待结果时按钮不能再点', async () => {

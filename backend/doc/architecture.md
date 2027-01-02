@@ -277,7 +277,8 @@ MyBatis 层由 `MybatisPlusConfig` 注入 `PlusDataPermissionInterceptor` 和 `D
 
 当前代码能直接确认的关键 Redis 状态包括：
 
-- `global:captcha_codes:*`：验证码
+- `global:captcha_codes:*`：图形验证码
+- `global:email_codes:*`：邮箱验证码
 - `pwd_err_cnt:*`：登录失败计数
 - `online_tokens:*`：在线用户态
 - `security:token:session:*`、`security:token:revoked:*`：以 token digest 索引的会话和撤销标记
