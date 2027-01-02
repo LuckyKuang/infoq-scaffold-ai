@@ -3,8 +3,14 @@ package cc.infoq.blackbox;
 import cc.infoq.blackbox.support.Api;
 import cc.infoq.blackbox.support.BlackboxCase;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.MethodParameter;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -36,16 +42,17 @@ class EndpointAccessTest extends BlackboxCase {
         }
     }
 
-    private static List<Rule> rules() {
-        try (var input = EndpointAccessTest.class.getResourceAsStream("/endpoint-access.csv")) {
-            return new String(input.readAllBytes(), StandardCharsets.UTF_8).lines()
-                .filter(line -> !line.isBlank() && !line.startsWith("#"))
-                .map(line -> line.split(",", -1))
-                .map(part -> new Rule(part[0], part[1], part[2], part[3]))
-                .toList();
+    private static List<String> lines(String resource) {
+        try (var input = EndpointAccessTest.class.getResourceAsStream(resource)) {
+            return new String(input.readAllBytes(), StandardCharsets.UTF_8).lines().filter(line -> !line.isBlank() && !line.startsWith("#")).toList();
         } catch (IOException e) {
             throw new AssertionError(e);
         }
+    }
+
+    private static List<Rule> rules() {
+        return lines("/endpoint-access.csv").stream().map(line -> line.split(",", -1))
+            .map(part -> new Rule(part[0], part[1], part[2], part[3])).toList();
     }
 
     private static Map<String, Object> bodies() {
@@ -70,6 +77,31 @@ class EndpointAccessTest extends BlackboxCase {
         List<String> registered = rules().stream().map(Rule::id).toList();
         assertThat(registered).doesNotHaveDuplicates();
         assertThat(new TreeSet<>(registered)).isEqualTo(actual);
+    }
+
+    /** {@code endpoint-fields.csv} 登记每个 JSON 请求体接受的字段；前端单元测试据此检查发送的字段，多余的字段会被后端拒绝。 */
+    @Test
+    void acceptedBodyFieldsOfEveryEndpointAreRegistered() {
+        JsonMapper mapper = context.getBean(JsonMapper.class);
+        TreeSet<String> actual = new TreeSet<>();
+        context.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class).getHandlerMethods().forEach((info, handler) -> {
+            for (MethodParameter parameter : handler.getMethodParameters()) {
+                if (!handler.getBeanType().getName().startsWith("cc.infoq.") || !parameter.hasParameterAnnotation(RequestBody.class)) {
+                    continue;
+                }
+                JavaType type = mapper.constructType(parameter.getGenericParameterType());
+                try {
+                    mapper.readerFor(type.isContainerType() ? type.getContentType() : type).readValue("{\"?\":0}");
+                } catch (UnrecognizedPropertyException e) {
+                    String fields = String.join(" ", new TreeSet<>(e.getKnownPropertyIds().stream().map(String::valueOf).toList()));
+                    info.getMethodsCondition().getMethods().forEach(method ->
+                        info.getPatternValues().forEach(path -> actual.add(method + "," + path + "," + fields)));
+                } catch (JacksonException e) {
+                    // 主键数组和原始文本没有字段
+                }
+            }
+        });
+        assertThat(new TreeSet<>(lines("/endpoint-fields.csv"))).isEqualTo(actual);
     }
 
     @Test

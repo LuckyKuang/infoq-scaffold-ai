@@ -1,0 +1,44 @@
+# method,path,fields
+POST,/auth/email/code,code email inviteCode scene uuid
+POST,/auth/forgot-password,email emailCode newPassword
+POST,/auth/register,clientId code email emailCode grantType inviteCode password rememberMe username uuid
+POST,/monitor/job,concurrent createBy createDept createTime cronExpression handlerKey handlerParams jobGroup jobId jobName misfirePolicy params remark status updateBy updateTime
+POST,/resource/oss/config,accessKey accessPolicy bucketName configKey createBy createDept createTime domain endpoint ext1 isHttps ossConfigId params prefix region remark secretKey status updateBy updateTime
+POST,/system/client,activeTimeout clientId clientKey clientSecret createBy createDept createTime deviceType grantType grantTypeList id params status timeout updateBy updateTime
+POST,/system/config,configId configKey configName configType configValue createBy createDept createTime defaultValue displayOrder groupKey optionsJson params remark uiPropsJson updateBy updateTime valueType
+POST,/system/config/resetByKey,configKey
+POST,/system/dept,belongDeptId createBy createDept createTime deptCategory deptId deptName email leader orderNum params parentId phone status updateBy updateTime
+POST,/system/dict/data,createBy createDept createTime cssClass dictCode dictLabel dictSort dictType dictValue isDefault listClass params remark updateBy updateTime
+POST,/system/dict/type,createBy createDept createTime dictId dictName dictType params remark updateBy updateTime
+POST,/system/invite/generate,canceledReason createBy createDept createTime creatorName expireTime generateCount inviteCode inviteId params remark status updateBy updateTime usedUserEmail
+POST,/system/menu,component createBy createDept createTime icon isCache isFrame menuId menuName menuType orderNum params parentId path perms queryParam remark status updateBy updateTime visible
+POST,/system/notice,createBy createByName createDept createTime noticeContent noticeId noticeTitle noticeType params remark status updateBy updateTime
+POST,/system/post,belongDeptId createBy createDept createTime deptId params postCategory postCode postId postName postSort remark status updateBy updateTime
+POST,/system/role,createBy createDept createTime dataScope deptCheckStrictly deptIds menuCheckStrictly menuIds params remark roleId roleKey roleName roleSort status updateBy updateTime
+POST,/system/user,createBy createDept createTime deptId email excludeUserIds nickName params password phonenumber postIds remark roleId roleIds sex status updateBy updateTime userId userIds userName userType
+POST,/system/user/profile/oauth/identities/{identityId}/unbind,currentPassword
+PUT,/monitor/job,concurrent createBy createDept createTime cronExpression handlerKey handlerParams jobGroup jobId jobName misfirePolicy params remark status updateBy updateTime
+PUT,/monitor/job/changeStatus,concurrent createBy createDept createTime cronExpression handlerKey handlerParams jobGroup jobId jobName misfirePolicy params remark status updateBy updateTime
+PUT,/resource/oss/config,accessKey accessPolicy bucketName configKey createBy createDept createTime domain endpoint ext1 isHttps ossConfigId params prefix region remark secretKey status updateBy updateTime
+PUT,/resource/oss/config/changeStatus,accessKey accessPolicy bucketName configKey createBy createDept createTime domain endpoint ext1 isHttps ossConfigId params prefix region remark secretKey status updateBy updateTime
+PUT,/system/client,activeTimeout clientId clientKey clientSecret createBy createDept createTime deviceType grantType grantTypeList id params status timeout updateBy updateTime
+PUT,/system/client/changeStatus,activeTimeout clientId clientKey clientSecret createBy createDept createTime deviceType grantType grantTypeList id params status timeout updateBy updateTime
+PUT,/system/config,configId configKey configName configType configValue createBy createDept createTime defaultValue displayOrder groupKey optionsJson params remark uiPropsJson updateBy updateTime valueType
+PUT,/system/config/reorder,configId displayOrder groupKey
+PUT,/system/config/updateByKey,configId configKey configName configType configValue createBy createDept createTime defaultValue displayOrder groupKey optionsJson params remark uiPropsJson updateBy updateTime valueType
+PUT,/system/dept,belongDeptId createBy createDept createTime deptCategory deptId deptName email leader orderNum params parentId phone status updateBy updateTime
+PUT,/system/dict/data,createBy createDept createTime cssClass dictCode dictLabel dictSort dictType dictValue isDefault listClass params remark updateBy updateTime
+PUT,/system/dict/type,createBy createDept createTime dictId dictName dictType params remark updateBy updateTime
+PUT,/system/invite/cancel,canceledReason createBy createDept createTime creatorName expireTime generateCount inviteCode inviteId params remark status updateBy updateTime usedUserEmail
+PUT,/system/menu,component createBy createDept createTime icon isCache isFrame menuId menuName menuType orderNum params parentId path perms queryParam remark status updateBy updateTime visible
+PUT,/system/notice,createBy createByName createDept createTime noticeContent noticeId noticeTitle noticeType params remark status updateBy updateTime
+PUT,/system/post,belongDeptId createBy createDept createTime deptId params postCategory postCode postId postName postSort remark status updateBy updateTime
+PUT,/system/role,createBy createDept createTime dataScope deptCheckStrictly deptIds menuCheckStrictly menuIds params remark roleId roleKey roleName roleSort status updateBy updateTime
+PUT,/system/role/authUser/cancel,roleId userId
+PUT,/system/role/changeStatus,createBy createDept createTime dataScope deptCheckStrictly deptIds menuCheckStrictly menuIds params remark roleId roleKey roleName roleSort status updateBy updateTime
+PUT,/system/role/dataScope,createBy createDept createTime dataScope deptCheckStrictly deptIds menuCheckStrictly menuIds params remark roleId roleKey roleName roleSort status updateBy updateTime
+PUT,/system/user,createBy createDept createTime deptId email excludeUserIds nickName params password phonenumber postIds remark roleId roleIds sex status updateBy updateTime userId userIds userName userType
+PUT,/system/user/changeStatus,createBy createDept createTime deptId email excludeUserIds nickName params password phonenumber postIds remark roleId roleIds sex status updateBy updateTime userId userIds userName userType
+PUT,/system/user/profile,createBy createDept createTime email nickName params phonenumber sex updateBy updateTime
+PUT,/system/user/profile/updatePwd,newPassword oldPassword
+PUT,/system/user/resetPwd,createBy createDept createTime deptId email excludeUserIds nickName params password phonenumber postIds remark roleId roleIds sex status updateBy updateTime userId userIds userName userType

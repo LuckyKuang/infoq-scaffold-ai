@@ -77,6 +77,11 @@ public class ProfileUserVo implements Serializable {
     private Date loginDate;
 
     /**
+     * 创建时间
+     */
+    private Date createTime;
+
+    /**
      * 部门名
      */
     @Translation(type = TransConstant.DEPT_ID_TO_NAME, mapper = "deptId")

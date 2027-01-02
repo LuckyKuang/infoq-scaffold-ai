@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,6 +37,7 @@ class ProfileTest extends BlackboxCase {
     void profileShowsOwnDataWithRoleAndPostNames() {
         var data = alice.get("/system/user/profile").data();
         assertThat(data.path("user").path("userName").asString()).isEqualTo("alice");
+        assertThat(data.path("user").path("createTime").asString()).isEqualTo(value("select create_time from sys_user where user_id = 8601", LocalDateTime.class).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
         assertThat(data.path("roleGroup").asString()).isEqualTo("角色8600");
         assertThat(data.path("postGroup").asString()).isEqualTo(value("select post_name from sys_post where post_id = 1", String.class));
         assertThat(data.toString()).doesNotContain("$2a$").doesNotContain("\"password\"");

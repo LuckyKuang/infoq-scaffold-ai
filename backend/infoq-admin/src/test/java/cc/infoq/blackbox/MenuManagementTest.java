@@ -353,6 +353,22 @@ class MenuManagementTest extends BlackboxCase {
         assertThat(external.path("meta").path("link").asString()).isEqualTo("https://example.org");
     }
 
+    /**
+     * 菜单表单提示“外网地址需内链访问则以 http(s):// 开头”，一级的“目录”和“菜单”都可以这样填
+     */
+    @Test
+    void rootMenuWithWebAddressIsEmbedded() {
+        ok(admin.post("/system/menu", with(draft, "parentId", 0, "menuName", "内嵌", "path", "https://www.example.com", "component", "", "menuType", "C", "isFrame", "1")));
+        JsonNode routers = admin.get("/system/menu/getRouters").data();
+        JsonNode inner = routers.valueStream().filter(node -> node.path("meta").path("title").asString("").equals("内嵌")).findFirst().orElseThrow();
+        assertThat(inner.path("path").asString()).isEqualTo("/");
+        assertThat(inner.path("component").asString()).isEqualTo("Layout");
+        JsonNode page = inner.path("children").path(0);
+        assertThat(page.path("path").asString()).isEqualTo("example/com");
+        assertThat(page.path("component").asString()).isEqualTo("InnerLink");
+        assertThat(page.path("meta").path("link").asString()).isEqualTo("https://www.example.com");
+    }
+
     @Test
     void routersAreLimitedToGrantedEnabledMenus() {
         accounts.role(4004L, "partial", "1", "system:user:list", "system:post:list", "system:user:add");
