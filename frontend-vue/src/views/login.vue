@@ -35,11 +35,7 @@
         >
           <template #prefix><svg-icon icon-class="validCode" class="el-input__icon input-icon" /></template>
         </el-input>
-        <div class="login-code">
-          <button type="button" class="login-code-button" :aria-label="proxy.$t('login.refreshCode')" @click="getCode">
-            <img :src="codeUrl" class="login-code-img" :alt="proxy.$t('login.code')" />
-          </button>
-        </div>
+        <captcha-image :src="codeUrl" @refresh="getCode" />
       </el-form-item>
       <el-checkbox v-model="loginForm.rememberMe" style="margin: 0 0 25px 0">{{ proxy.$t('login.rememberUsername') }}</el-checkbox>
       <el-form-item style="width: 100%">
@@ -87,6 +83,7 @@ import { LoginData, OAuthProviderOption } from '@/api/types';
 import { to } from 'await-to-js';
 import { useI18n } from 'vue-i18n';
 import { requireAppRedirect, toDeploymentRedirect } from '@/utils/auth-redirect';
+import CaptchaImage from '@/components/CaptchaImage/index.vue';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
@@ -168,7 +165,7 @@ const handleLogin = () => {
         }
         // 重新获取验证码
         if (captchaEnabled.value) {
-          await getCode();
+          await replaceCode();
         }
       }
     }
@@ -201,7 +198,9 @@ const resolveOAuthIcon = (providerCode: string) => {
  * 获取验证码
  */
 const getCode = async () => {
-  const res = await getCodeImg();
+  const [err, res] = await to(getCodeImg());
+  // 请求层已提示；保留现有图片，可以再次点击刷新
+  if (err) return;
   const { data } = res;
   captchaEnabled.value = data.captchaEnabled === undefined ? true : data.captchaEnabled;
   register.value = Boolean(data.registerEnabled && data.mailEnabled);
@@ -216,6 +215,13 @@ const getCode = async () => {
     loginForm.value.uuid = '';
     codeUrl.value = '';
   }
+};
+
+/** 提交过的图已经作废：先清空再换一张，换图失败时也不会留下旧图 */
+const replaceCode = async () => {
+  codeUrl.value = '';
+  loginForm.value.code = '';
+  await getCode();
 };
 
 const loadOAuthProviders = async () => {
@@ -290,28 +296,6 @@ onMounted(() => {
   color: #bfbfbf;
 }
 
-.login-code {
-  width: 33%;
-  height: 40px;
-  float: right;
-
-  .login-code-button {
-    display: block;
-    line-height: 0;
-    width: 100%;
-    height: 100%;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    cursor: pointer;
-  }
-
-  img {
-    cursor: pointer;
-    vertical-align: middle;
-  }
-}
-
 .auth-links {
   float: right;
   display: flex;
@@ -349,10 +333,5 @@ onMounted(() => {
   font-family: Arial, serif;
   font-size: 12px;
   letter-spacing: 1px;
-}
-
-.login-code-img {
-  height: 40px;
-  padding-left: 12px;
 }
 </style>

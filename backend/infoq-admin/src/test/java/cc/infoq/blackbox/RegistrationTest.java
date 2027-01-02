@@ -43,7 +43,7 @@ class RegistrationTest extends BlackboxCase {
     }
 
     private Map<String, Object> registration(String username, String email, String code) {
-        return with(Map.of(), "clientId", Api.PC_CLIENT, "grantType", "password", "username", username, "password", SECRET, "email", email, "emailCode", code);
+        return with(captcha(), "clientId", Api.PC_CLIENT, "grantType", "password", "username", username, "password", SECRET, "email", email, "emailCode", code);
     }
 
     private long users(String name) {
@@ -86,14 +86,58 @@ class RegistrationTest extends BlackboxCase {
     @Test
     void emailCodeMustBeCorrectFreshUnusedAndForThisScene() {
         String code = code("register", "new@example.com");
-        rejected(submit("/auth/register", registration("newcomer", "new@example.com", "x" + code)), "验证码错误");
-        rejected(submit("/auth/register", registration("newcomer", "new@example.com", code)), "验证码已失效");
+        rejected(submit("/auth/register", registration("newcomer", "new@example.com", "x" + code)), "邮箱验证码无效或已过期");
+        rejected(submit("/auth/register", registration("newcomer", "new@example.com", code)), "邮箱验证码无效或已过期");
         redis.advance(Duration.ofSeconds(61));
         code = code("register", "new@example.com");
         redis.advance(Duration.ofSeconds(121));
-        rejected(submit("/auth/register", registration("newcomer", "new@example.com", code)), "验证码已失效");
-        rejected(submit("/auth/register", registration("newcomer", "new@example.com", code("email_login", "new@example.com"))), "验证码已失效");
+        rejected(submit("/auth/register", registration("newcomer", "new@example.com", code)), "邮箱验证码无效或已过期");
+        rejected(submit("/auth/register", registration("newcomer", "new@example.com", code("email_login", "new@example.com"))), "邮箱验证码无效或已过期");
         assertThat(users("newcomer")).isZero();
+    }
+
+    /** 提交注册时要再答对一张图形验证码；答错时已收到的邮箱验证码和邀请码仍可使用。 */
+    @Test
+    void registeringNeedsACorrectFreshAndUnusedCaptcha() {
+        invite("golden");
+        Map<String, Object> image = captcha();
+        ok(submit("/auth/email/code", with(image, "email", "new@example.com", "scene", "register", "inviteCode", "golden")));
+        String code = mail.mails().getLast().code();
+        Map<String, Object> request = with(registration("newcomer", "new@example.com", code), "inviteCode", "golden");
+
+        rejected(submit("/auth/register", with(request, "uuid", image.get("uuid"), "code", image.get("code"))), "验证码已失效");
+        rejected(submit("/auth/register", with(request, "uuid", null)), "验证码已失效");
+        rejected(submit("/auth/register", with(request, "code", "wrong")), "验证码错误");
+        rejected(submit("/auth/register", request), "验证码已失效");
+        rejected(submit("/auth/register", with(request, "uuid", captcha().get("uuid"), "code", null)), "验证码错误");
+        assertThat(users("newcomer")).isZero();
+
+        ok(submit("/auth/register", with(registration("newcomer", "new@example.com", code), "inviteCode", "golden")));
+        assertThat(users("newcomer")).isEqualTo(1);
+    }
+
+    @Test
+    void registeringRejectsAnExpiredCaptcha() {
+        Map<String, Object> stale = captcha();
+        redis.advance(Duration.ofSeconds(121));
+        String code = code("register", "new@example.com");
+
+        rejected(submit("/auth/register", with(registration("newcomer", "new@example.com", code), "uuid", stale.get("uuid"), "code", stale.get("code"))), "验证码已失效");
+        assertThat(users("newcomer")).isZero();
+    }
+
+    @Test
+    void accountsAreRegisteredWithoutCaptchaWhenItIsSwitchedOff() {
+        var captcha = context.getBean(cc.infoq.common.web.config.properties.CaptchaProperties.class);
+        captcha.setEnable(false);
+        try {
+            ok(submit("/auth/email/code", Map.of("scene", "register", "email", "plain@example.com")));
+            ok(submit("/auth/register", Map.of("clientId", Api.PC_CLIENT, "grantType", "password", "username", "plain", "password", SECRET,
+                "email", "plain@example.com", "emailCode", mail.mails().getLast().code())));
+        } finally {
+            captcha.setEnable(true);
+        }
+        assertThat(users("plain")).isEqualTo(1);
     }
 
     @ParameterizedTest

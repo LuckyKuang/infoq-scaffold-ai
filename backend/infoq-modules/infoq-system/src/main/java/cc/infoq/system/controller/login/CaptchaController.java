@@ -62,12 +62,15 @@ public class CaptchaController {
      * 兼容旧客户端的邮箱验证码发送接口，默认用于邮件登录场景
      *
      * @param email 邮箱
+     * @param code  图形验证码
+     * @param uuid  图形验证码 uuid
      */
     @GetMapping("/resource/email/code")
-    public ApiResult<Void> emailCode(@NotBlank(message = "{user.email.not.blank}") String email) {
+    public ApiResult<Void> emailCode(@NotBlank(message = "{user.email.not.blank}") String email, String code, String uuid) {
         if (!OptionalMailHelper.isEnabled()) {
             return ApiResult.fail("当前系统没有开启邮箱功能！");
         }
+        captchaVerifier.verify(code, uuid);
         SpringUtils.getAopProxy(this).emailCodeImpl(email);
         return ApiResult.ok();
     }

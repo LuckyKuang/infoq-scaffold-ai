@@ -23,6 +23,7 @@ import cc.infoq.system.service.AuthEmailCodeService;
 import cc.infoq.system.service.SysInviteCodeService;
 import cc.infoq.system.service.SysRegisterService;
 import cc.infoq.system.service.SysUserService;
+import cc.infoq.system.support.CaptchaVerifier;
 import cn.hutool.crypto.digest.BCrypt;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import jakarta.servlet.http.HttpServletRequest;
@@ -39,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SysRegisterServiceImpl implements SysRegisterService {
 
+    private final CaptchaVerifier captchaVerifier;
     private final SysUserService userService;
     private final AuthEmailCodeService authEmailCodeService;
     private final SysInviteCodeService sysInviteCodeService;
@@ -49,13 +51,15 @@ public class SysRegisterServiceImpl implements SysRegisterService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void register(RegisterBody registerBody) {
+        // 先核对图形验证码：答错时不消费邮箱验证码，换一张图可以继续
+        captchaVerifier.verify(registerBody.getCode(), registerBody.getUuid());
         String username = registerBody.getUsername();
         String password = registerBody.getPassword();
         String email = registerBody.getEmail();
         SysUserBo sysUser = buildRegisterUser(username, password, email);
 
-        if (!authEmailCodeService.validateCode(EmailCodeScene.REGISTER, email, registerBody.getEmailCode())) {
-            throw new UserException("user.jcaptcha.error");
+        if (!authEmailCodeService.isCodeValid(EmailCodeScene.REGISTER, email, registerBody.getEmailCode())) {
+            throw new UserException("user.email.code.invalid");
         }
         if (StringUtils.isNotBlank(registerBody.getInviteCode())) {
             sysInviteCodeService.validateInviteCodeAvailable(registerBody.getInviteCode());

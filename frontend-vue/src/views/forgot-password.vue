@@ -24,9 +24,7 @@
         <el-input v-model="form.code" size="large" auto-complete="off" :placeholder="proxy.$t('login.code')" style="width: 63%">
           <template #prefix><svg-icon icon-class="validCode" class="el-input__icon input-icon" /></template>
         </el-input>
-        <div class="register-code">
-          <img :src="codeUrl" class="register-code-img" @click="getCode" />
-        </div>
+        <captcha-image :src="codeUrl" @refresh="getCode" />
       </el-form-item>
       <el-form-item prop="newPassword">
         <el-input v-model="form.newPassword" type="password" size="large" auto-complete="off" :placeholder="proxy.$t('forgotPassword.newPassword')">
@@ -66,6 +64,7 @@ import { runtimeConfig } from '@/config/runtime';
 import { forgotPassword, getCodeImg, sendEmailCode } from '@/api/login';
 import type { ForgotPasswordForm } from '@/api/types';
 import { STRONG_PASSWORD, validEmail } from '@/utils/validate';
+import CaptchaImage from '@/components/CaptchaImage/index.vue';
 import { to } from 'await-to-js';
 import { useI18n } from 'vue-i18n';
 
@@ -138,7 +137,9 @@ const startCountdown = () => {
 };
 
 const getCode = async () => {
-  const res = await getCodeImg();
+  const [err, res] = await to(getCodeImg());
+  // 请求层已提示；保留现有图片，可以再次点击刷新
+  if (err) return;
   const { data } = res;
   if (!data.forgotPasswordEnabled || !data.mailEnabled) {
     await router.replace('/login');
@@ -154,6 +155,13 @@ const getCode = async () => {
     form.value.uuid = '';
     codeUrl.value = '';
   }
+};
+
+/** 提交过的图已经作废：先清空再换一张，换图失败时也不会留下旧图 */
+const replaceCode = async () => {
+  codeUrl.value = '';
+  form.value.code = '';
+  await getCode();
 };
 
 const handleSendCode = async () => {
@@ -181,11 +189,10 @@ const handleSendCode = async () => {
   sendingCode.value = false;
   if (!err) {
     ElMessage.success(t('forgotPassword.codeSent'));
-    form.value.code = '';
     startCountdown();
   }
   if (captchaEnabled.value) {
-    await getCode();
+    await replaceCode();
   }
 };
 
@@ -204,7 +211,7 @@ const handleSubmit = () => {
       return;
     }
     if (captchaEnabled.value) {
-      await getCode();
+      await replaceCode();
     }
   });
 };
@@ -270,17 +277,6 @@ onBeforeUnmount(() => window.clearInterval(countdownTimer));
   width: 132px;
 }
 
-.register-code {
-  width: 33%;
-  height: 40px;
-  float: right;
-
-  img {
-    cursor: pointer;
-    vertical-align: middle;
-  }
-}
-
 .el-register-footer {
   height: 40px;
   line-height: 40px;
@@ -292,10 +288,5 @@ onBeforeUnmount(() => window.clearInterval(countdownTimer));
   font-family: Arial, serif;
   font-size: 12px;
   letter-spacing: 1px;
-}
-
-.register-code-img {
-  height: 40px;
-  padding-left: 12px;
 }
 </style>

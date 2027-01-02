@@ -49,6 +49,12 @@ public class AuthEmailCodeServiceImpl implements AuthEmailCodeService {
         return StringUtils.equals(code, emailCode);
     }
 
+    @Override
+    public boolean isCodeValid(EmailCodeScene scene, String email, String emailCode) {
+        String code = RedisUtils.takeCacheObject(buildCacheKey(scene, email));
+        return StringUtils.isNotBlank(code) && StringUtils.equals(code, emailCode);
+    }
+
     private String buildCacheKey(EmailCodeScene scene, String email) {
         return GlobalConstants.EMAIL_CODE_KEY + scene.getCode() + ":" + email;
     }

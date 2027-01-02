@@ -290,9 +290,19 @@ class LoginTest extends BlackboxCase {
         assertThat(loginLogs("alice", "1", "密码输入错误1次")).isEqualTo(1);
     }
 
+    private Api.Reply requestEmailCode(String address) {
+        return requestEmailCode(address, captcha());
+    }
+
+    private Api.Reply requestEmailCode(String address, Map<String, Object> captcha) {
+        StringBuilder query = new StringBuilder("/resource/email/code?email=").append(address);
+        captcha.forEach((name, value) -> query.append('&').append(name).append('=').append(value));
+        return anonymous.get(query.toString());
+    }
+
     private String emailCode(String address) {
         mail.enable();
-        ok(anonymous.get("/resource/email/code?email=" + address));
+        ok(requestEmailCode(address));
         assertThat(mail.mails().getLast().recipients()).containsExactly(address);
         return mail.mails().getLast().code();
     }
@@ -347,19 +357,40 @@ class LoginTest extends BlackboxCase {
 
     @Test
     void emailCodeCannotBeRequestedTwiceWithinAMinuteOrWhenMailIsOff() {
-        rejected(anonymous.get("/resource/email/code?email=alice@example.com"), "当前系统没有开启邮箱功能");
+        rejected(requestEmailCode("alice@example.com"), "当前系统没有开启邮箱功能");
         emailCode("alice@example.com");
-        assertThat(anonymous.get("/resource/email/code?email=alice@example.com").code()).isNotEqualTo(200);
+        rejected(requestEmailCode("alice@example.com"), "访问过于频繁");
         emailCode("other@example.com");
         redis.advance(Duration.ofSeconds(61));
         emailCode("alice@example.com");
-        rejected(anonymous.get("/resource/email/code?email="), "邮箱不能为空");
+        rejected(requestEmailCode(""), "邮箱不能为空");
+    }
+
+    /** 旧客户端的发送接口不用登录就能调用，同样要先答对图形验证码，否则可以绕过页面向任意邮箱发信。 */
+    @Test
+    void emailCodesAreOnlySentAfterACorrectFreshAndUnusedCaptcha() {
+        mail.enable();
+        Map<String, Object> image = captcha();
+        rejected(requestEmailCode("alice@example.com", Map.of()), "验证码已失效");
+        rejected(requestEmailCode("alice@example.com", with(image, "code", "wrong")), "验证码错误");
+        rejected(requestEmailCode("alice@example.com", image), "验证码已失效");
+        rejected(requestEmailCode("alice@example.com", Map.of("uuid", captcha().get("uuid"))), "验证码错误");
+        Map<String, Object> stale = captcha();
+        redis.advance(Duration.ofSeconds(121));
+        rejected(requestEmailCode("alice@example.com", stale), "验证码已失效");
+        assertThat(mail.mails()).isEmpty();
+
+        ok(requestEmailCode("alice@example.com"));
+        assertThat(mail.mails()).hasSize(1);
+        captchaProperties.setEnable(false);
+        ok(anonymous.get("/resource/email/code?email=other@example.com"));
+        assertThat(mail.mails()).hasSize(2);
     }
 
     @Test
     void mailFailureIsReportedWithoutServerDetails() {
         mail.enable().rejectMails();
-        Api.Reply reply = anonymous.get("/resource/email/code?email=alice@example.com");
+        Api.Reply reply = requestEmailCode("alice@example.com");
         rejected(reply, "验证码发送失败");
         assertThat(reply.text()).doesNotContain("mailbox unavailable").doesNotContain("Exception");
     }

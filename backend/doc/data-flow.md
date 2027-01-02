@@ -128,7 +128,7 @@ sequenceDiagram
 - `CryptoFilter` 先根据 `@ApiEncrypt` 校验 `encrypt-key` 头；缺头时会在 Filter 层直接拒绝。
 - `AuthController` 解析的是解密后的 JSON 请求体，并只先校验 `clientId` 和 `grantType`，说明登录接口把“客户端是否合法”作为第一道门槛。
 - `SysClientServiceImpl.queryByClientId` 结果带缓存，缓存组名是 `global:sys_client#30d`。
-- `CaptchaVerifier` 校验图形验证码时把答案从 Redis 取出并删除（一次完成），因此同一验证码无论答对答错、是否同时提交都只能使用一次；登录、发送邮箱验证码和找回密码共用它。
+- `CaptchaVerifier` 校验图形验证码时把答案从 Redis 取出并删除（一次完成），因此同一验证码无论答对答错、是否同时提交都只能使用一次；密码登录、发送邮箱验证码（两个接口）、注册和找回密码共用它。
 - `SysLoginServiceImpl.checkLogin` 使用 `pwd_err_cnt:{username}` 记录错误次数（Redisson OSS 原子自增后重设锁定窗口 TTL，并发失败不会漏计），达到阈值后直接抛出 `UserException`。
 - `buildLoginUser` 会同步聚合部门、角色、岗位、菜单权限和角色权限，因此 token 建立前就已经拿到大部分鉴权上下文。
 - token session 会保存 `clientId`、设备类型、超时时间、活跃超时和完整 `LoginUser`；后续每个请求都会再经过客户端一致性校验。
@@ -152,7 +152,7 @@ sequenceDiagram
 - 请求 `scene` 必须为 `register`、`forgot_password` 或 `email_login`。注册和忘记密码分别校验功能开关；邀请码注册启用时还校验邀请码。
 - 图形验证码启用时校验并消费 `code` / `uuid`；已注册邮箱不能重复申请注册验证码，忘记密码场景对不存在邮箱返回相同成功结果以避免枚举。
 - `sendEmailCodeImpl()` 按 scene + email 每分钟限流一次，再交给 `AuthEmailCodeServiceImpl` 生成 4 位数字、保存到 `global:email_codes:{scene}:{email}`（2 分钟）并调用邮件插件发送。
-- `GET /resource/email/code?email=...` 是旧客户端的邮件登录入口，只使用 `email_login` 场景，不承载注册场景和邀请码参数。
+- `GET /resource/email/code?email=...&code=...&uuid=...` 是旧客户端的邮件登录入口，只使用 `email_login` 场景，不承载注册场景和邀请码参数。该接口不需要登录，图形验证码启用时同样先校验 `code` / `uuid`。
 
 ### 3.2 邮箱登录
 
@@ -185,7 +185,7 @@ sequenceDiagram
 
 1. `AuthController.register()` 先检查 `sys.account.registerUser` 总开关。
 2. 若邀请码注册开启，则控制器先校验邮件能力可用，再校验邀请码可用。
-3. `SysRegisterServiceImpl.register()` 在事务内校验邮箱验证码、用户名/邮箱唯一性，并构造默认归属：
+3. `SysRegisterServiceImpl.register()` 先校验图形验证码（启用时），未通过则不消费邮箱验证码和邀请码；再校验邮箱验证码、用户名/邮箱唯一性，并构造默认归属：
    - `sys_role.role_key=owner`
    - `sys_post.post_code=user`
    - `sys_dept.dept_id=112`

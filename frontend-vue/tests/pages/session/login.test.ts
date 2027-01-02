@@ -96,13 +96,13 @@ describe('登录页', () => {
 
   it('点击图片刷新验证码并清空已输入的内容', async () => {
     const screen = await openLogin();
-    expect(screen.find('.login-code-img').getAttribute('src')).toBe('data:image/gif;base64,IMAGE1');
+    expect(screen.find('img[alt="验证码"]').getAttribute('src')).toBe('data:image/gif;base64,IMAGE1');
     await screen.fill({ 验证码: '8' });
     backend.on('GET /auth/code', captcha({ uuid: 'uuid-2', img: 'IMAGE2' }));
 
     await screen.click('刷新验证码');
 
-    expect(screen.find('.login-code-img').getAttribute('src')).toBe('data:image/gif;base64,IMAGE2');
+    expect(screen.find('img[alt="验证码"]').getAttribute('src')).toBe('data:image/gif;base64,IMAGE2');
     expect(screen.field('验证码').value()).toBe('');
     await screen.fill(credentials);
     await screen.click('登录');
@@ -121,6 +121,37 @@ describe('登录页', () => {
     expect(screen.field('验证码').value()).toBe('');
     expect(screen.isDisabled('登录')).toBe(false);
     expect(currentPath()).toBe('/login');
+  });
+
+  it('登录后换图失败时不再显示作废的图，重新获取后可以继续', async () => {
+    const screen = await openLogin();
+    await screen.fill(credentials);
+    backend.on('POST /auth/login', fail('验证码错误')).on('GET /auth/code', fail('访问过于频繁，请稍候再试'));
+
+    await screen.click('登录');
+
+    expect(messages()).toContain('访问过于频繁，请稍候再试');
+    expect(screen.find('img[alt="验证码"]')).toBeUndefined();
+    expect(screen.field('验证码').value()).toBe('');
+    backend.on('GET /auth/code', captcha({ uuid: 'uuid-2', img: 'IMAGE2' }));
+    await screen.click('刷新验证码');
+    expect(screen.find('img[alt="验证码"]').getAttribute('src')).toBe('data:image/gif;base64,IMAGE2');
+    await screen.fill({ 验证码: '5' });
+    await screen.click('登录');
+    expect(backend.last('POST /auth/login').body).toMatchObject({ code: '5', uuid: 'uuid-2' });
+  });
+
+  it('点击刷新失败时提示，保留还没用过的图和已填写的内容', async () => {
+    const screen = await openLogin();
+    await screen.fill(credentials);
+    backend.on('GET /auth/code', fail('访问过于频繁，请稍候再试'));
+
+    await screen.click('刷新验证码');
+
+    expect(messages()).toEqual(['访问过于频繁，请稍候再试']);
+    expect(screen.find('img[alt="验证码"]').getAttribute('src')).toBe('data:image/gif;base64,IMAGE1');
+    await screen.click('登录');
+    expect(backend.last('POST /auth/login').body).toMatchObject({ code: '8', uuid: 'uuid-1' });
   });
 
   it('关闭验证码时登录失败不重新获取验证码', async () => {

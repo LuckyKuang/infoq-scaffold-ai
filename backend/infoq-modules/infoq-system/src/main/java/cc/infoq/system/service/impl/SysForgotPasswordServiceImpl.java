@@ -3,7 +3,6 @@ package cc.infoq.system.service.impl;
 import cc.infoq.common.domain.model.ForgotPasswordBody;
 import cc.infoq.common.enums.EmailCodeScene;
 import cc.infoq.common.exception.ServiceException;
-import cc.infoq.common.exception.user.CaptchaExpireException;
 import cc.infoq.common.mybatis.helper.DataPermissionHelper;
 import cc.infoq.common.utils.MessageUtils;
 import cc.infoq.system.domain.entity.SysUser;
@@ -43,7 +42,7 @@ public class SysForgotPasswordServiceImpl implements SysForgotPasswordService {
         SysUserVo user = userMapper.selectVoOne(new LambdaQueryWrapper<SysUser>()
             .eq(SysUser::getEmail, body.getEmail()));
         // 邮箱未注册与邮箱验证码错误、失效的提示相同，不能据此试探账号
-        if (user == null || !isEmailCodeValid(body)) {
+        if (user == null || !authEmailCodeService.isCodeValid(EmailCodeScene.FORGOT_PASSWORD, body.getEmail(), body.getEmailCode())) {
             throw new ServiceException(MessageUtils.message("user.forgot.password.invalid"));
         }
         // 匿名请求没有登录用户，用户表 update 的 @DataPermission 会因缺少当前用户而失败；邮箱验证码已完成身份校验
@@ -51,13 +50,5 @@ public class SysForgotPasswordServiceImpl implements SysForgotPasswordService {
             sysUserService.resetUserPwd(user.getUserId(), BCrypt.hashpw(body.getNewPassword()));
         });
         sysLoginService.invalidateUserSessions(user.getUserId(), user.getUserType());
-    }
-
-    private boolean isEmailCodeValid(ForgotPasswordBody body) {
-        try {
-            return authEmailCodeService.validateCode(EmailCodeScene.FORGOT_PASSWORD, body.getEmail(), body.getEmailCode());
-        } catch (CaptchaExpireException e) {
-            return false;
-        }
     }
 }

@@ -50,6 +50,13 @@ export default function RegisterPage() {
     }
   }, [form, navigate]);
 
+  /** 提交过的图已经作废：先清空再换一张，换图失败时也不会留下旧图 */
+  const replaceCode = async () => {
+    setCodeUrl('');
+    form.setFieldsValue({ code: '' });
+    await getCode();
+  };
+
   useEffect(() => {
     if (countdown <= 0) {
       return undefined;
@@ -115,7 +122,7 @@ export default function RegisterPage() {
     } finally {
       setSendingCode(false);
       if (captchaEnabled) {
-        await getCode();
+        await replaceCode();
       }
     }
   };
@@ -128,7 +135,7 @@ export default function RegisterPage() {
       navigate('/login');
     } catch {
       if (captchaEnabled) {
-        await getCode();
+        await replaceCode();
       }
     } finally {
       setLoading(false);

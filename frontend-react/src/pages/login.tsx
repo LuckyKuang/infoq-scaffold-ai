@@ -46,6 +46,13 @@ export default function LoginPage() {
     }
   }, [form]);
 
+  /** 提交过的图已经作废：先清空再换一张，换图失败时也不会留下旧图 */
+  const replaceCode = async () => {
+    setCodeUrl('');
+    form.setFieldsValue({ code: '' });
+    await getCode();
+  };
+
   useEffect(() => {
     document.title = title;
     const rememberMe = localStorage.getItem('rememberMe') === 'true';
@@ -95,7 +102,7 @@ export default function LoginPage() {
       // 请求层已提示过的错误不再重复显示
       if (!(error as { notified?: boolean }).notified) setLoginError((error as Error).message);
       if (captchaEnabled) {
-        await getCode();
+        await replaceCode();
       }
     } finally {
       setLoading(false);

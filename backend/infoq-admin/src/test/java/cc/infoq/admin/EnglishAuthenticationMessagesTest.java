@@ -20,6 +20,7 @@ class EnglishAuthenticationMessagesTest {
         Map.of(
             "email.code.scene.not.blank", "Email verification scene cannot be blank",
             "email.code.scene.not.valid", "Email verification scene is invalid",
+            "user.email.code.invalid", "Email verification code is invalid or expired",
             "user.email.already.exists", "This email address is already in use",
             "user.forgot.password.invalid", "The password reset request is invalid or expired"
         ).forEach((key, expected) -> assertEquals(expected, source.getMessage(key, null, Locale.US)));

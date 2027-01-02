@@ -127,6 +127,37 @@ describe('注册页', () => {
     expect(screen.isDisabled('注册')).toBe(false);
   });
 
+  it.each(['注册', '发送验证码'])('点击%s后换图失败时不再显示作废的图，重新获取后可以继续', async (button) => {
+    const screen = await openRegister();
+    await screen.fill(account);
+    backend.on('POST /auth/register', fail('验证码错误')).on('GET /auth/code', fail('访问过于频繁，请稍候再试'));
+
+    await screen.click(button);
+
+    expect(messages()).toContain('访问过于频繁，请稍候再试');
+    expect(screen.find('img[alt="验证码"]')).toBeUndefined();
+    expect(screen.field('验证码').value()).toBe('');
+    backend.on('GET /auth/code', captcha({ uuid: 'uuid-2', img: 'IMAGE2' }));
+    await screen.click('刷新验证码');
+    expect(screen.find('img[alt="验证码"]').getAttribute('src')).toBe('data:image/gif;base64,IMAGE2');
+    await screen.fill({ 验证码: '5' });
+    await screen.click('注册');
+    expect(backend.last('POST /auth/register').body).toMatchObject({ code: '5', uuid: 'uuid-2' });
+  });
+
+  it('点击刷新失败时提示，保留还没用过的图和已填写的内容', async () => {
+    const screen = await openRegister();
+    await screen.fill(account);
+    backend.on('GET /auth/code', fail('访问过于频繁，请稍候再试'));
+
+    await screen.click('刷新验证码');
+
+    expect(messages()).toEqual(['访问过于频繁，请稍候再试']);
+    expect(screen.find('img[alt="验证码"]').getAttribute('src')).toBe('data:image/gif;base64,IMAGE1');
+    await screen.click('注册');
+    expect(backend.last('POST /auth/register').body).toMatchObject({ code: '8', uuid: 'uuid-1' });
+  });
+
   it('等待注册结果时按钮不能再点', async () => {
     let finish = (_: unknown) => {};
     backend.on('POST /auth/register', () => new Promise((resolve) => (finish = resolve)));

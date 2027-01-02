@@ -49,9 +49,7 @@
         >
           <template #prefix><svg-icon icon-class="validCode" class="el-input__icon input-icon" /></template>
         </el-input>
-        <div class="register-code">
-          <img :src="codeUrl" class="register-code-img" @click="getCode" />
-        </div>
+        <captcha-image :src="codeUrl" @refresh="getCode" />
       </el-form-item>
       <el-form-item prop="username">
         <el-input v-model="registerForm.username" type="text" size="large" auto-complete="off" :placeholder="proxy.$t('register.username')">
@@ -107,6 +105,7 @@ import { RegisterForm } from '@/api/types';
 import { to } from 'await-to-js';
 import { useI18n } from 'vue-i18n';
 import { STRONG_PASSWORD, validEmail } from '@/utils/validate';
+import CaptchaImage from '@/components/CaptchaImage/index.vue';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
@@ -231,7 +230,7 @@ const handleRegister = () => {
       } else {
         loading.value = false;
         if (captchaEnabled.value) {
-          await getCode();
+          await replaceCode();
         }
       }
     }
@@ -274,16 +273,17 @@ const handleSendCode = async () => {
   sendingCode.value = false;
   if (!err) {
     ElMessage.success(t('register.codeSent'));
-    registerForm.value.code = '';
     startCountdown();
   }
   if (captchaEnabled.value) {
-    await getCode();
+    await replaceCode();
   }
 };
 
 const getCode = async () => {
-  const res = await getCodeImg();
+  const [err, res] = await to(getCodeImg());
+  // 请求层已提示；保留现有图片，可以再次点击刷新
+  if (err) return;
   const { data } = res;
   if (!data.registerEnabled || !data.mailEnabled) {
     await router.replace('/login');
@@ -304,6 +304,13 @@ const getCode = async () => {
     registerForm.value.uuid = '';
     codeUrl.value = '';
   }
+};
+
+/** 提交过的图已经作废：先清空再换一张，换图失败时也不会留下旧图 */
+const replaceCode = async () => {
+  codeUrl.value = '';
+  registerForm.value.code = '';
+  await getCode();
 };
 
 onMounted(() => {
@@ -373,17 +380,6 @@ onBeforeUnmount(() => window.clearInterval(countdownTimer));
   color: #bfbfbf;
 }
 
-.register-code {
-  width: 33%;
-  height: 40px;
-  float: right;
-
-  img {
-    cursor: pointer;
-    vertical-align: middle;
-  }
-}
-
 .el-register-footer {
   height: 40px;
   line-height: 40px;
@@ -395,10 +391,5 @@ onBeforeUnmount(() => window.clearInterval(countdownTimer));
   font-family: Arial, serif;
   font-size: 12px;
   letter-spacing: 1px;
-}
-
-.register-code-img {
-  height: 40px;
-  padding-left: 12px;
 }
 </style>
