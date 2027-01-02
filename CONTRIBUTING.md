@@ -56,11 +56,13 @@ node tools/backend_mvn.mjs -- test
 pnpm --dir frontend-vue run lint:eslint
 pnpm --dir frontend-vue run test:unit:coverage
 pnpm --dir frontend-vue run build:prod
+pnpm --dir frontend-vue run type-check
 
 # React admin
 pnpm --dir frontend-react run lint
 pnpm --dir frontend-react run test:coverage
 pnpm --dir frontend-react run build:prod
+pnpm --dir frontend-react run type-check
 ```
 
 The root Makefile wraps the same entrypoints:

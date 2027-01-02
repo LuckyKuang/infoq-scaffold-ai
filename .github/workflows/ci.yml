@@ -167,12 +167,14 @@ jobs:
               pnpm run test:coverage
               pnpm run lint
               pnpm run build:prod
+              pnpm run type-check
           - name: vue
             workspace: frontend-vue
             checks: |
               pnpm run test:unit:coverage
               pnpm run lint:eslint
               pnpm run build:prod
+              pnpm run type-check
     steps:
       - name: Checkout
         uses: actions/checkout@v7

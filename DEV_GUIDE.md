@@ -151,6 +151,7 @@ Vue:
 pnpm --dir frontend-vue run lint:eslint
 pnpm --dir frontend-vue run test:unit
 pnpm --dir frontend-vue run build:prod
+pnpm --dir frontend-vue run type-check
 ```
 
 React:
@@ -159,6 +160,7 @@ React:
 pnpm --dir frontend-react run lint
 pnpm --dir frontend-react run test
 pnpm --dir frontend-react run build:prod
+pnpm --dir frontend-react run type-check
 ```
 
 Encoding and README sync:

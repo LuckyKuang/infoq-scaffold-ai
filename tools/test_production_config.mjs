@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {generateKeyPairSync} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {createProductionFixture} from './production_fixture.mjs';
-import {readProductionConfig, runtimeConfigEntries, validateProductionConfig, validateBrowserSessionConfig, validateRsaConfiguration, frontendBuildConfig, validateContextPath, verifyFrontendArtifact, isCanonicalAbsolutePath} from './production_config.mjs';
+import {readProductionConfig, runtimeConfigEntries, validateProductionConfig, validateBrowserSessionConfig, validateRsaConfiguration, frontendBuildConfig, productionBuildMetadataPlugin, validateContextPath, verifyFrontendArtifact, isCanonicalAbsolutePath} from './production_config.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const run = path.join(root, 'tmp/production-readiness/build', `tests-${Date.now()}-${process.pid}`);
@@ -152,6 +152,16 @@ test('Vite production只生成固定子路径的运行时构建元数据', () =>
   assert.throws(() => frontendBuildConfig({command: 'build', mode: 'production', env: {VITE_APP_CONTEXT_PATH: '/'}}), /固定/u);
   assert.equal(frontendBuildConfig({command: 'serve', mode: 'development', env: {}}).metadata, null);
   assert.equal(frontendBuildConfig({command: 'serve', mode: 'test', env: {}}).metadata, null);
+});
+test('两个前端入口只在生产构建中加载部署期 config.js', () => {
+  for (const name of ['frontend-vue', 'frontend-react']) {
+    const html = fs.readFileSync(path.join(root, name, 'index.html'), 'utf8');
+    const entry = (metadata) => productionBuildMetadataPlugin(metadata).transformIndexHtml.handler(html);
+    assert.equal(entry({buildMode: 'production'}), html);
+    assert.match(html, /<script src="%BASE_URL%config\.js"><\/script>/u);
+    assert.doesNotMatch(entry(null), /config\.js/u);
+    assert.match(entry(null), /<script type="module" src="\/src\/main\.tsx?"><\/script>/u);
+  }
 });
 test('CLI成功只输出状态；失败不输出秘密且非零退出', () => {
   const good = command(['check', '--scope', 'deploy', '--env-file', fixture.configFile]); assert.equal(good.status, 0, good.stderr);

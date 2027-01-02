@@ -892,6 +892,8 @@ async function confirmDanger(page, client, timeoutMs) {
 
 async function selectRow(page, client, text, timeoutMs, forceClick = false) {
   const row = await waitForRow(page, client, text, timeoutMs);
+  // 列表刷新期间仍显示上次的结果，并被加载遮罩盖住；此时点击不会选中
+  await page.locator(client === 'vue' ? '.el-loading-mask:visible' : '.ant-spin-spinning:visible').first().waitFor({state: 'hidden', timeout: timeoutMs});
   if (client === 'vue') {
     const checkedMarker = row.locator('.el-checkbox__input.is-checked').first();
     if (!forceClick && (await checkedMarker.isVisible().catch(() => false))) return;
@@ -962,7 +964,7 @@ export function makeTestData(client) {
     notice: {baseTitle: base('notice', 45), editedTitle: edit('notice', 45)},
     client: {key: code('client'), keyEdited: `${code('client')}b`.slice(0, 30), secret: `E2eSecret_${shortUnique}`, activeTimeout: 1800, activeTimeoutEdited: 1801},
     invite: {remark: base('invite', 60), reason: edit('invite_reason', 60)},
-    ossConfig: {key: ossConfigKey, keyEdited: `${ossConfigKey}b`, bucket: `e2e-bucket-${shortUnique}`},
+    ossConfig: {key: ossConfigKey, bucket: `e2e-bucket-${shortUnique}`, bucketEdited: `e2e-bucket-${shortUnique}b`},
     job: {name: base('job', 45), nameEdited: edit('job', 45)},
     onlineUser: {name: base('online', 20), password: 'E2ePwd1!'}
   };
@@ -981,7 +983,7 @@ export function moduleDefinitions(data) {
     notice: {key: 'notice', label: '通知公告', listPath: '/system/notice/list', deletePath: '/system/notice', query: (key) => ({noticeTitle: key}), rowKey: (row) => row.noticeTitle, id: (row) => row.noticeId, dbModule: 'notice', dbKeys: [data.notice.baseTitle, data.notice.editedTitle]},
     client: {key: 'client', label: '客户端管理', listPath: '/system/client/list', deletePath: '/system/client', query: (key) => ({clientKey: key}), rowKey: (row) => row.clientKey, id: (row) => row.id, dbModule: 'client', dbKeys: [data.client.key, data.client.keyEdited]},
     invite: {key: 'invite', label: '邀请码', listPath: '/system/invite/list', deletePath: '/system/invite', query: (key) => ({inviteCode: key}), rowKey: (row) => row.inviteCode, id: (row) => row.inviteId, dbModule: 'invite', dbKeys: [data.invite.remark]},
-    ossConfig: {key: 'ossConfig', label: 'OSS 配置', listPath: '/resource/oss/config/list', deletePath: '/resource/oss/config', query: (key) => ({configKey: key}), rowKey: (row) => row.configKey, id: (row) => row.ossConfigId, dbModule: 'ossConfig', dbKeys: [data.ossConfig.key, data.ossConfig.keyEdited]},
+    ossConfig: {key: 'ossConfig', label: 'OSS 配置', listPath: '/resource/oss/config/list', deletePath: '/resource/oss/config', query: (key) => ({configKey: key}), rowKey: (row) => row.configKey, id: (row) => row.ossConfigId, dbModule: 'ossConfig', dbKeys: [data.ossConfig.key]},
     job: {key: 'job', label: '定时任务', listPath: '/monitor/job/list', deletePath: '/monitor/job', query: (key) => ({jobName: key}), rowKey: (row) => row.jobName, id: (row) => row.jobId, dbModule: 'job', dbKeys: [data.job.name, data.job.nameEdited]},
     onlineUser: {key: 'onlineUser', label: '在线强退测试用户', listPath: '/system/user/list', deletePath: '/system/user', query: (key) => ({userName: key}), rowKey: (row) => row.userName, id: (row) => row.userId, dbModule: 'user', dbKeys: [data.onlineUser.name]}
   };
@@ -1073,7 +1075,7 @@ export function expectedCrudRow(data, moduleKey, label) {
     notice: {noticeTitle: edited ? data.notice.editedTitle : data.notice.baseTitle, status: '0'},
     client: {clientKey: data.client.key, activeTimeout: edited ? data.client.activeTimeoutEdited : data.client.activeTimeout, status: '1'},
     invite: {remark: data.invite.remark, status: label.endsWith('after-cancel') ? '2' : '0'},
-    ossConfig: {configKey: edited ? data.ossConfig.keyEdited : data.ossConfig.key, bucketName: data.ossConfig.bucket, status: '1'},
+    ossConfig: {configKey: data.ossConfig.key, bucketName: edited ? data.ossConfig.bucketEdited : data.ossConfig.bucket, status: '1'},
     job: {jobName: edited ? data.job.nameEdited : data.job.name, status: '1'},
     onlineUser: {userName: data.onlineUser.name, nickName: data.onlineUser.name, status: '0'}
   }[moduleKey];
@@ -1354,7 +1356,8 @@ async function createOssConfig(page, options, data) {
 async function editOssConfig(page, options, data) {
   await clickRowAction(page, options.client, data.ossConfig.key, 0, options.timeoutMs);
   const modal = activeContainer(page, options.client);
-  await fillField(modal, options.client, '配置Key', data.ossConfig.keyEdited, options.timeoutMs);
+  // 配置 Key 保存后不能修改
+  await fillField(modal, options.client, '桶名称', data.ossConfig.bucketEdited, options.timeoutMs);
   await submitDialog(page, options.client, options.timeoutMs);
 }
 
@@ -1394,6 +1397,9 @@ async function createOnlineFixtureUser(options, token, definitions, data) {
   return rows[0];
 }
 
+/** 在线用户接口只返回会话摘要，不返回原始令牌。 */
+const sessionDigest = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
 async function waitForOnlineRow(options, token, userName, expectedToken = '') {
   assertE2eKey(userName);
   const deadline = Date.now() + options.timeoutMs;
@@ -1401,7 +1407,7 @@ async function waitForOnlineRow(options, token, userName, expectedToken = '') {
   while (Date.now() < deadline) {
     const rows = await listAllRows(options, token, '/monitor/online/list', {userName});
     lastRows = rows.filter((row) => row.userName === userName);
-    const exact = expectedToken ? lastRows.find((row) => row.tokenId === expectedToken) : lastRows[0];
+    const exact = expectedToken ? lastRows.find((row) => row.tokenId === sessionDigest(expectedToken)) : lastRows[0];
     if (exact) return exact;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
@@ -1628,12 +1634,12 @@ async function runModuleFlow(ctx, key) {
       moduleReport.screenshots.afterCreate = await takeScreenshot(page, runDir, `${key}-after-create`);
       await verify('after-create', 'ossConfig', [data.ossConfig.key]);
       await editOssConfig(page, options, data);
-      await searchByPlaceholder(page, OSS_CONFIG_KEY_PLACEHOLDER, data.ossConfig.keyEdited, options.timeoutMs, true);
-      await verify('after-edit', 'ossConfig', [data.ossConfig.key, data.ossConfig.keyEdited]);
-      await deleteSelected(page, options, data.ossConfig.keyEdited);
-      await searchByPlaceholder(page, OSS_CONFIG_KEY_PLACEHOLDER, data.ossConfig.keyEdited, options.timeoutMs, true);
-      await waitForNoRow(page, options.client, data.ossConfig.keyEdited, options.timeoutMs);
-      await verify('after-delete', 'ossConfig', [data.ossConfig.key, data.ossConfig.keyEdited]);
+      await searchByPlaceholder(page, OSS_CONFIG_KEY_PLACEHOLDER, data.ossConfig.key, options.timeoutMs, true);
+      await verify('after-edit', 'ossConfig', [data.ossConfig.key]);
+      await deleteSelected(page, options, data.ossConfig.key);
+      await searchByPlaceholder(page, OSS_CONFIG_KEY_PLACEHOLDER, data.ossConfig.key, options.timeoutMs, true);
+      await waitForNoRow(page, options.client, data.ossConfig.key, options.timeoutMs);
+      await verify('after-delete', 'ossConfig', [data.ossConfig.key]);
     } else if (key === 'job') {
       await page.goto(`${options.frontendOrigin}/monitor/job`, {waitUntil: 'domcontentloaded', timeout: options.timeoutMs});
       await page.getByPlaceholder('请输入任务名称').first().waitFor({state: 'visible', timeout: options.timeoutMs});
@@ -1658,7 +1664,7 @@ async function runModuleFlow(ctx, key) {
       await page.goto(`${options.frontendOrigin}/monitor/online`, {waitUntil: 'domcontentloaded', timeout: options.timeoutMs});
       await page.getByPlaceholder('请输入用户名称').first().waitFor({state: 'visible', timeout: options.timeoutMs});
       await searchByPlaceholder(page, '请输入用户名称', data.onlineUser.name, options.timeoutMs, true);
-      moduleReport.screenshots.afterCreate = await takeScreenshot(page, runDir, `${key}-after-login`, [page.getByText(fixtureLogin.token,{exact:false})]);
+      moduleReport.screenshots.afterCreate = await takeScreenshot(page, runDir, `${key}-after-login`, [page.getByText(sessionDigest(fixtureLogin.token),{exact:false})]);
       await clickRowAction(page, options.client, data.onlineUser.name, 0, options.timeoutMs);
       await confirmDanger(page, options.client, options.timeoutMs);
       await waitForOnlineRowGone(options, token, data.onlineUser.name);
@@ -1800,7 +1806,7 @@ async function cleanupAll(options, token, definitions, data) {
   if (data.onlineUser?.token) {
     const result = {module: 'onlineSession', deleted: [], errors: [], skipped: []};
     try {
-      await apiRequest(options, token, 'DELETE', `/monitor/online/${encodeURIComponent(data.onlineUser.token)}`);
+      await apiRequest(options, token, 'DELETE', `/monitor/online/${sessionDigest(data.onlineUser.token)}`);
       result.deleted.push({key: data.onlineUser.name, token: 'current-run-token'});
     } catch (error) {
       result.errors.push({key: data.onlineUser.name, error: error.message || String(error)});

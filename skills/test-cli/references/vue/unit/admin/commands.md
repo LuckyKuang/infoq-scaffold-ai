@@ -32,6 +32,7 @@ cd frontend-vue
 pnpm run test:unit:coverage
 pnpm run lint:eslint
 pnpm run build:prod
+pnpm run type-check
 ```
 
 `test:unit:coverage` 同时检查覆盖率门槛，只运行部分用例时不要加 `--coverage`。构建前先从仓库根目录执行 `node tools/validate_utf8.mjs`。production 构建保持环境无关，不读取目标环境 RSA，也不内嵌 `config.js`；构建后运行 `production_config.mjs check-artifact`。完整前置与验收边界见 `docs/TESTING.md`。

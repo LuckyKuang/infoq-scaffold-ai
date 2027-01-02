@@ -25,9 +25,11 @@ const frontend = [
   {name: 'react-lint', command: 'pnpm', args: ['--dir', 'frontend-react', 'run', 'lint']},
   {name: 'react-test', command: 'pnpm', args: ['--dir', 'frontend-react', 'run', 'test']},
   {name: 'react-build', command: 'pnpm', args: ['--dir', 'frontend-react', 'run', 'build:prod']},
+  {name: 'react-types', command: 'pnpm', args: ['--dir', 'frontend-react', 'run', 'type-check']},
   {name: 'vue-lint', command: 'pnpm', args: ['--dir', 'frontend-vue', 'run', 'lint:eslint']},
   {name: 'vue-test', command: 'pnpm', args: ['--dir', 'frontend-vue', 'run', 'test:unit']},
-  {name: 'vue-build', command: 'pnpm', args: ['--dir', 'frontend-vue', 'run', 'build:prod']}
+  {name: 'vue-build', command: 'pnpm', args: ['--dir', 'frontend-vue', 'run', 'build:prod']},
+  {name: 'vue-types', command: 'pnpm', args: ['--dir', 'frontend-vue', 'run', 'type-check']}
 ];
 
 const backendCi = [

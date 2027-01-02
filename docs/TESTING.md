@@ -140,6 +140,7 @@ pnpm --dir frontend-react run test:coverage
 后端替身同时按后端清单检查每一次请求，前后端不一致时用例失败：
 
 - 接口必须存在，当前用户必须有它要求的权限（清单为 `backend/infoq-admin/src/test/resources/endpoint-access.csv`）。Vue 中新增、修改、删除和导出所需的权限必须与所点按钮的 `v-hasPermi` 一致；React 没有权限指令，各页面用 `itShowsOnlyPermitted` 列出每个权限对应的按钮和接口，逐个核对。
+- JSON 请求体不能包含后端不接受的字段（清单为同目录的 `endpoint-fields.csv`，由 `EndpointAccessTest` 用真实的解析器核对）；后端会拒绝整个请求。
 - `tests/pages/contract` 逐条核对表单与后端字段规则（`field-rules.txt`）、页面用到的权限标识和接口模块中的全部地址。后端改动规则后，这里会指出需要同步的页面；确实只由后端检查的规则在用例中逐条列明。
 
 覆盖率只说明代码被执行过，不说明用例能发现错误。修改页面或其用例后，用改坏检查核对：它逐处改动页面（去掉权限、去掉校验规则、反转判断、删除调用等，不修改源文件），再运行该页面的用例，列出没有被发现的改动。
@@ -165,7 +166,7 @@ node skills/test-cli/scripts/run_admin_e2e.mjs --client react --route-limit 3 --
 
 默认路由 smoke 会逐路由检查 `console.error` / `pageerror` 和截图证据。浏览器缺失、后端不可达、验证码种子写入失败必须显式失败，不能通过关闭 console 检查或伪造登录绕过。
 
-### 6.4 lint 与生产构建
+### 6.4 lint、生产构建与类型检查
 
 生产构建是通用的：Vue/React 不读取目标环境 RSA/env，不把 `config.js` 打进镜像。构建后检查 `production-build.json` 的运行时配置标记、固定 context path、入口完整和禁止内置配置。构建前仍需执行编码门禁；真实加密与登录在部署后由受控 `INFOQ_ENV_FILE` 渲染 `config.js` 验证，不能用测试 fixture 或仓库示例密钥替代生产凭据。
 
@@ -174,11 +175,15 @@ node tools/validate_utf8.mjs
 node deploy/bin/test-runtime-config.mjs
 pnpm --dir frontend-vue run lint:eslint
 pnpm --dir frontend-vue run build:prod
+pnpm --dir frontend-vue run type-check
 pnpm --dir frontend-react run lint
 pnpm --dir frontend-react run build:prod
+pnpm --dir frontend-react run type-check
 node tools/production_config.mjs check-artifact --dir frontend-vue/dist
 node tools/production_config.mjs check-artifact --dir frontend-react/dist
 ```
+
+`type-check` 按完整严格模式检查源码、测试和构建配置，要求零错误。Vue 的自动导入声明（`src/types/auto-imports.d.ts` 等）不入库，由构建或开发服务器生成，因此先构建再检查。
 
 Docker 排障可单独构建通用镜像，但不得把后端私钥、生产 RSA 或目标环境配置作为 ARG/ENV/secret 烘焙进去。运行时 `config.js` 由 `deploy/bin/render-runtime-config.mjs` 从受控文件生成并以只读卷挂载；部署后必须验证前端入口、登录、请求/响应加解密、会话恢复和 HTTPS。
 ### 6.5 当前自动化边界与交付证据

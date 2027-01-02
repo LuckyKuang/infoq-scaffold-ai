@@ -67,6 +67,7 @@ pnpm --dir frontend-react run test
 pnpm --dir frontend-react run test:coverage
 pnpm --dir frontend-react run lint
 pnpm --dir frontend-react run build:prod
+pnpm --dir frontend-react run type-check
 ```
 
 Vue admin：
@@ -76,6 +77,7 @@ pnpm --dir frontend-vue run test:unit
 pnpm --dir frontend-vue run test:unit:coverage
 pnpm --dir frontend-vue run lint:eslint
 pnpm --dir frontend-vue run build:prod
+pnpm --dir frontend-vue run type-check
 ```
 
 构建前执行 `node tools/validate_utf8.mjs`。production build 保持环境无关：Vue/React 只产出固定 `/vue/`、`/react/` 通用产物，不读取生产 RSA，也不内嵌 `config.js`。构建后执行 `production_config.mjs check-artifact --dir <workspace>/dist`，要求 metadata 标记 `runtimeConfig=true`、context path 正确、入口完整且未内置运行时配置。真实加密、登录和会话恢复必须在部署后用受控 `INFOQ_ENV_FILE` 渲染 `config.js` 验证；禁止把测试 fixture 或仓库示例 key 当成生产配置。Node 使用 `26.15.1`，pnpm 使用根 `packageManager` 固定版本。

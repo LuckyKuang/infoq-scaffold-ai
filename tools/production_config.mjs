@@ -210,7 +210,12 @@ export function frontendBuildConfig({command, mode, env}) {
 }
 
 export function productionBuildMetadataPlugin(metadata) {
-  return {name: 'infoq-build-metadata', generateBundle() { if (metadata) this.emitFile({type: 'asset', fileName: 'production-build.json', source: JSON.stringify(metadata, null, 2) + '\n'}); }};
+  return {
+    name: 'infoq-build-metadata',
+    // 部署期 config.js 只有生产构建才读取，也只在部署时存在；其他模式不加载，避免每次打开页面都报 404
+    transformIndexHtml: {order: 'pre', handler: (html) => (metadata ? html : html.replace(/\s*<script src="[^"]*config\.js"><\/script>/u, ''))},
+    generateBundle() { if (metadata) this.emitFile({type: 'asset', fileName: 'production-build.json', source: JSON.stringify(metadata, null, 2) + '\n'}); }
+  };
 }
 
 export function verifyFrontendArtifact(directory) {

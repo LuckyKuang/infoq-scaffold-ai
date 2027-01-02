@@ -70,8 +70,8 @@ CI 与 Release 的 backend job 在 JDK 25 setup 后运行 `node tools/setup_ci_m
 
 | 工作区 | 检查 |
 | --- | --- |
-| `frontend-vue` | `pnpm run test:unit:coverage`、`pnpm run lint:eslint`、`pnpm run build:prod` |
-| `frontend-react` | `pnpm run test:coverage`、`pnpm run lint`、`pnpm run build:prod` |
+| `frontend-vue` | `pnpm run test:unit:coverage`、`pnpm run lint:eslint`、`pnpm run build:prod`、`pnpm run type-check` |
+| `frontend-react` | `pnpm run test:coverage`、`pnpm run lint`、`pnpm run build:prod`、`pnpm run type-check` |
 
 两端的覆盖率门槛写在各自的 `vitest.config.ts`，标准与后端一致，未达标时命令失败。门槛只能提高，不能为通过而降低或增加排除项：
 
@@ -97,8 +97,8 @@ CI 通过 `pnpm/action-setup` 的 `package_json_file` 直接读取该字段。
 | 版本一致性 | `node tools/check_release_version.mjs` |
 | 文档链接 | `node tools/check_doc_links.mjs` |
 | 后端构建与单测 | 依次运行 `node tools/backend_mvn.mjs -- -B -ntp -DskipTests=false clean verify -P dev,coverage` 与 `node tools/backend_mvn.mjs -- -B -ntp -DskipTests=false clean package -P prod` |
-| Vue | `pnpm --dir frontend-vue run test:unit:coverage && pnpm --dir frontend-vue run lint:eslint && pnpm --dir frontend-vue run build:prod` |
-| React | `pnpm --dir frontend-react run test:coverage && pnpm --dir frontend-react run lint && pnpm --dir frontend-react run build:prod` |
+| Vue | `pnpm --dir frontend-vue run test:unit:coverage && pnpm --dir frontend-vue run lint:eslint && pnpm --dir frontend-vue run build:prod && pnpm --dir frontend-vue run type-check` |
+| React | `pnpm --dir frontend-react run test:coverage && pnpm --dir frontend-react run lint && pnpm --dir frontend-react run build:prod && pnpm --dir frontend-react run type-check` |
 
 `Makefile` 的 `test-docs` 覆盖上表的 UTF-8、README、版本与文档链接检查，并追加 `shortcut:` 欠账台账（`node tools/check_shortcut_debt.mjs --strict`）；`test-backend` 只跑单测，不包含 CI 的 clean/package，`test-vue`、`test-react` 覆盖各端 lint/test/build。本地 production build 输出通用产物，不要求前端构建凭据；真实登录与加密必须在部署后通过运行时 `config.js` 验证。常规 PR CI 不执行部署，手动 Linux workflow 执行隔离实机验收。
 
