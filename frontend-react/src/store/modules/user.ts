@@ -170,10 +170,10 @@ export const useUserStore = create<UserState>((set, get) => ({
         clearBrowserSessionCsrf();
         set({ sessionState: 'failed', sessionError: (error as Error).message });
         throw error;
-      } finally {
-        if (bootstrapRequest === pending) bootstrapRequest = undefined;
       }
-    })();
+    })().finally(() => {
+      if (bootstrapRequest === pending) bootstrapRequest = undefined;
+    });
     bootstrapRequest = pending;
     return pending;
   },

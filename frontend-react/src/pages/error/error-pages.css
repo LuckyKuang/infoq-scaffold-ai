@@ -23,20 +23,20 @@
   font-size: 60px;
   font-weight: 700;
   line-height: 1.1;
-  color: #484848;
+  color: var(--iq-content);
 }
 
 .error-401-subtitle {
   margin: 0 0 12px;
   font-size: 30px;
   font-weight: 600;
-  color: #484848;
+  color: var(--iq-content);
 }
 
 .error-401-desc {
   margin: 0 0 24px;
   font-size: 14px;
-  color: #606266;
+  color: var(--iq-content-secondary);
 }
 
 .error-401-links {
@@ -130,7 +130,7 @@
   font-size: 20px;
   font-weight: 700;
   line-height: 24px;
-  color: #222;
+  color: var(--iq-content);
   opacity: 0;
   animation: error404-slide-up 0.5s forwards 0.1s;
 }

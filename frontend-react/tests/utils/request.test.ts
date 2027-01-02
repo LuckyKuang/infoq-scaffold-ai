@@ -33,7 +33,7 @@ describe('utils/request', () => {
   });
 
   it('handles success response', async () => {
-    let capturedConfig: InternalAxiosRequestConfig | null = null;
+    let capturedConfig!: InternalAxiosRequestConfig;
     (service.defaults as { adapter: unknown }).adapter = async (config: InternalAxiosRequestConfig) =>
       createResponse((capturedConfig = config), {
         code: 200,
@@ -45,7 +45,7 @@ describe('utils/request', () => {
     const res = (await service.get('/demo', { params: { a: 1 } })) as { code: number; data: { ok: boolean } };
     expect(res.code).toBe(200);
     expect(res.data.ok).toBe(true);
-    expect(capturedConfig?.headers.clientid).toBe('test-client');
+    expect(capturedConfig.headers.clientid).toBe('test-client');
   });
 
   it('blocks an identical post within 500ms without persisting the body to sessionStorage', async () => {
@@ -82,7 +82,7 @@ describe('utils/request', () => {
   });
 
   it('rejects malformed api and pagination responses', async () => {
-    const msgErrorSpy = vi.spyOn(modal, 'msgError').mockImplementation(() => undefined as ReturnType<typeof modal.msgError>);
+    const msgErrorSpy = vi.spyOn(modal, 'msgError').mockImplementation(() => undefined as never);
 
     (service.defaults as { adapter: unknown }).adapter = async (config: InternalAxiosRequestConfig) =>
       createResponse(config, {
@@ -144,7 +144,7 @@ describe('utils/request', () => {
 
   it.each(['business', 'http'])('rejects an old request late %s 401 without invalidating the newer login', async (kind) => {
     const confirmSpy = vi.spyOn(modal, 'confirm');
-    vi.spyOn(modal, 'msgError').mockImplementation(() => undefined as ReturnType<typeof modal.msgError>);
+    vi.spyOn(modal, 'msgError').mockImplementation(() => undefined as never);
     let finish!: () => void;
     setToken('old-token');
     service.defaults.adapter = (config) =>
@@ -181,7 +181,7 @@ describe('utils/request', () => {
   });
 
   it('invalidates a current bearer on an HTTP 401', async () => {
-    vi.spyOn(modal, 'msgError').mockImplementation(() => undefined as ReturnType<typeof modal.msgError>);
+    vi.spyOn(modal, 'msgError').mockImplementation(() => undefined as never);
     setToken('current-token');
     service.defaults.adapter = async (config) => {
       throw new AxiosError('Request failed with status code 401', 'ERR_BAD_REQUEST', config, undefined, {
@@ -249,7 +249,7 @@ describe('utils/request', () => {
   });
 
   it('encrypts payload when header requires encryption', async () => {
-    let capturedConfig: InternalAxiosRequestConfig | null = null;
+    let capturedConfig!: InternalAxiosRequestConfig;
 
     (service.defaults as { adapter: unknown }).adapter = async (config: InternalAxiosRequestConfig) => {
       capturedConfig = config;
@@ -270,8 +270,8 @@ describe('utils/request', () => {
     );
 
     expect(capturedConfig).toBeTruthy();
-    expect(capturedConfig?.headers['encrypt-key']).toBeTruthy();
-    expect(typeof capturedConfig?.data).toBe('string');
+    expect(capturedConfig.headers['encrypt-key']).toBeTruthy();
+    expect(typeof capturedConfig.data).toBe('string');
   });
 
   it.each(['/auth/login', '/auth/oauth/ticket'])('does not persist credential request data for %s', async (url) => {
@@ -299,7 +299,7 @@ describe('utils/request', () => {
   it('downloads via authenticated GET blob request when method is get', async () => {
     const saveAsSpy = vi.spyOn(FileSaver, 'saveAs').mockImplementation(() => undefined);
     setToken('download-token');
-    let capturedConfig: InternalAxiosRequestConfig | null = null;
+    let capturedConfig!: InternalAxiosRequestConfig;
     (service.defaults as { adapter: unknown }).adapter = async (config: InternalAxiosRequestConfig) => {
       capturedConfig = config;
       return createResponse(config, new Blob(['hello'], { type: 'application/octet-stream' }));
@@ -316,7 +316,7 @@ describe('utils/request', () => {
   });
 
   it('reports download error for json blob', async () => {
-    const msgErrorSpy = vi.spyOn(modal, 'msgError').mockImplementation(() => undefined as ReturnType<typeof modal.msgError>);
+    const msgErrorSpy = vi.spyOn(modal, 'msgError').mockImplementation(() => undefined as never);
 
     (service.defaults as { adapter: unknown }).adapter = async (config: InternalAxiosRequestConfig) =>
       createResponse(config, new Blob([JSON.stringify({ code: 500, msg: 'fail' })], { type: 'application/json' }));

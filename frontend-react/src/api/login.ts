@@ -68,7 +68,7 @@ export function exchangeOAuthTicket(data: OAuthTicketData) {
 }
 
 // 注册方法
-export function register(data: RegisterForm) {
+export function register(data: Omit<RegisterForm, 'confirmPassword'>) {
   const params = {
     ...data,
     clientId: clientId,
@@ -112,7 +112,7 @@ export function checkInviteCode(inviteCode: string) {
   });
 }
 
-export function forgotPassword(data: ForgotPasswordForm) {
+export function forgotPassword(data: Pick<ForgotPasswordForm, 'email' | 'emailCode' | 'newPassword'>) {
   return request<ApiResult>({
     url: '/auth/forgot-password',
     headers: {

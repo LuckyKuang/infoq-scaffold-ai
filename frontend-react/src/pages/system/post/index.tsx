@@ -45,7 +45,10 @@ const toTreeData = (nodes: DeptTreeVO[]): DataNode[] =>
     children: node.children?.length ? toTreeData(node.children) : undefined
   }));
 
-const toSelectTree = (nodes: DeptTreeVO[]) =>
+/** 树形下拉框的一项 */
+type SelectNode = { value: string | number; title: string; children?: SelectNode[] };
+
+const toSelectTree = (nodes: DeptTreeVO[]): SelectNode[] =>
   nodes.map((node) => ({
     value: node.id,
     title: node.label,

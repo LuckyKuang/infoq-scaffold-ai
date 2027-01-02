@@ -90,10 +90,10 @@ export default function ForgotPasswordPage() {
     }
   };
 
-  const onFinish = async (values: ForgotPasswordForm) => {
+  const onFinish = async ({ email, emailCode, newPassword }: ForgotPasswordForm) => {
     setLoading(true);
     try {
-      await forgotPassword(values);
+      await forgotPassword({ email, emailCode, newPassword });
       message.success(t('forgotPassword.success'));
       navigate('/login');
     } catch {

@@ -14,14 +14,10 @@ if (process.env.PAGE_MUTANT) {
   afterEach(({ task }) => void (failed ||= task.result?.state === 'fail'));
 }
 
-/** Ant Design 的 AutoComplete 读取自定义输入框的 ref，React 19 会提示，与项目代码无关。 */
-const THIRD_PARTY = 'Accessing element.ref was removed in React 19';
-
 /** React、Ant Design 和 jsdom 都通过控制台报告用法错误。 */
 const record = (...args: unknown[]) => {
   const [format, ...values] = args.map((item) => (item instanceof Error ? item.message : String(item)));
   const text = values.reduce((message, value) => message.replace(/%[sodO]/, value), format);
-  if (text.startsWith(THIRD_PARTY)) return;
   // 页面出错时由 ErrorBoundary 记录，用例会直接看到错误页
   warnings.push(text.split('\n')[0].slice(0, 300));
 };

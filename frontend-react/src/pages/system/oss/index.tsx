@@ -141,6 +141,7 @@ export default function OssPage() {
       key: 'action',
       width: 160,
       align: 'center',
+      fixed: 'right',
       render: (_, record) => (
         <Space size={4}>
           {auth.hasPermiOr(['system:oss:download']) && (

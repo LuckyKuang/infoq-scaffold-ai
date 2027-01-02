@@ -159,6 +159,7 @@ export default function InvitePage() {
       key: 'action',
       width: 140,
       align: 'center',
+      fixed: 'right',
       render: (_, record) => (
         <Space size={4}>
           {auth.hasPermiOr(['system:invite:edit']) && (

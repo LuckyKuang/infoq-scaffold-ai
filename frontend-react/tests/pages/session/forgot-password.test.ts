@@ -63,10 +63,7 @@ describe('找回密码页', () => {
     expect(call.body).toEqual({
       email: 'me@example.com',
       emailCode: '123456',
-      newPassword: 'Passw0rd!',
-      confirmPassword: 'Passw0rd!',
-      code: '8',
-      uuid: 'uuid-1'
+      newPassword: 'Passw0rd!'
     });
     expect(messages()).toEqual(['密码重置成功，请使用新密码登录']);
     expect(currentPath()).toBe('/login');
@@ -112,7 +109,8 @@ describe('找回密码页', () => {
     await screen.click('重置密码');
 
     expect(backend.calls('POST /auth/email/code')).toHaveLength(1);
-    expect(backend.last('POST /auth/forgot-password').body).not.toHaveProperty('code');
+    expect(backend.last('POST /auth/email/code').body).toEqual({ email: 'me@example.com', scene: 'forgot_password', code: '' });
+    expect(backend.calls('POST /auth/forgot-password')).toHaveLength(1);
     expect(backend.calls('GET /auth/code')).toHaveLength(1);
   });
 

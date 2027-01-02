@@ -120,11 +120,11 @@ export default function RegisterPage() {
     }
   };
 
-  const onFinish = async (values: RegisterForm) => {
+  const onFinish = async ({ email, emailCode, inviteCode, username, password, code, uuid }: RegisterForm) => {
     setLoading(true);
     try {
-      await registerApi(values);
-      message.success(t('register.registerSuccess', { username: values.username }));
+      await registerApi({ email, emailCode, inviteCode, username, password, code, uuid });
+      message.success(t('register.registerSuccess', { username }));
       navigate('/login');
     } catch {
       if (captchaEnabled) {

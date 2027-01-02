@@ -8,24 +8,46 @@ import { navigations } from '../../support/browser';
 import { expectSavesOnce } from '../../support/form';
 import { confirm, confirmation, dismiss, messages, Screen, settle } from '../../support/screen';
 
+// 图片读取完成、裁剪组件能给出选定区域之后，才可以提交
+const cropping = vi.hoisted(() => ({ ready: true }));
+
 // 裁剪组件依赖真实的图片尺寸，这里只替换它；页面负责按选定区域裁剪并上传
 vi.mock('react-easy-crop', async () => {
   const { createElement, useEffect, useRef } = await import('react');
   return {
-    default: function Cropper({ image, zoom, rotation, onCropComplete }: Record<string, any>) {
+    default: function Cropper({ image, crop, zoom, rotation, onCropChange, onZoomChange, onRotationChange, onCropComplete }: Record<string, any>) {
       const complete = useRef(onCropComplete);
       complete.current = onCropComplete;
-      useEffect(() => complete.current({}, { x: 10, y: 20, width: 120, height: 120 }), [image, zoom, rotation]);
-      return createElement('div', { className: 'cropper', 'data-image': image }, `缩放 ${Number(zoom.toFixed(1))} 旋转 ${rotation}`);
+      useEffect(() => {
+        if (cropping.ready) complete.current({}, { x: 10, y: 20, width: 120, height: 120 });
+      }, [image, zoom, rotation]);
+      return createElement(
+        'div',
+        {
+          className: 'cropper',
+          'data-image': image,
+          'data-position': `${crop.x},${crop.y}`,
+          // 真实组件支持拖动、滚轮缩放和双指旋转
+          onMouseDown: () => onCropChange({ x: 30, y: 40 }),
+          onWheel: () => onZoomChange(2),
+          onTouchMove: () => onRotationChange(45)
+        },
+        `缩放 ${Number(zoom.toFixed(1))} 旋转 ${rotation}`
+      );
     }
   };
 });
-/** 可以读取的图片；地址中含“损坏”的读取失败。 */
+/** 可以读取的图片；地址中含 broken 的读取失败。 */
 class LoadedImage extends EventTarget {
   width = 400;
   height = 300;
-  setAttribute() {}
+  url = '';
+  attributes: Record<string, string> = {};
+  setAttribute(name: string, value: string) {
+    this.attributes[name] = value;
+  }
   set src(url: string) {
+    this.url = url;
     queueMicrotask(() => this.dispatchEvent(new Event(url.includes('broken') ? 'error' : 'load')));
   }
 }
@@ -138,7 +160,7 @@ describe('个人中心', () => {
 
       await screen.click('保存');
 
-      expect(backend.last('PUT /system/user/profile').body).toMatchObject({
+      expect(backend.last('PUT /system/user/profile').body).toEqual({
         nickName: '汤米',
         phonenumber: '13900139000',
         email: 'tommy@example.com',
@@ -396,16 +418,26 @@ describe('个人中心', () => {
     let blob: Blob | null;
     beforeEach(() => {
       drawn.length = 0;
+      cropping.ready = true;
+      let source: LoadedImage;
       blob = new Blob(['裁剪结果'], { type: 'image/png' });
       vi.stubGlobal('Image', LoadedImage);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
         () =>
           ({
-            translate() {},
-            drawImage() {},
+            translate: (x: number, y: number) => void drawn.push(`移动 ${Math.round(x)},${Math.round(y)}`),
             rotate: (angle: number) => void drawn.push(`旋转 ${Math.round((angle * 180) / Math.PI)}`),
-            getImageData: (...area: number[]) => void drawn.push(`截取 ${area}`),
-            putImageData() {}
+            drawImage(image: LoadedImage) {
+              source = image;
+              drawn.push('画出图片');
+            },
+            getImageData(...area: number[]) {
+              // 与浏览器一致：没有声明跨域读取的外部图片，不能取出像素
+              if (source.url.startsWith('https:') && source.attributes.crossOrigin !== 'anonymous') throw new Error('SecurityError');
+              drawn.push(`截取 ${area}`);
+              return '选定区域';
+            },
+            putImageData: (area: string) => void drawn.push(`放入${area}`)
           }) as never
       );
       vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (this: HTMLCanvasElement, done) {
@@ -423,6 +455,7 @@ describe('个人中心', () => {
     const shownAvatar = (screen: Screen) => screen.find('.user-avatar-head img')?.getAttribute('src');
 
     it('选择图片、调整并上传裁剪结果，立即更新头像', async () => {
+      serveAvatar('/avatar/old.png');
       backend.on(AVATAR, () => {
         backend.on('GET /system/user/profile', ok({ user: { ...user, avatar: '/avatar/new.png' }, roleGroup: '', postGroup: '' }));
         return ok({ imgUrl: '/avatar/new.png' });
@@ -438,13 +471,35 @@ describe('个人中心', () => {
       drawn.length = 0;
       await dialog.click('提交');
 
-      expect(drawn).toEqual(['旋转 90', '截取 10,20,120,120', '输出 120x120']);
+      // 400×300 的图片绕中心转 90 度后占 300×400
+      expect(drawn).toEqual(['移动 150,200', '旋转 90', '移动 -200,-150', '画出图片', '截取 10,20,120,120', '放入选定区域', '输出 120x120']);
       const file = backend.last(AVATAR).body.get('avatarfile') as File;
       expect([file.name, await file.text()]).toEqual(['照片.png', '裁剪结果']);
       expect(messages()).toEqual(['修改成功']);
       expect(useUserStore.getState().avatar).toBe('/avatar/new.png');
       expect(screen.hasDialog()).toBe(false);
       expect(shownAvatar(screen)).toBe('/avatar/new.png');
+    });
+
+    it('可以在图片上拖动、缩放和旋转；换一张图片后从头开始', async () => {
+      serveAvatar('/avatar/old.png');
+      const { dialog } = await openCropper();
+      const state = () => [cropper().getAttribute('data-position'), cropper().textContent];
+      for (const type of ['mousedown', 'wheel', 'touchmove']) cropper().dispatchEvent(new Event(type, { bubbles: true }));
+      await settle();
+      expect(state()).toEqual(['30,40', '缩放 2 旋转 45']);
+
+      await dialog.chooseFile(image());
+
+      await vi.waitFor(() => expect(cropper().getAttribute('data-image')).toMatch(/^data:/));
+      expect(state()).toEqual(['0,0', '缩放 1 旋转 0']);
+    });
+
+    it('上传期间不能重复提交，网络中断后可以重试', async () => {
+      serveAvatar('/avatar/old.png');
+      const { dialog } = await openCropper();
+
+      await expectSavesOnce(dialog, AVATAR, '提交');
     });
 
     it('可以用回车键打开，其他按键不响应', async () => {
@@ -483,6 +538,48 @@ describe('个人中心', () => {
       expect(dialog.find('img[alt="avatar preview"]').getAttribute('src')).toBe(created.mock.results[0].value);
     });
 
+    it('存放在其他域名的头像也可以裁剪；重新打开后不沿用上次选择的文件名', async () => {
+      serveAvatar('https://cdn.example.com/old.png');
+      backend.on(AVATAR, ok({ imgUrl: '/avatar/new.png' }));
+      const first = await openCropper();
+      await first.dialog.chooseFile(image());
+      await vi.waitFor(() => expect(cropper().getAttribute('data-image')).toMatch(/^data:/));
+      await first.dialog.close();
+
+      await first.screen.click('点击上传头像');
+      await first.screen.dialog().click('提交');
+
+      expect(messages()).toEqual(['修改成功']);
+      expect((backend.last(AVATAR).body.get('avatarfile') as File).name).toBe('avatar.png');
+    });
+
+    it('换一张图片后，确定裁剪区域之前不能提交，也不再显示上一张的预览', async () => {
+      serveAvatar('/avatar/old.png');
+      const { dialog } = await openCropper();
+      expect(dialog.isDisabled('提交')).toBe(false);
+
+      cropping.ready = false;
+      await dialog.chooseFile(image());
+
+      await vi.waitFor(() => expect(cropper().getAttribute('data-image')).toMatch(/^data:/));
+      expect(dialog.isDisabled('提交')).toBe(true);
+      expect(dialog.find('img[alt="avatar preview"]').getAttribute('src')).toMatch(/^data:/);
+    });
+
+    it('关闭后释放预览图片占用的内存', async () => {
+      const created = vi.spyOn(URL, 'createObjectURL');
+      const released = vi.spyOn(URL, 'revokeObjectURL');
+      serveAvatar('/avatar/old.png');
+      const { dialog } = await openCropper();
+      await dialog.click('向右旋转');
+      const previews = created.mock.results.map((result) => result.value);
+      expect(previews.length).toBeGreaterThan(1);
+
+      await dialog.close();
+
+      expect(released.mock.calls.flat()).toEqual(expect.arrayContaining(previews));
+    });
+
     it('缩放在 1 到 3 倍之间', async () => {
       serveAvatar('/avatar/old.png');
       const { dialog } = await openCropper();
@@ -508,6 +605,7 @@ describe('个人中心', () => {
     it('没有头像时必须先选择图片；在个人中心直接选择图片会打开裁剪', async () => {
       const { screen, dialog } = await openCropper();
       expect(dialog.isDisabled('提交')).toBe(true);
+      expect(dialog.find('img[alt="avatar preview"]')).toBeUndefined();
       await dialog.close();
 
       await screen.chooseFile(image());

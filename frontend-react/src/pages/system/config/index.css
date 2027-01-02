@@ -101,7 +101,7 @@
 }
 
 .config-center-card {
-  border-color: #ebeef5;
+  border-color: var(--iq-border);
 }
 
 .config-setting-row.ant-card .ant-card-body {
@@ -134,7 +134,7 @@
 
 .config-card-key {
   margin-top: 6px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--iq-content-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
   word-break: break-all;
@@ -142,7 +142,7 @@
 
 .config-card-desc {
   margin-top: 6px;
-  color: rgba(0, 0, 0, 0.62);
+  color: var(--iq-content-secondary);
   font-size: 14px;
   line-height: 1.6;
 }
@@ -197,23 +197,23 @@
   justify-content: flex-end;
 }
 
-html[data-theme-mode="dark"] .config-center-card.ant-card {
+html[data-theme-mode='dark'] .config-center-card.ant-card {
   border-color: rgba(255, 255, 255, 0.1);
 }
 
-html[data-theme-mode="dark"] .config-card-key {
+html[data-theme-mode='dark'] .config-card-key {
   color: rgba(255, 255, 255, 0.45);
 }
 
-html[data-theme-mode="dark"] .config-card-desc {
+html[data-theme-mode='dark'] .config-card-desc {
   color: rgba(255, 255, 255, 0.68);
 }
 
-html[data-theme-mode="dark"] .config-card-warning {
+html[data-theme-mode='dark'] .config-card-warning {
   color: #faad14;
 }
 
-html[data-theme-mode="dark"] .config-card-footer {
+html[data-theme-mode='dark'] .config-card-footer {
   border-top-color: rgba(255, 255, 255, 0.08);
 }
 

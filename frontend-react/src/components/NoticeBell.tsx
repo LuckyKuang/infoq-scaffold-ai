@@ -53,7 +53,7 @@ export default function NoticeBell() {
       </div>
       <div style={{ height: 300, overflow: 'auto', fontSize: 13 }}>
         {notices.length > 0 ? (
-          notices.slice(0, 10).map((item, index) => (
+          notices.slice(0, 10).map((item) => (
             <div
               key={item.messageId}
               onClick={() => void markRead(item.messageId)}
@@ -66,8 +66,7 @@ export default function NoticeBell() {
               role="button"
               tabIndex={0}
               style={{
-                paddingTop: 12,
-                paddingBottom: index === notices.slice(0, 10).length - 1 ? 12 : 0,
+                marginBlock: 12,
                 display: 'flex',
                 gap: 12,
                 cursor: 'pointer'

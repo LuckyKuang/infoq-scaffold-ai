@@ -61,7 +61,7 @@ const defaultPageSize = 5;
 
 export default function ConfigPage() {
   const [panel, setPanel] = useState<ConfigPanel>(initialPanel);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [activeGroupKey, setActiveGroupKey] = useState('all');
   const [savingKeys, setSavingKeys] = useState<Record<string, boolean>>({});
   /** 正在编辑的文本，没有记录表示不在编辑。 */
@@ -424,23 +424,22 @@ export default function ConfigPage() {
           <Spin spinning={loading} classNames={{ root: 'config-list-spin' }}>
             <div className="config-list-scroll">
               <div className="config-group-list">
-                {filteredItemTotal === 0 ? (
+                {!loading && filteredItemTotal === 0 && (
                   <Card>
                     <Empty description="没有匹配的配置项" />
                   </Card>
-                ) : (
-                  pagedGroups.map((group: ConfigPanelGroup) => (
-                    <section key={group.groupKey} className="config-group-section">
-                      <div className="config-section-title">
-                        <Text strong className="config-section-heading">
-                          {group.groupName}
-                        </Text>
-                        <Text type="secondary">{group.items.length} 项配置</Text>
-                      </div>
-                      <div className="config-card-list">{group.items.map(renderConfigCard)}</div>
-                    </section>
-                  ))
                 )}
+                {pagedGroups.map((group: ConfigPanelGroup) => (
+                  <section key={group.groupKey} className="config-group-section">
+                    <div className="config-section-title">
+                      <Text strong className="config-section-heading">
+                        {group.groupName}
+                      </Text>
+                      <Text type="secondary">{group.items.length} 项配置</Text>
+                    </div>
+                    <div className="config-card-list">{group.items.map(renderConfigCard)}</div>
+                  </section>
+                ))}
               </div>
             </div>
           </Spin>

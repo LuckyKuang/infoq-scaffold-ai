@@ -2,6 +2,7 @@ import { type ComponentType, lazy, type LazyExoticComponent } from 'react';
 
 const NotFoundPage = lazy(() => import('@/pages/error/404'));
 
+/** 菜单可以使用的页面。弹窗和页面中的片段不能单独打开，不在此列。 */
 const componentMap: Record<string, LazyExoticComponent<ComponentType>> = {
   'index': lazy(() => import('@/pages/index')),
   'monitor/cache/index': lazy(() => import('@/pages/monitor/cache/index')),
@@ -11,7 +12,6 @@ const componentMap: Record<string, LazyExoticComponent<ComponentType>> = {
   'monitor/loginInfo/index': lazy(() => import('@/pages/monitor/loginInfo/index')),
   'monitor/online/index': lazy(() => import('@/pages/monitor/online/index')),
   'monitor/operLog/index': lazy(() => import('@/pages/monitor/operLog/index')),
-  'monitor/operLog/oper-info-dialog': lazy(() => import('@/pages/monitor/operLog/oper-info-dialog')),
   'monitor/server/index': lazy(() => import('@/pages/monitor/server/index')),
   'system/client/index': lazy(() => import('@/pages/system/client/index')),
   'system/config/index': lazy(() => import('@/pages/system/config/index')),
@@ -26,14 +26,9 @@ const componentMap: Record<string, LazyExoticComponent<ComponentType>> = {
   'system/post/index': lazy(() => import('@/pages/system/post/index')),
   'system/role/authUser': lazy(() => import('@/pages/system/role/authUser')),
   'system/role/index': lazy(() => import('@/pages/system/role/index')),
-  'system/role/selectUser': lazy(() => import('@/pages/system/role/selectUser')),
   'system/user/authRole': lazy(() => import('@/pages/system/user/authRole')),
   'system/user/index': lazy(() => import('@/pages/system/user/index')),
-  'system/user/profile/index': lazy(() => import('@/pages/system/user/profile/index')),
-  'system/user/profile/onlineDevice': lazy(() => import('@/pages/system/user/profile/onlineDevice')),
-  'system/user/profile/resetPwd': lazy(() => import('@/pages/system/user/profile/resetPwd')),
-  'system/user/profile/userAvatar': lazy(() => import('@/pages/system/user/profile/userAvatar')),
-  'system/user/profile/userInfo': lazy(() => import('@/pages/system/user/profile/userInfo'))
+  'system/user/profile/index': lazy(() => import('@/pages/system/user/profile/index'))
 };
 
 export const resolvePageComponent = (component?: string) => {

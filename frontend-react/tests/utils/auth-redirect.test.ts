@@ -25,10 +25,38 @@ describe('safe authentication redirects', () => {
   });
 
   it.each([
-    '', ' ', ' /index', '/index ', '/index%20', '/index%EF%BB%BF', 'https://evil.test', '//evil.test', '%2F%2Fevil.test', '/%2fevil.test',
-    '/%252fevil.test', '/%5cevil.test', '/\\evil.test', '/path\nnext', '/path%0dnext', '/path%250anext',
-    '/path%7fnext', '/path%C2%85next', '/path%zz', '/path%', '/path%c0%af', '/path\uFFFD', '/../outside', '/a/../outside',
-    '/%2e%2e/outside', '/a/%252e%252e/outside', '/a%3F/%2e%2e/%2e%2e/outside', '/a%23/%252e%252e/outside', '/a//other', ['/index', '/user/profile'], {}, 1
+    '',
+    ' ',
+    ' /index',
+    '/index ',
+    '/index%20',
+    '/index%EF%BB%BF',
+    'https://evil.test',
+    '//evil.test',
+    '%2F%2Fevil.test',
+    '/%2fevil.test',
+    '/%252fevil.test',
+    '/%5cevil.test',
+    '/\\evil.test',
+    '/path\nnext',
+    '/path%0dnext',
+    '/path%250anext',
+    '/path%7fnext',
+    '/path%C2%85next',
+    '/path%zz',
+    '/path%',
+    '/path%c0%af',
+    '/path\uFFFD',
+    '/../outside',
+    '/a/../outside',
+    '/%2e%2e/outside',
+    '/a/%252e%252e/outside',
+    '/a%3F/%2e%2e/%2e%2e/outside',
+    '/a%23/%252e%252e/outside',
+    '/a//other',
+    ['/index', '/user/profile'],
+    {},
+    1
   ])('rejects invalid or ambiguous redirect %j', (target) => {
     expect(() => requireSafeRedirect(target)).toThrow('Invalid internal redirect');
   });

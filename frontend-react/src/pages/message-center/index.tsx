@@ -2,6 +2,7 @@ import { Button, Card, Empty, Flex, Popconfirm, Spin, Tag, Typography } from 'an
 import { CheckOutlined, DeleteOutlined } from '@ant-design/icons';
 import { useEffect } from 'react';
 import { useNoticeStore } from '@/store/modules/notice';
+import { messageText } from '@/utils/message';
 import './index.css';
 
 const levelColor: Record<string, string> = {
@@ -41,7 +42,7 @@ export default function MessageCenterPage() {
                 <Typography.Text strong={!item.readTime}>{item.title}</Typography.Text>
                 <Tag color={levelColor[item.messageLevel]}>{item.messageLevel}</Tag>
               </Flex>
-              <div className="message-body">{item.content}</div>
+              <div className="message-body">{messageText(item)}</div>
               <Typography.Text type="secondary">{item.createTime}</Typography.Text>
             </div>
             {!item.readTime && (

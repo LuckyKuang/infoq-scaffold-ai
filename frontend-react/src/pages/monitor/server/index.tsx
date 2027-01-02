@@ -15,16 +15,16 @@ const tableStyle: React.CSSProperties = {
 const labelCellStyle: React.CSSProperties = {
   width: '25%',
   padding: '10px 12px',
-  border: '1px solid #f0f0f0',
-  background: '#fafafa',
-  color: 'rgba(0, 0, 0, 0.65)',
+  border: '1px solid var(--iq-border)',
+  background: 'var(--table-header-bg)',
+  color: 'var(--table-header-text)',
   fontWeight: 600,
   verticalAlign: 'top'
 };
 
 const valueCellStyle: React.CSSProperties = {
   padding: '10px 12px',
-  border: '1px solid #f0f0f0',
+  border: '1px solid var(--iq-border)',
   verticalAlign: 'top',
   wordBreak: 'break-all'
 };
@@ -44,7 +44,7 @@ const formatPercent = (value: number) => `${value.toFixed(2)}%`;
 /** 使用率，达到 80% 时突出显示。 */
 const usage = (value: number) => (
   <Space orientation="vertical" size={4} style={{ width: '100%' }}>
-    <div style={{ color: value >= 80 ? '#cf1322' : undefined }}>{formatPercent(value)}</div>
+    <div style={{ color: value >= 80 ? 'var(--iq-danger)' : undefined }}>{formatPercent(value)}</div>
     <Progress percent={value} status={value >= 80 ? 'exception' : 'success'} size="small" />
   </Space>
 );

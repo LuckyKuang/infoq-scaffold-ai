@@ -10,7 +10,7 @@ import { messages, settle } from '../../support/screen';
 
 const cells = (row: Element) => [...row.querySelectorAll('th, td')].map((cell) => cell.textContent!.replace(/\s+/g, ' ').trim());
 /** 每张卡片的标题，以及其中表格的全部文字。 */
-const cards = () =>
+const cards = (): Record<string, string[][]> =>
   Object.fromEntries(
     [...document.querySelectorAll('.ant-card')].map((card) => [
       card.querySelector('.ant-card-head-title')?.textContent!.trim(),
@@ -19,7 +19,7 @@ const cards = () =>
   );
 const danger = () =>
   [...document.querySelectorAll<HTMLElement>('[style*="color"]')]
-    .filter((element) => element.style.color === 'rgb(207, 19, 34)')
+    .filter((element) => element.style.color === 'var(--iq-danger)')
     .map((element) => element.textContent);
 /** 返回应答，并记录请求期间是否显示了加载提示。 */
 const replyAfter = (reply: unknown, text: string) => {
@@ -304,7 +304,13 @@ describe('缓存监控', () => {
 
     const series = [commands, memory].map((chart) => (chart.getOption() as { series: any[] }).series[0]);
     expect(series[0]).toMatchObject({ type: 'pie', name: '命令', data: commandStats });
-    expect(series[1]).toMatchObject({ type: 'gauge', detail: { formatter: '123.45M' }, data: [{ value: 123.45, name: '内存消耗' }] });
+    expect(series[1]).toMatchObject({
+      type: 'gauge',
+      axisLabel: { color: 'inherit' },
+      title: { color: 'inherit' },
+      detail: { color: 'inherit', formatter: '123.45M' },
+      data: [{ value: 123.45, name: '内存消耗' }]
+    });
     expect(memory.getOption().tooltip).toMatchObject([{ formatter: '{b} <br/>{a} : 123.45M' }]);
 
     resizeTo(canvases()[0], 800, 420);

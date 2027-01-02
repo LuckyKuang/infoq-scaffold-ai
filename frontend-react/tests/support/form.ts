@@ -103,15 +103,15 @@ export const expectPageKept = async (screen: Screen, route: string, search: (scr
 };
 
 /** 保存期间不能重复提交；网络中断后对话框还在，可以再次保存。 */
-export const expectSavesOnce = async (form: Screen, route: string) => {
+export const expectSavesOnce = async (form: Screen, route: string, button = '确定') => {
   let saving: unknown;
   backend.on(route, async () => {
     saving = await appears(() => form.find('.ant-btn-loading'));
     return offline();
   });
-  await form.click('确定');
+  await form.click(button);
   expect(saving).toBe(true);
-  expect(form.isDisabled('确定')).toBe(false);
+  expect(form.isDisabled(button)).toBe(false);
 };
 
 /** 选择的条件可以清空，清空后不再按它查询；filters 为“条件名称 → [选项, 参数名]”。 */

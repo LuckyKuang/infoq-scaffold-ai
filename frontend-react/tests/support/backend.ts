@@ -19,7 +19,7 @@ export interface Call {
   params: Record<string, string>;
 }
 
-export type Reply = unknown | ((call: Call) => unknown);
+export type Reply = ((call: Call) => unknown) | object | string | null;
 
 export const ok = (data?: unknown) => ({ code: 200, msg: '操作成功', data });
 export const page = (rows: unknown[], total = rows.length) => ({ code: 200, msg: '查询成功', rows, total });
@@ -42,14 +42,22 @@ class ReplyWithHeaders {
   ) {}
 }
 
+const inventory = (name: string) =>
+  readFileSync(`../backend/infoq-admin/src/test/resources/${name}.csv`, 'utf8')
+    .split(/\r?\n/)
+    .filter((line) => line && !line.startsWith('#'));
+/** 每个接口的 JSON 请求体接受的字段；后端拒绝其他字段。由后端的 EndpointAccessTest 保证与实现一致。 */
+const accepted = new Map(
+  inventory('endpoint-fields').map((line) => {
+    const [method, path, fields] = line.split(',');
+    return [`${method} ${path}`, fields.split(' ')];
+  })
+);
 /** 后端的接口清单：方法、地址和访问条件；由后端的 EndpointAccessTest 保证与实现一致。 */
-export const endpoints = readFileSync('../backend/infoq-admin/src/test/resources/endpoint-access.csv', 'utf8')
-  .split(/\r?\n/)
-  .filter((line) => line && !line.startsWith('#'))
-  .map((line) => {
-    const [method, path, access, permission] = line.split(',');
-    return { method, path, access, permission, pattern: new RegExp(`^${path.replace(/\{\w+\}/g, '[^/]+')}$`) };
-  });
+export const endpoints = inventory('endpoint-access').map((line) => {
+  const [method, path, access, permission] = line.split(',');
+  return { method, path, access, permission, pattern: new RegExp(`^${path.replace(/\{\w+\}/g, '[^/]+')}$`) };
+});
 /** 与后端一致：固定地址优先于带路径参数的地址。 */
 export const endpointOf = (method: string, path: string) => {
   const matched = endpoints.filter((item) => item.method === method && item.pattern.test(path));
@@ -65,6 +73,14 @@ const refuse = (method: string, path: string) => {
   if (sessionState !== 'authenticated' || !endpoint.permission) return undefined;
   if (endpoint.access === 'admin' && !roles.includes('superadmin')) return '只有超级管理员可以访问';
   return permissions.some((item) => item === '*:*:*' || item === endpoint.permission) ? undefined : `没有权限 ${endpoint.permission}`;
+};
+
+/** 请求体中后端不接受的字段。 */
+const extraFields = (method: string, path: string, body: unknown) => {
+  const fields = accepted.get(`${method} ${endpointOf(method, path)?.path}`);
+  if (!fields) return [];
+  const sent = [body].flat().flatMap((item) => (item && typeof item === 'object' ? Object.keys(item) : []));
+  return [...new Set(sent)].filter((name) => !fields.includes(name));
 };
 
 const routes: { method: string; pattern: RegExp; reply: Reply }[] = [];
@@ -87,6 +103,8 @@ const answer = async (method: string, url: string, body: unknown, headers: Recor
   history.push(call);
   const refused = refuse(call.method, call.path);
   if (refused) unexpected.push(`${call.method} ${call.path} ${refused}`);
+  const extra = extraFields(call.method, call.path, body);
+  if (extra.length > 0) unexpected.push(`${call.method} ${call.path} 后端不接受字段 ${extra.join('、')}`);
   const matched = routes.filter((item) => item.method === call.method && item.pattern.test(call.path));
   // 与后端一致：固定地址优先于带路径参数的地址；同一地址以后登记的为准
   const route = matched.findLast((item) => !item.pattern.source.includes('(?<')) ?? matched.at(-1);

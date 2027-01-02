@@ -29,6 +29,8 @@ export default [
       ...tseslint.configs.recommended[1].rules,
       ...reactHooks.configs.recommended.rules,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+      // 以下三条按 React Compiler 的要求检查，本项目没有使用它：页面在进入时加载数据，
+      // 标签页保活在渲染时维护已打开的页面，页面组件按菜单地址从固定的表中取得
       'react-hooks/static-components': 'off',
       'react-hooks/set-state-in-effect': 'off',
       'react-hooks/refs': 'off',

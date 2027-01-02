@@ -97,7 +97,7 @@ export default function ProfilePage() {
                   display: 'flex',
                   alignItems: 'flex-start',
                   justifyContent: 'space-between',
-                  gap: 16,
+                  gap: 8,
                   padding: '10px 0',
                   borderBottom: `1px solid ${listBorderColor}`,
                   fontSize: 14,
@@ -108,7 +108,7 @@ export default function ProfilePage() {
                   <SvgIcon iconClass={item.icon} size={14} />
                   {item.label}
                 </span>
-                <span style={{ textAlign: 'right' }}>{item.value || ''}</span>
+                <span style={{ textAlign: 'right', overflowWrap: 'anywhere' }}>{item.value || ''}</span>
               </li>
             ))}
           </ul>

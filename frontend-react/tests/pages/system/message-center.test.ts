@@ -47,6 +47,15 @@ describe('消息中心', () => {
     expect(colors).toEqual(['blue', 'green', 'orange', 'red', undefined]);
   });
 
+  it('通知公告的富文本正文只显示文字，其他消息原样显示', async () => {
+    const html = '<p>今晚<strong>停机</strong>&lt;维护&gt;</p><ul><li>提前保存</li></ul><p><img src="/a.png" onerror="alert(1)"></p>';
+    serve(message(1, 'info', { content: html, source: 'system_notice' }), message(2, 'info', { content: '库存<b>10', source: 'stock' }));
+
+    await open(MessageCenterPage);
+
+    expect(items().map((item) => item.text[1])).toEqual(['今晚停机<维护>\n提前保存\n[图片]', '库存<b>10']);
+  });
+
   it('没有消息时显示“暂无消息”', async () => {
     serve();
 

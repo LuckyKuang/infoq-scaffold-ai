@@ -84,7 +84,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       if (values.rememberMe) {
-        localStorage.setItem('username', values.username);
+        localStorage.setItem('username', values.username!);
         localStorage.setItem('rememberMe', 'true');
       } else {
         forgetUser();

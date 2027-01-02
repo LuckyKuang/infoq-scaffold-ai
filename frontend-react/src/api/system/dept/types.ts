@@ -36,7 +36,7 @@ export interface DeptTreeVO extends BaseEntity {
   label: string;
   parentId: number | string;
   weight: number;
-  children: DeptTreeVO[];
+  children?: DeptTreeVO[];
   disabled: boolean;
 }
 

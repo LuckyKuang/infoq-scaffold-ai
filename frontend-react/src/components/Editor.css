@@ -3,6 +3,35 @@
   white-space: pre-wrap !important;
   line-height: normal !important;
 }
+/* 边框、图标和提示文字使用主题颜色，深色模式下也能看清 */
+.ql-toolbar.ql-snow,
+.ql-container.ql-snow {
+  border-color: var(--iq-border);
+}
+.ql-editor.ql-blank::before {
+  color: var(--iq-content-muted);
+}
+.ql-snow .ql-picker {
+  color: var(--iq-content-secondary);
+}
+.ql-snow .ql-stroke {
+  stroke: var(--iq-content-secondary);
+}
+.ql-snow .ql-fill,
+.ql-snow .ql-stroke.ql-fill {
+  fill: var(--iq-content-secondary);
+}
+.ql-snow .ql-picker-options,
+.ql-snow .ql-tooltip {
+  border-color: var(--iq-border);
+  background-color: var(--iq-surface);
+  color: var(--iq-content);
+}
+.ql-snow .ql-tooltip input[type='text'] {
+  border-color: var(--iq-border);
+  background-color: var(--iq-surface);
+  color: var(--iq-content);
+}
 .ql-snow .ql-tooltip[data-mode='link']::before {
   content: '请输入链接地址:';
 }

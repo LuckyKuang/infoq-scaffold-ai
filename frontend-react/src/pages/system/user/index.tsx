@@ -89,7 +89,10 @@ const toTreeData = (nodes: DeptTreeVO[]): DataNode[] =>
     children: node.children?.length ? toTreeData(node.children) : undefined
   }));
 
-const toTreeSelectData = (nodes: DeptTreeVO[]) =>
+/** 树形下拉框的一项 */
+type SelectNode = { value: string | number; title: string; children?: SelectNode[] };
+
+const toTreeSelectData = (nodes: DeptTreeVO[]): SelectNode[] =>
   nodes.map((node) => ({
     value: node.id,
     title: node.label,
@@ -770,7 +773,7 @@ export default function UserPage() {
             是否更新已经存在的用户数据
           </Checkbox>
         </div>
-        <div style={{ marginTop: 8, fontSize: 12, color: 'rgba(0, 0, 0, 0.45)' }}>
+        <div style={{ marginTop: 8, fontSize: 12, color: 'var(--iq-content-muted)' }}>
           下载模板后按格式填写，再执行导入。
           <Button
             type="link"

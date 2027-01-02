@@ -1,6 +1,5 @@
 import { AutoComplete, Button, Input, Modal, theme, Tooltip } from 'antd';
-import type { InputRef } from 'antd';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AppRoute } from '@/types/router';
 import { usePermissionStore } from '@/store/modules/permission';
@@ -21,7 +20,7 @@ export default function SearchMenu() {
   const openMenu = useOpenMenu();
   const { t } = useTranslation();
   const menus = usePermissionStore((state) => state.menus);
-  const inputRef = useRef<InputRef>(null);
+  const searchRef = useRef<ComponentRef<typeof AutoComplete>>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const {
@@ -49,7 +48,7 @@ export default function SearchMenu() {
       return;
     }
     const timer = window.setTimeout(() => {
-      inputRef.current?.focus();
+      searchRef.current?.focus();
     }, 0);
     return () => {
       window.clearTimeout(timer);
@@ -74,13 +73,8 @@ export default function SearchMenu() {
         />
       </Tooltip>
       <Modal open={open} footer={null} onCancel={() => setOpen(false)} closable={false} centered width={620} styles={{ body: { padding: 24 } }}>
-        <AutoComplete value={query} options={options} onSearch={setQuery} onSelect={handleSelect} style={{ width: '100%' }}>
-          <Input
-            ref={inputRef}
-            size="large"
-            prefix={<SvgIcon iconClass="search" size={16} style={{ color: colorText }} />}
-            placeholder={t('navbar.search')}
-          />
+        <AutoComplete ref={searchRef} value={query} options={options} onSearch={setQuery} onSelect={handleSelect} style={{ width: '100%' }}>
+          <Input size="large" prefix={<SvgIcon iconClass="search" size={16} style={{ color: colorText }} />} placeholder={t('navbar.search')} />
         </AutoComplete>
       </Modal>
     </>

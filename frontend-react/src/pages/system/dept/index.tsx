@@ -35,7 +35,10 @@ const initialForm: DeptForm = {
   status: '0'
 };
 
-const toTreeSelectData = (nodes: DeptVO[]) =>
+/** 树形下拉框的一项 */
+type SelectNode = { value: string | number; title: string; children?: SelectNode[] };
+
+const toTreeSelectData = (nodes: DeptVO[]): SelectNode[] =>
   nodes.map((node) => ({
     value: node.deptId,
     title: node.deptName,

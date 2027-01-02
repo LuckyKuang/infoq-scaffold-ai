@@ -79,7 +79,7 @@ const fileToDataUrl = (file: File) =>
 export default function UserAvatar({ avatar, onUploaded }: UserAvatarProps) {
   const storeAvatar = useUserStore((state) => state.avatar);
   const setAvatar = useUserStore((state) => state.setAvatar);
-  const currentAvatar = avatar || storeAvatar || '';
+  const currentAvatar = avatar || storeAvatar;
 
   const [open, setOpen] = useState(false);
   const [imageSrc, setImageSrc] = useState(currentAvatar);
@@ -92,13 +92,7 @@ export default function UserAvatar({ avatar, onUploaded }: UserAvatarProps) {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!open) {
-      setImageSrc(currentAvatar);
-    }
-  }, [currentAvatar, open]);
-
-  useEffect(() => {
-    if (!open || !imageSrc || !croppedAreaPixels) {
+    if (!open || !croppedAreaPixels) {
       return;
     }
 
@@ -119,13 +113,16 @@ export default function UserAvatar({ avatar, onUploaded }: UserAvatarProps) {
     };
   }, [croppedAreaPixels, imageSrc, open, rotation]);
 
-  const resetEditor = (source = currentAvatar) => {
+  /** 从头编辑一张图片 */
+  const edit = (source: string, name: string) => {
+    setFileName(name);
     setImageSrc(source);
     setCrop({ x: 0, y: 0 });
     setZoom(1);
     setRotation(0);
     setCroppedAreaPixels(undefined);
     setPreviewUrl('');
+    setOpen(true);
   };
 
   const uploadProps: UploadProps = {
@@ -135,24 +132,12 @@ export default function UserAvatar({ avatar, onUploaded }: UserAvatarProps) {
         modal.msgError('文件格式错误，请上传图片类型,如：JPG，PNG后缀的文件。');
         return Upload.LIST_IGNORE;
       }
-      const dataUrl = await fileToDataUrl(file as File);
-      setFileName(file.name);
-      resetEditor(dataUrl);
-      setOpen(true);
+      edit(await fileToDataUrl(file as File), file.name);
       return false;
     }
   };
 
-  const handleOpen = () => {
-    resetEditor(currentAvatar);
-    setFileName('avatar.png');
-    setOpen(true);
-  };
-
-  const handleClose = () => {
-    setOpen(false);
-    resetEditor(currentAvatar);
-  };
+  const handleOpen = () => edit(currentAvatar, 'avatar.png');
 
   const handleSubmit = async () => {
     setSubmitting(true);
@@ -193,7 +178,7 @@ export default function UserAvatar({ avatar, onUploaded }: UserAvatarProps) {
         <Button style={{ marginTop: 12 }}>上传头像</Button>
       </Upload>
 
-      <CrudModal open={open} title="修改头像" width={800} destroyOnHidden onCancel={handleClose} footer={null}>
+      <CrudModal open={open} title="修改头像" width={800} destroyOnHidden onCancel={() => setOpen(false)} footer={null}>
         <Row gutter={[24, 24]}>
           <Col xs={24} md={12}>
             <div className="user-avatar-cropper">

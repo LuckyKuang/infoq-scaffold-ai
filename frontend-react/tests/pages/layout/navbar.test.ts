@@ -1,3 +1,5 @@
+import exitFullscreen from '@/assets/icons/svg/exit-fullscreen.svg?raw';
+import fullscreen from '@/assets/icons/svg/fullscreen.svg?raw';
 import { currentPath } from '../../support/app';
 import { backend, fail, ok, page } from '../../support/backend';
 import { navigations } from '../../support/browser';
@@ -94,6 +96,21 @@ describe('菜单搜索', () => {
   });
 });
 
+describe('按钮提示', () => {
+  const hints = () =>
+    [...document.querySelectorAll('.ant-tooltip:not(.ant-tooltip-hidden)')].map((hint) => hint.textContent).filter((text) => text !== '');
+
+  it.each(['搜索', '消息', '布局大小'])('鼠标停在“%s”上时显示名称，点开后不再遮挡内容', async (name) => {
+    const screen = await openShell();
+
+    await screen.hover(name);
+    await vi.waitFor(() => expect(hints()).toEqual([name]));
+
+    await screen.click(name);
+    await vi.waitFor(() => expect(hints()).toEqual([]));
+  });
+});
+
 describe('通知', () => {
   const badge = () => document.querySelector('.layout-header .ant-badge-count')?.getAttribute('title') ?? '';
   const serve = (rows: unknown[], unread: number) =>
@@ -101,9 +118,11 @@ describe('通知', () => {
   const items = () => [...document.querySelectorAll('.layout-notice-panel [role="button"]')].map((item) => item.textContent);
   const press = async (index: number, init?: KeyboardEventInit) => {
     const item = document.querySelectorAll<HTMLElement>('.layout-notice-panel [role="button"]')[index];
-    if (init) item.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }));
+    const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+    if (init) item.dispatchEvent(event);
     else item.click();
     await settle();
+    return event;
   };
 
   it('进入主界面时就显示未读数量，没有未读时不显示', async () => {
@@ -148,6 +167,7 @@ describe('通知', () => {
     serve([notice(1), notice(2, '2027-01-01 09:00:00')], 1);
     await screen.click('消息');
     expect(items()).toEqual(['通知12027-01-01 08:00:00未读', '通知22027-01-01 08:00:00已读']);
+    expect(screen.findAll('.layout-notice-panel .ant-tag-error').map((tag) => tag.textContent)).toEqual(['未读']);
     backend.on('POST /system/message/:id/read', () => {
       serve([notice(1, '2027-01-01 10:00:00')], 0);
       return ok();
@@ -160,6 +180,16 @@ describe('通知', () => {
     expect(backend.last('POST /system/message/:id/read').params.id).toBe('1');
     expect(items()[0]).toContain('已读');
     expect(badge()).toBe('');
+  });
+
+  it('用空格键标记已读时页面不滚动，其他按键不受影响', async () => {
+    const screen = await openShell();
+    serve([notice(1)], 1);
+    await screen.click('消息');
+    backend.on('POST /system/message/:id/read');
+
+    expect((await press(0, { key: ' ' })).defaultPrevented).toBe(true);
+    expect((await press(0, { key: 'Tab' })).defaultPrevented).toBe(false);
   });
 
   it('可以全部标记为已读', async () => {
@@ -258,9 +288,13 @@ describe('顶部工具', () => {
       }
     });
     const screen = await openShell();
+    const shape = (svg: string) => svg.match(/ d="([^"]+)"/)![1];
+    const icon = (name: string) => shape(document.querySelector(`.layout-header button[aria-label="${name}"]`)!.innerHTML);
+    expect(icon('全屏')).toBe(shape(fullscreen));
 
     await screen.click('全屏');
     expect(element).toBe(document.documentElement);
+    expect(icon('退出全屏')).toBe(shape(exitFullscreen));
     await screen.click('退出全屏');
     expect(element).toBeNull();
 

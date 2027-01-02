@@ -96,6 +96,21 @@ describe('参数设置', () => {
       expect(names()).toHaveLength(7);
     });
 
+    it('加载期间不提示没有匹配的配置项', async () => {
+      let waiting = '';
+      backend.on('GET /system/config/panel', async () => {
+        await vi.waitFor(() => expect(document.body.textContent).toContain('全部配置'));
+        waiting = document.body.textContent;
+        return ok(panel());
+      });
+
+      const screen = await open(ConfigPage);
+
+      expect(waiting).toContain('全部配置');
+      expect(waiting).not.toContain('没有匹配的配置项');
+      expect(screen.text()).toContain('没有匹配的配置项');
+    });
+
     it('只看一个分组，从第一页开始', async () => {
       const screen = await openPage();
       await screen.goToPage(2);

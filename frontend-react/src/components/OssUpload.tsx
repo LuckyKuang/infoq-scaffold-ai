@@ -133,7 +133,7 @@ export default function OssUpload({
       </Upload>
       {preview && <Image src={preview} style={{ display: 'none' }} preview={{ open: true, onOpenChange: () => setPreview(undefined) }} />}
       {showTip && !disabled && (
-        <div style={{ color: 'rgba(0, 0, 0, 0.45)', marginTop: 6 }}>
+        <div style={{ color: 'var(--iq-content-muted)', marginTop: 6 }}>
           请上传
           {fileSize > 0 && (
             <>

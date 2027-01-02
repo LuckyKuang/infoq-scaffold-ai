@@ -20,15 +20,7 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-family:
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    'PingFang SC',
-    'Hiragino Sans GB',
-    'Microsoft YaHei',
-    'Helvetica Neue',
-    Helvetica,
-    Arial,
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial,
     sans-serif;
 }
 
@@ -566,7 +558,7 @@ html[data-theme-mode='dark'] .ant-card .ant-card-head {
 }
 
 .cache-basic-table td {
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--iq-border);
   padding: 9px 12px;
   color: var(--iq-content-secondary);
   font-size: 14px;

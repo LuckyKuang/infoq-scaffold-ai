@@ -2,7 +2,7 @@ import { useUserStore } from '@/store/modules/user';
 import request, { download, globalHeaders } from '@/utils/request';
 import { removeToken, setToken } from '@/utils/auth';
 import { CLIENT_ID, currentPath, open, TOKEN } from '../../support/app';
-import { backend, fail, httpError, offline, ok, withHeaders } from '../../support/backend';
+import { backend, fail, httpError, offline, ok, withHeaders, type Reply } from '../../support/backend';
 import { downloads } from '../../support/browser';
 import { confirm, confirmation, dismiss, messages, messageTypes, settle } from '../../support/screen';
 
@@ -183,7 +183,7 @@ describe('请求封装', () => {
   });
 
   describe('会话失效', () => {
-    const expire = (reply: unknown) => {
+    const expire = (reply: Reply) => {
       backend.on('GET /example/thing', reply);
       return expect(request({ url: '/example/thing', method: 'get' })).rejects.toBeDefined();
     };

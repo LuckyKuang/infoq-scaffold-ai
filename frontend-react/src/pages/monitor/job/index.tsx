@@ -118,6 +118,7 @@ export default function JobPage() {
       title: '操作',
       key: 'action',
       align: 'center',
+      fixed: 'right',
       render: (_, record) => (
         <Space size={4}>
           {auth.hasPermiOr(['monitor:job:run']) && (

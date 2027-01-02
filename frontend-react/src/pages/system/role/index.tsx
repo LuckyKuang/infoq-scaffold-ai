@@ -62,7 +62,9 @@ const dataScopeOptions = [
   { value: '6', label: '部门及以下或本人数据权限' }
 ];
 
-const toTreeData = (nodes: TreeOption[] | RoleDeptTree['depts']) =>
+type TreeNode = { key: string; title: string; children?: TreeNode[] };
+
+const toTreeData = (nodes: TreeOption[] | RoleDeptTree['depts']): TreeNode[] =>
   nodes.map((node) => ({
     key: String(node.id),
     title: node.label,

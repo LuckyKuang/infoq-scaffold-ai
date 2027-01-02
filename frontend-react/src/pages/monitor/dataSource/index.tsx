@@ -116,7 +116,7 @@ export default function DataSourcePage() {
         const usage = displayCount(value);
         return (
           <Space orientation="vertical" size={4} style={{ width: '100%' }}>
-            <Typography.Text style={{ color: usage >= 80 ? '#cf1322' : undefined }}>{usage.toFixed(2)}%</Typography.Text>
+            <Typography.Text style={{ color: usage >= 80 ? 'var(--iq-danger)' : undefined }}>{usage.toFixed(2)}%</Typography.Text>
             <Progress percent={usage} size="small" status={usage >= 90 ? 'exception' : 'normal'} showInfo={false} />
           </Space>
         );

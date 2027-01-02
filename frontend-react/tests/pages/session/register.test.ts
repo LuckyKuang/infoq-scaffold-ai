@@ -87,7 +87,6 @@ describe('注册页', () => {
       emailCode: '123456',
       username: 'newbie',
       password: 'Passw0rd!',
-      confirmPassword: 'Passw0rd!',
       code: '8',
       uuid: 'uuid-1',
       clientId: CLIENT_ID,

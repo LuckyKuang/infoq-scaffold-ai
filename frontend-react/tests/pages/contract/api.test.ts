@@ -16,7 +16,9 @@ it.each(requests)('$name 调用的接口在后端存在', async ({ name, call })
   for (const method of ['GET', 'POST', 'PUT', 'DELETE']) backend.on(`${method} /.*`);
   backend.forget();
 
-  await call(...Array.from({ length: Math.max(call.length, 1) }, () => (name.endsWith('deleteMessages') ? ['1'] : '1')));
+  await call(
+    ...Array.from({ length: Math.max(call.length, 1) }, () => (name.endsWith('deleteMessages') ? ['1'] : name.endsWith(' register') ? {} : '1'))
+  );
 
   const calls = backend.calls();
   expect(calls).toHaveLength(1);

@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import AuthGuard from '@/router/AuthGuard';
 import { isWhiteListRoute } from '@/router/public-routes';
@@ -50,7 +50,7 @@ describe('router/auth-permission', () => {
     renderGuard();
     expect(screen.queryByText('Protected')).not.toBeInTheDocument();
     expect(screen.queryByTestId('login-location')).not.toBeInTheDocument();
-    useUserStore.setState({ token: 'memory-token', sessionState: 'authenticated', bootstrapReady: true });
+    act(() => useUserStore.setState({ token: 'memory-token', sessionState: 'authenticated', bootstrapReady: true }));
     expect(await screen.findByText('Protected')).toBeInTheDocument();
   });
 
@@ -94,15 +94,20 @@ describe('router/auth-permission', () => {
     useUserStore.setState({ sessionState: 'authenticated', token: 'memory-token', bootstrapReady: true, bootstrapSession: bootstrap });
     renderGuard();
     expect(screen.getByText('Protected')).toBeInTheDocument();
-    const logout = useUserStore.getState().logout();
+    let logout!: Promise<void>;
+    act(() => {
+      logout = useUserStore.getState().logout();
+    });
     expect(await screen.findByRole('status')).toHaveTextContent('正在退出');
     expect(screen.queryByText('Protected')).not.toBeInTheDocument();
     expect(screen.queryByTestId('login-location')).not.toBeInTheDocument();
     bootstrap.mockClear();
     await Promise.resolve();
     expect(bootstrap).not.toHaveBeenCalled();
-    finishDelete();
-    await logout;
+    await act(async () => {
+      finishDelete();
+      await logout;
+    });
     expect(await screen.findByTestId('login-location')).toBeInTheDocument();
     expect(useUserStore.getState().logoutState).toBe('idle');
   });
@@ -115,7 +120,9 @@ describe('router/auth-permission', () => {
     const bootstrap = vi.fn(async () => undefined);
     useUserStore.setState({ sessionState: 'authenticated', token: 'memory-token', bootstrapReady: true, bootstrapSession: bootstrap });
     renderGuard();
-    await expect(useUserStore.getState().logout()).rejects.toThrow('delete unavailable');
+    await act(async () => {
+      await expect(useUserStore.getState().logout()).rejects.toThrow('delete unavailable');
+    });
     expect(await screen.findByText('退出未完成，服务端会话撤销未获确认，请重试退出')).toBeInTheDocument();
     expect(screen.queryByText('Protected')).not.toBeInTheDocument();
     expect(screen.queryByTestId('login-location')).not.toBeInTheDocument();

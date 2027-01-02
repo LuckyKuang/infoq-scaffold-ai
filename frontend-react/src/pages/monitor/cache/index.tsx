@@ -46,6 +46,8 @@ const commandOption = ({ commandStats }: CacheVO) => ({
       roseType: 'radius',
       radius: [15, 95],
       center: ['50%', '38%'],
+      // 深色和浅色背景下都能看清
+      label: { color: '#808080' },
       data: commandStats,
       animationEasing: 'cubicInOut',
       animationDuration: 1000
@@ -63,7 +65,10 @@ const memoryOption = ({ info }: CacheVO) => ({
       type: 'gauge',
       min: 0,
       max: 1000,
+      axisLabel: { color: 'inherit' },
+      title: { color: 'inherit' },
       detail: {
+        color: 'inherit',
         formatter: info.used_memory_human
       },
       data: [{ value: Number.parseFloat(info.used_memory_human), name: '内存消耗' }]
