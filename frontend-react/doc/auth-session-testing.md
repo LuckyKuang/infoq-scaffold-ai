@@ -11,7 +11,7 @@
 5. 运行态由test-cli在隔离环境检查真实登录、受保护DOM、reload、退出后reload、根/子路径与SSE关闭；证据放 `tmp/`，清理owned端口。不得输出密码、Bearer、CSRF、cookie或带token的URL。
 
 ```bash
-pnpm --dir frontend-react exec vitest --run tests/utils/auth.test.ts tests/api/browser-session.test.ts tests/api/login.test.ts tests/utils/request.test.ts tests/store/user.test.ts tests/router/auth-permission.test.tsx tests/pages/login.test.tsx tests/pages/oauth-callback.test.tsx tests/utils/realtime.test.ts tests/store/permission-store.test.ts
+pnpm --dir frontend-react exec vitest --run tests/utils/auth.test.ts tests/api/browser-session.test.ts tests/api/login.test.ts tests/utils/request.test.ts tests/store/user.test.ts tests/router/auth-permission.test.tsx tests/pages/session tests/utils/realtime.test.ts tests/store/permission-store.test.ts
 pnpm --dir frontend-react run lint
 node tools/validate_utf8.mjs frontend-react
 # INFOQ_PRODUCTION_CONFIG_FILE 指向私有受控配置；不打印其内容

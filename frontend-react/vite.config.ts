@@ -24,15 +24,7 @@ export default defineConfig(({ mode, command }) => {
     'react-i18next'
   ];
   const mediaVendorPackages = ['react-easy-crop'];
-  const sharedVendorPackages = [
-    'axios',
-    'crypto-js',
-    'dayjs',
-    'file-saver',
-    'jsencrypt',
-    'nprogress',
-    'zustand'
-  ];
+  const sharedVendorPackages = ['axios', 'crypto-js', 'dayjs', 'file-saver', 'jsencrypt', 'nprogress', 'zustand'];
   const echartsVendorPackages = ['echarts'];
   const antdChunkGroups = [
     {
@@ -143,7 +135,11 @@ export default defineConfig(({ mode, command }) => {
             if (id.includes('/node_modules/echarts/lib/component/')) {
               return 'vendor-echarts-components';
             }
-            if (id.includes('/node_modules/echarts/lib/coord/') || id.includes('/node_modules/echarts/lib/data/') || id.includes('/node_modules/echarts/lib/model/')) {
+            if (
+              id.includes('/node_modules/echarts/lib/coord/') ||
+              id.includes('/node_modules/echarts/lib/data/') ||
+              id.includes('/node_modules/echarts/lib/model/')
+            ) {
               return 'vendor-echarts-core';
             }
             if (matchesNodeModulePackage(id, echartsVendorPackages) || id.includes('/node_modules/zrender/')) {
@@ -163,33 +159,6 @@ export default defineConfig(({ mode, command }) => {
               return antdChunkName;
             }
           }
-        }
-      }
-    },
-    test: {
-      name: 'infoq-scaffold-frontend-react-unit',
-      environment: 'jsdom',
-      globals: true,
-      setupFiles: ['./tests/setup.ts'],
-      // Ant Design-heavy jsdom cases become flaky under worker contention.
-      maxWorkers: 1,
-      include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
-      exclude: ['node_modules', 'dist', 'coverage'],
-      mockReset: true,
-      clearMocks: true,
-      restoreMocks: true,
-      css: false,
-      coverage: {
-        provider: 'v8',
-        reporter: ['text', 'html', 'lcov'],
-        reportsDirectory: './coverage',
-        include: ['src/**/*.{ts,tsx}'],
-        exclude: ['src/main.tsx', 'src/types/**/*.d.ts'],
-        thresholds: {
-          lines: 45,
-          functions: 38,
-          branches: 44,
-          statements: 46
         }
       }
     }

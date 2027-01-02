@@ -1,10 +1,11 @@
 import { runtimeConfig } from '@/config/runtime';
 import { App, Button, Form, Input } from 'antd';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { checkInviteCode, getCodeImg, register as registerApi, sendEmailCode } from '@/api/login';
 import type { RegisterForm } from '@/api/types';
 import AuthPageShell from '@/components/AuthPageShell';
+import CaptchaField from '@/components/CaptchaField';
 import SvgIcon from '@/components/SvgIcon';
 import { useTranslation } from 'react-i18next';
 
@@ -19,44 +20,33 @@ export default function RegisterPage() {
   const [codeUrl, setCodeUrl] = useState('');
   const [inviteRegisterEnabled, setInviteRegisterEnabled] = useState(false);
   const [inviteCodeValid, setInviteCodeValid] = useState(false);
-  const [inviteChecking, setInviteChecking] = useState(false);
-  const [lastValidatedInviteCode, setLastValidatedInviteCode] = useState('');
+  // 离开输入框和提交共用同一次查询；修改邀请码后，旧查询的结果不再有效
+  const inviteCheck = useRef<Promise<boolean> | undefined>(undefined);
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { message } = App.useApp();
-  const title = runtimeConfig.title || t('login.title');
+  const { title } = runtimeConfig;
   const authIconStyle = { color: '#bfbfbf' };
+
+  const resetInviteCheck = () => {
+    inviteCheck.current = undefined;
+    setInviteCodeValid(false);
+  };
 
   const getCode = useCallback(async () => {
     try {
-      const res = await getCodeImg();
-      const data = res?.data;
-      if (!data?.registerEnabled || !data.mailEnabled) {
+      const { data } = await getCodeImg();
+      if (!data.registerEnabled || !data.mailEnabled) {
         navigate('/login', { replace: true });
         return;
       }
-      const inviteEnabled = data.inviteRegisterEnabled === true;
-      setInviteRegisterEnabled(inviteEnabled);
-      if (!inviteEnabled) {
-        setInviteCodeValid(false);
-        setLastValidatedInviteCode('');
-        form.setFieldValue('inviteCode', undefined);
-      }
-      const enabled = data.captchaEnabled === undefined ? true : data.captchaEnabled;
+      setInviteRegisterEnabled(data.inviteRegisterEnabled === true);
+      const enabled = data.captchaEnabled ?? true;
       setCaptchaEnabled(enabled);
-      if (enabled) {
-        setCodeUrl(`data:image/gif;base64,${data.img || ''}`);
-        form.setFieldValue('uuid', data.uuid);
-        form.setFieldValue('code', '');
-        return;
-      }
-      setCodeUrl('');
-      form.setFieldValue('uuid', undefined);
-      form.setFieldValue('code', undefined);
+      setCodeUrl(enabled ? `data:image/gif;base64,${data.img}` : '');
+      form.setFieldsValue({ code: '', uuid: data.uuid });
     } catch {
-      setCodeUrl('');
-      form.setFieldValue('code', '');
-      form.setFieldValue('uuid', undefined);
+      // 请求层已提示；保留现有图片，可以再次点击刷新
     }
   }, [form, navigate]);
 
@@ -74,70 +64,39 @@ export default function RegisterPage() {
 
   useEffect(() => {
     document.title = title;
-    form.setFieldsValue({
-      email: '',
-      emailCode: '',
-      inviteCode: '',
-      username: '',
-      password: '',
-      confirmPassword: '',
-      code: '',
-      uuid: ''
-    });
     getCode();
-  }, [form, getCode, title]);
+  }, [getCode, title]);
 
   const countdownText =
     countdown > 0 ? t('register.countdown', { seconds: countdown }) : sendingCode ? t('register.sendingCode') : t('register.sendCode');
 
-  const handleInviteBlur = async () => {
-    if (!inviteRegisterEnabled) {
-      return;
+  const checkInvite = (inviteCode: string) => {
+    if (inviteCheck.current) {
+      return inviteCheck.current;
     }
-    const inviteCode = form.getFieldValue('inviteCode')?.trim();
-    form.setFieldValue('inviteCode', inviteCode);
-    if (!inviteCode) {
-      setInviteCodeValid(false);
-      setLastValidatedInviteCode('');
-      return;
-    }
-    if (inviteCodeValid && lastValidatedInviteCode === inviteCode) {
-      return;
-    }
-    setInviteChecking(true);
-    try {
-      await checkInviteCode(inviteCode);
-      setInviteCodeValid(true);
-      setLastValidatedInviteCode(inviteCode);
-    } catch {
-      setInviteCodeValid(false);
-      setLastValidatedInviteCode('');
-      await form.validateFields(['inviteCode']).catch(() => undefined);
-    } finally {
-      setInviteChecking(false);
-    }
-  };
-
-  const handleInviteChange = () => {
-    if (!inviteRegisterEnabled) {
-      return;
-    }
-    setInviteCodeValid(false);
-    setLastValidatedInviteCode('');
+    const finish = (valid: boolean) => {
+      if (inviteCheck.current !== pending) {
+        return false;
+      }
+      setInviteCodeValid(valid);
+      if (!valid) {
+        // 再次离开输入框时重新查询
+        inviteCheck.current = undefined;
+      }
+      return valid;
+    };
+    const pending: Promise<boolean> = checkInviteCode(inviteCode).then(
+      () => finish(true),
+      () => finish(false)
+    );
+    inviteCheck.current = pending;
+    return pending;
   };
 
   const handleSendCode = async () => {
     try {
-      const fields = inviteRegisterEnabled ? ['inviteCode', 'email'] : ['email'];
-      if (captchaEnabled) {
-        fields.push('code');
-      }
-      await form.validateFields(fields);
+      await form.validateFields(captchaEnabled ? ['email', 'code'] : ['email']);
     } catch {
-      return;
-    }
-
-    if (inviteRegisterEnabled && !inviteCodeValid) {
       return;
     }
 
@@ -152,7 +111,6 @@ export default function RegisterPage() {
         uuid: values.uuid
       });
       message.success(t('register.codeSent'));
-      form.setFieldValue('code', '');
       setCountdown(60);
     } finally {
       setSendingCode(false);
@@ -163,10 +121,6 @@ export default function RegisterPage() {
   };
 
   const onFinish = async (values: RegisterForm) => {
-    if (inviteRegisterEnabled && !inviteCodeValid) {
-      await form.validateFields(['inviteCode']).catch(() => undefined);
-      return;
-    }
     setLoading(true);
     try {
       await registerApi(values);
@@ -192,17 +146,13 @@ export default function RegisterPage() {
           <Form.Item
             name="inviteCode"
             style={{ marginBottom: 22 }}
+            normalize={(value: string) => value.trim()}
+            validateTrigger="onBlur"
             rules={[
               { required: true, message: t('register.rule.inviteCode.required') },
               {
                 validator: async (_, value) => {
-                  if (!inviteRegisterEnabled) {
-                    return;
-                  }
-                  if (!value) {
-                    throw new Error(t('register.rule.inviteCode.required'));
-                  }
-                  if (!inviteCodeValid) {
+                  if (value && !(await checkInvite(value))) {
                     throw new Error(t('register.rule.inviteCode.invalid'));
                   }
                 }
@@ -214,8 +164,7 @@ export default function RegisterPage() {
               autoComplete="off"
               placeholder={t('register.inviteCode')}
               prefix={<SvgIcon iconClass="password" size={14} style={authIconStyle} />}
-              onBlur={handleInviteBlur}
-              onChange={handleInviteChange}
+              onChange={resetInviteCheck}
             />
           </Form.Item>
         )}
@@ -243,44 +192,14 @@ export default function RegisterPage() {
               autoComplete="one-time-code"
               placeholder={t('register.emailCode')}
               prefix={<SvgIcon iconClass="validCode" size={14} style={authIconStyle} />}
-              onPressEnter={() => form.submit()}
             />
           </Form.Item>
-          <Button size="large" loading={sendingCode} disabled={countdown > 0 || (inviteRegisterEnabled && (inviteChecking || !inviteCodeValid))} onClick={handleSendCode}>
+          <Button size="large" loading={sendingCode} disabled={countdown > 0 || (inviteRegisterEnabled && !inviteCodeValid)} onClick={handleSendCode}>
             {countdownText}
           </Button>
         </div>
 
-        {captchaEnabled && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 25 }}>
-            <Form.Item name="code" rules={[{ required: true, message: t('register.rule.code.required') }]} style={{ width: '63%', marginBottom: 0 }}>
-              <Input
-                size="large"
-                autoComplete="off"
-                placeholder={t('register.code')}
-                prefix={<SvgIcon iconClass="validCode" size={14} style={authIconStyle} />}
-                onPressEnter={() => form.submit()}
-              />
-            </Form.Item>
-            <div style={{ width: '33%', height: 40 }}>
-              {codeUrl ? (
-                <img
-                  src={codeUrl}
-                  alt={t('register.code')}
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    display: 'block',
-                    paddingLeft: 12,
-                    boxSizing: 'border-box',
-                    cursor: 'pointer'
-                  }}
-                  onClick={getCode}
-                />
-              ) : null}
-            </div>
-          </div>
-        )}
+        {captchaEnabled && <CaptchaField image={codeUrl} onRefresh={getCode} />}
 
         <Form.Item
           name="username"
@@ -313,7 +232,6 @@ export default function RegisterPage() {
             placeholder={t('register.password')}
             prefix={<SvgIcon iconClass="password" size={14} style={authIconStyle} />}
             visibilityToggle={false}
-            onPressEnter={() => form.submit()}
           />
         </Form.Item>
 
@@ -339,7 +257,6 @@ export default function RegisterPage() {
             placeholder={t('register.confirmPassword')}
             prefix={<SvgIcon iconClass="password" size={14} style={authIconStyle} />}
             visibilityToggle={false}
-            onPressEnter={() => form.submit()}
           />
         </Form.Item>
 

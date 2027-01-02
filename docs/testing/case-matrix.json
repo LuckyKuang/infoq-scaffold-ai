@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T18:17:52.933Z",
+  "generatedAt": "2027-01-02T02:42:16.826Z",
   "repoRoot": ".",
   "sources": {
     "sqlFiles": [
@@ -111,15 +111,19 @@
       "frontend-react/tests/pages/data-source-page.test.tsx",
       "frontend-react/tests/pages/error-401.test.tsx",
       "frontend-react/tests/pages/error-404.test.tsx",
-      "frontend-react/tests/pages/forgot-password.test.tsx",
       "frontend-react/tests/pages/home.test.tsx",
-      "frontend-react/tests/pages/login.test.tsx",
       "frontend-react/tests/pages/monitor-auth-profile.test.tsx",
       "frontend-react/tests/pages/monitor-scheduler.test.tsx",
-      "frontend-react/tests/pages/oauth-callback.test.tsx",
       "frontend-react/tests/pages/ops-pages.test.tsx",
-      "frontend-react/tests/pages/register.test.tsx",
       "frontend-react/tests/pages/server-page.test.tsx",
+      "frontend-react/tests/pages/session/app.test.ts",
+      "frontend-react/tests/pages/session/encryption.test.ts",
+      "frontend-react/tests/pages/session/forgot-password.test.ts",
+      "frontend-react/tests/pages/session/login.test.ts",
+      "frontend-react/tests/pages/session/menus.test.ts",
+      "frontend-react/tests/pages/session/oauth-callback.test.ts",
+      "frontend-react/tests/pages/session/register.test.ts",
+      "frontend-react/tests/pages/session/request.test.ts",
       "frontend-react/tests/pages/system-config.test.tsx",
       "frontend-react/tests/pages/system-invite.test.tsx",
       "frontend-react/tests/pages/system-pages.test.tsx",
@@ -263,7 +267,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-react/tests/pages/forgot-password.test.tsx",
+        "frontend-react/tests/pages/session/forgot-password.test.ts",
         "frontend-vue/tests/pages/contract/field-rules.test.ts",
         "frontend-vue/tests/pages/session/forgot-password.test.ts"
       ],
@@ -309,7 +313,7 @@
       "cleanup": "无需业务数据清理。",
       "existingTests": [
         "frontend-react/tests/api/login.test.ts",
-        "frontend-react/tests/pages/login.test.tsx",
+        "frontend-react/tests/pages/session/login.test.ts",
         "frontend-vue/tests/pages/contract/field-rules.test.ts",
         "frontend-vue/tests/pages/monitor/login-info.test.ts",
         "frontend-vue/tests/pages/session/login.test.ts"
@@ -354,7 +358,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-react/tests/pages/oauth-callback.test.tsx",
+        "frontend-react/tests/pages/session/oauth-callback.test.ts",
         "frontend-vue/tests/pages/session/oauth-callback.test.ts"
       ],
       "gaps": [],
@@ -398,7 +402,7 @@
       "testData": "只读或固定入口数据。",
       "cleanup": "无需业务数据清理。",
       "existingTests": [
-        "frontend-react/tests/pages/register.test.tsx",
+        "frontend-react/tests/pages/session/register.test.ts",
         "frontend-vue/tests/pages/contract/field-rules.test.ts",
         "frontend-vue/tests/pages/session/register.test.ts"
       ],

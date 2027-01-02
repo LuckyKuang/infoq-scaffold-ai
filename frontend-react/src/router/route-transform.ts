@@ -119,7 +119,8 @@ const flattenRoutes = (routes: AppRoute[]) => {
   return list;
 };
 
-export const assertNoRouteConflicts = (routes: AppRoute[]) => {
+/** 菜单重名或地址重复时提示管理员修正；其余菜单照常使用。 */
+export const reportRouteConflicts = (routes: AppRoute[]) => {
   const nameSet = new Set<string>();
   const pathSet = new Set<string>();
   const conflicts: string[] = [];
@@ -143,11 +144,10 @@ export const assertNoRouteConflicts = (routes: AppRoute[]) => {
   });
 
   if (conflicts.length > 0) {
-    modal.notifyError({
-      title: '路由冲突',
+    modal.notifyWarning({
+      title: '菜单路由冲突',
       description: conflicts.join('；')
     });
-    throw new Error(conflicts.join('; '));
   }
 };
 
@@ -164,7 +164,10 @@ export const buildRouteComponentMap = (routes: AppRoute[]) => {
         query: item.query,
         meta: item.meta,
         // 目录型菜单（无组件或 ParentView）本身会被摊平：记录首个子路由，供 BackendRouteView 跳转
-        redirect: (item.component && item.component !== 'ParentView') || !item.children?.length ? item.redirect : resolveRoutePath(item.children[0].path, path)
+        redirect:
+          (item.component && item.component !== 'ParentView') || !item.children?.length
+            ? item.redirect
+            : resolveRoutePath(item.children[0].path, path)
       };
       if (item.children && item.children.length > 0) {
         walk(item.children, path);

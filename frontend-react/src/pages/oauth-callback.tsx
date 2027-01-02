@@ -43,12 +43,12 @@ export default function OAuthCallbackPage() {
         navigate(redirect, { replace: true });
       })
       .catch((error: unknown) => {
-        setErrorMessage(error instanceof Error ? error.message : t('oauthCallback.failed'));
+        setErrorMessage((error as Error).message);
       });
   }, [loginByOAuthTicket, navigate, searchParams, t]);
 
   return (
-    <AuthPageShell title={runtimeConfig.title || t('login.title')}>
+    <AuthPageShell title={runtimeConfig.title}>
       {errorMessage ? (
         <Result
           status="error"

@@ -1,8 +1,7 @@
-import { useEffect, useMemo } from 'react';
+import { type ReactNode, useEffect, useMemo } from 'react';
 import { App as AntdApp, ConfigProvider, theme } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import enUS from 'antd/locale/en_US';
-import App from '@/App';
 import AntdAppBridge from '@/components/AntdAppBridge';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { useAppStore } from '@/store/modules/app';
@@ -11,7 +10,7 @@ import { useSettingsStore } from '@/store/modules/settings';
 const FONT_FAMILY =
   '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif';
 
-export default function RootProviders() {
+export default function RootProviders({ children }: { children: ReactNode }) {
   const language = useAppStore((state) => state.language);
   const size = useAppStore((state) => state.size);
   const dark = useSettingsStore((state) => state.dark);
@@ -66,7 +65,7 @@ export default function RootProviders() {
       <ErrorBoundary>
         <AntdApp>
           <AntdAppBridge />
-          <App />
+          {children}
         </AntdApp>
       </ErrorBoundary>
     </ConfigProvider>

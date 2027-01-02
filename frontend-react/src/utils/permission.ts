@@ -12,7 +12,7 @@ export const checkPermi = (value: string[]) => {
 export const checkRole = (value: string[]) => {
   if (value && Array.isArray(value) && value.length > 0) {
     const roles = useUserStore.getState().roles;
-    const superAdmin = 'admin';
+    const superAdmin = 'superadmin';
     return roles.some((role) => superAdmin === role || value.includes(role));
   }
   return false;

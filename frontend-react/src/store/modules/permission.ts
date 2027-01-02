@@ -3,9 +3,9 @@ import { getRouters } from '@/api/menu';
 import type { AppRoute } from '@/types/router';
 import auth from '@/utils/permission';
 import {
-  assertNoRouteConflicts,
   buildRouteComponentMap,
   filterAsyncRouter,
+  reportRouteConflicts,
   type RouteComponentMapItem,
   withAbsoluteRoutePaths
 } from '@/router/route-transform';
@@ -162,7 +162,7 @@ export const usePermissionStore = create<PermissionState>((set, get) => ({
     const rewriteRoutes = withAbsoluteRoutePaths(filterAsyncRouter(rdata, true));
     const defaultRoutes = withAbsoluteRoutePaths(filterAsyncRouter(defaultData));
 
-    assertNoRouteConflicts(rewriteRoutes);
+    reportRouteConflicts(rewriteRoutes);
 
     const routeComponentMap = {
       ...buildRouteComponentMap(ensureStaticRoutes(defaultRoutes)),

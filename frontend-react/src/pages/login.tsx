@@ -6,10 +6,13 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { getCodeImg, getOAuthProviders } from '@/api/login';
 import type { LoginData, OAuthProviderOption } from '@/api/types';
 import AuthPageShell from '@/components/AuthPageShell';
+import CaptchaField from '@/components/CaptchaField';
 import SvgIcon from '@/components/SvgIcon';
 import { useUserStore } from '@/store/modules/user';
 import { useTranslation } from 'react-i18next';
 import { requireAppRedirect, toDeploymentRedirect } from '@/utils/auth-redirect';
+
+const forgetUser = () => ['username', 'rememberMe', 'password'].forEach((key) => localStorage.removeItem(key));
 
 export default function LoginPage() {
   const [form] = Form.useForm<LoginData>();
@@ -26,43 +29,28 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const login = useUserStore((state) => state.login);
   const { t } = useTranslation();
-  const title = runtimeConfig.title || t('login.title');
+  const { title } = runtimeConfig;
   const authIconStyle = { color: '#bfbfbf' };
 
   const getCode = useCallback(async () => {
     try {
-      const res = await getCodeImg();
-      const data = res?.data;
-      const enabled = data?.captchaEnabled === undefined ? true : data.captchaEnabled;
+      const { data } = await getCodeImg();
+      const enabled = data.captchaEnabled ?? true;
       setCaptchaEnabled(enabled);
-      setRegisterEnabled(Boolean(data?.registerEnabled && data.mailEnabled));
-      setForgotPasswordEnabled(Boolean(data?.forgotPasswordEnabled && data.mailEnabled));
-      if (enabled) {
-        setCodeUrl(`data:image/gif;base64,${data?.img || ''}`);
-        form.setFieldValue('uuid', data?.uuid);
-        form.setFieldValue('code', '');
-        return;
-      }
-      setCodeUrl('');
-      form.setFieldValue('uuid', undefined);
-      form.setFieldValue('code', undefined);
+      setRegisterEnabled(Boolean(data.registerEnabled && data.mailEnabled));
+      setForgotPasswordEnabled(Boolean(data.forgotPasswordEnabled && data.mailEnabled));
+      setCodeUrl(enabled ? `data:image/gif;base64,${data.img}` : '');
+      form.setFieldsValue({ code: '', uuid: data.uuid });
     } catch {
-      setRegisterEnabled(false);
-      setForgotPasswordEnabled(false);
-      setCodeUrl('');
-      form.setFieldValue('code', '');
-      form.setFieldValue('uuid', undefined);
+      // 请求层已提示；保留现有图片，可以再次点击刷新
     }
   }, [form]);
 
   useEffect(() => {
     document.title = title;
-    localStorage.removeItem('password');
     const rememberMe = localStorage.getItem('rememberMe') === 'true';
-    if (!rememberMe) {
-      localStorage.removeItem('username');
-      localStorage.removeItem('rememberMe');
-    }
+    if (rememberMe) localStorage.removeItem('password');
+    else forgetUser();
     form.setFieldsValue({
       username: rememberMe ? localStorage.getItem('username') || '' : '',
       password: '',
@@ -72,49 +60,40 @@ export default function LoginPage() {
   }, [form, getCode, title]);
 
   useEffect(() => {
-    let mounted = true;
-    getOAuthProviders()
-      .then((res) => {
-        if (mounted) {
-          setOauthProviders(Array.isArray(res.data) ? res.data : []);
-        }
-      })
-      .catch(() => {
-        if (mounted) {
-          setOauthProviders([]);
-        }
-      });
-    return () => {
-      mounted = false;
-    };
+    getOAuthProviders().then(
+      (res) => setOauthProviders(res.data ?? []),
+      () => undefined
+    );
   }, []);
 
-  const onFinish = async (values: LoginData) => {
-    let redirect: string;
+  /** 读取地址中的回跳参数；无效时提示并返回空。 */
+  const readRedirect = (resolve: (value: unknown) => string) => {
+    const redirects = searchParams.getAll('redirect');
     try {
-      const redirects = searchParams.getAll('redirect');
-      redirect = requireAppRedirect(redirects.length > 1 ? redirects : redirects[0]);
+      return resolve(redirects.length > 1 ? redirects : redirects[0]);
     } catch {
       setRedirectError(true);
-      return;
+      return undefined;
     }
-    setRedirectError(false);
+  };
+
+  const onFinish = async (values: LoginData) => {
+    const redirect = readRedirect(requireAppRedirect);
+    if (!redirect) return;
     setLoginError('');
     setLoading(true);
     try {
-      const submitValues = form.getFieldsValue(true) as LoginData;
       if (values.rememberMe) {
-        localStorage.setItem('username', values.username || '');
+        localStorage.setItem('username', values.username);
         localStorage.setItem('rememberMe', 'true');
       } else {
-        localStorage.removeItem('username');
-        localStorage.removeItem('password');
-        localStorage.removeItem('rememberMe');
+        forgetUser();
       }
-      await login(submitValues);
+      await login(values);
       navigate(redirect);
     } catch (error) {
-      setLoginError(error instanceof Error ? error.message : '登录失败，请重试');
+      // 请求层已提示过的错误不再重复显示
+      if (!(error as { notified?: boolean }).notified) setLoginError((error as Error).message);
       if (captchaEnabled) {
         await getCode();
       }
@@ -124,15 +103,8 @@ export default function LoginPage() {
   };
 
   const handleOAuthAuthorize = (provider: OAuthProviderOption) => {
-    let redirect: string;
-    try {
-      const redirects = searchParams.getAll('redirect');
-      redirect = toDeploymentRedirect(redirects.length > 1 ? redirects : redirects[0]);
-    } catch {
-      setRedirectError(true);
-      return;
-    }
-    setRedirectError(false);
+    const redirect = readRedirect(toDeploymentRedirect);
+    if (!redirect) return;
     const params = new URLSearchParams({ clientId: runtimeConfig.clientId, redirect });
     setOauthLoadingProvider(provider.providerCode);
     window.location.assign(`${runtimeConfig.apiBase}/auth/oauth/${provider.providerCode}/authorize?${params.toString()}`);
@@ -164,61 +136,13 @@ export default function LoginPage() {
             placeholder={t('login.password')}
             autoComplete="current-password"
             prefix={<SvgIcon iconClass="password" size={14} style={authIconStyle} />}
-            onPressEnter={() => form.submit()}
           />
         </Form.Item>
-        {captchaEnabled && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 25 }}>
-            <Form.Item name="code" rules={[{ required: true, message: t('login.rule.code.required') }]} style={{ width: '63%', marginBottom: 0 }}>
-              <Input
-                size="large"
-                placeholder={t('login.code')}
-                autoComplete="off"
-                prefix={<SvgIcon iconClass="validCode" size={14} style={authIconStyle} />}
-                onPressEnter={() => form.submit()}
-              />
-            </Form.Item>
-            <div style={{ width: '33%', height: 40 }}>
-              {codeUrl ? (
-                <button
-                  type="button"
-                  onClick={getCode}
-                  aria-label={t('login.refreshCode')}
-                  style={{
-                    display: 'block',
-                    lineHeight: 0,
-                    width: '100%',
-                    height: '100%',
-                    padding: 0,
-                    border: 0,
-                    background: 'transparent',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <img
-                    src={codeUrl}
-                    alt={t('login.code')}
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      display: 'block',
-                      paddingLeft: 12,
-                      boxSizing: 'border-box'
-                    }}
-                  />
-                </button>
-              ) : null}
-            </div>
-          </div>
-        )}
+        {captchaEnabled && <CaptchaField image={codeUrl} onRefresh={getCode} />}
         <Form.Item name="rememberMe" valuePropName="checked" style={{ marginBottom: 25 }}>
           <Checkbox
             onChange={(event) => {
-              if (!event.target.checked) {
-                localStorage.removeItem('username');
-                localStorage.removeItem('rememberMe');
-                localStorage.removeItem('password');
-              }
+              if (!event.target.checked) forgetUser();
             }}
           >
             {t('login.rememberUsername')}

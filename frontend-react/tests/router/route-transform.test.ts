@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { notification } from 'antd';
 import type { AppRoute } from '@/types/router';
-import { assertNoRouteConflicts, buildRouteComponentMap, filterAsyncRouter } from '@/router/route-transform';
+import { buildRouteComponentMap, filterAsyncRouter, reportRouteConflicts } from '@/router/route-transform';
+import modal from '@/utils/modal';
 
 describe('router/route-transform', () => {
   it('maps ParentView children when rewrite mode is enabled', () => {
@@ -45,19 +45,27 @@ describe('router/route-transform', () => {
     expect(output[0].meta?.link).toBe('https://infoq.cn');
   });
 
-  it('throws on duplicate route names or paths', () => {
-    vi.spyOn(notification, 'error').mockImplementation(() => {
-      return {
-        then: undefined
-      } as never;
-    });
+  it('reports duplicate route names and paths without throwing', () => {
+    const warning = vi.spyOn(modal, 'notifyWarning').mockReturnValue(undefined as never);
 
-    const routes: AppRoute[] = [
+    reportRouteConflicts([
       { path: '/a', name: 'A' },
-      { path: '/a', name: 'A-2' }
-    ];
+      { path: '/a', name: 'A-2' },
+      { path: '/b', name: 'B', children: [{ path: '/b/c', name: 'A' }] }
+    ]);
 
-    expect(() => assertNoRouteConflicts(routes)).toThrow();
+    expect(warning).toHaveBeenCalledExactlyOnceWith({ title: '菜单路由冲突', description: '重复路由路径: /a；重复路由名称: A' });
+  });
+
+  it('stays silent when routes are unique', () => {
+    const warning = vi.spyOn(modal, 'notifyWarning').mockReturnValue(undefined as never);
+
+    reportRouteConflicts([
+      { path: '/a', name: 'A' },
+      { path: '/b', name: 'B' }
+    ]);
+
+    expect(warning).not.toHaveBeenCalled();
   });
 
   it('builds path to component map', () => {
@@ -83,9 +91,7 @@ describe('router/route-transform', () => {
         children: [
           {
             path: 'log',
-            children: [
-              { path: 'operLog', component: 'monitor/operLog/index', meta: { title: '操作日志' } }
-            ]
+            children: [{ path: 'operLog', component: 'monitor/operLog/index', meta: { title: '操作日志' } }]
           }
         ]
       }

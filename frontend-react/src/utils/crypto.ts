@@ -1,15 +1,16 @@
 import CryptoJS from 'crypto-js';
 
 /**
- * 随机生成32位的字符串
+ * 随机生成32位的字符串；用作加密密钥，必须使用安全随机数
  * @returns {string}
  */
 const generateRandomString = () => {
   const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
   let result = '';
-  const charactersLength = characters.length;
-  for (let i = 0; i < 32; i++) {
-    result += characters.charAt(Math.floor(Math.random() * charactersLength));
+  while (result.length < 32) {
+    const [value] = crypto.getRandomValues(new Uint8Array(1));
+    // 舍弃不能整除的尾部取值，使每个字符的概率相同
+    if (value < 256 - (256 % characters.length)) result += characters.charAt(value % characters.length);
   }
   return result;
 };

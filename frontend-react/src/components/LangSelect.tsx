@@ -1,8 +1,9 @@
-import { Dropdown, message, Tooltip } from 'antd';
+import { Dropdown, Tooltip } from 'antd';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '@/store/modules/app';
 import SvgIcon from '@/components/SvgIcon';
+import modal from '@/utils/modal';
 
 const options = [
   { label: '中文', value: 'zh_CN' },
@@ -25,10 +26,9 @@ export default function LangSelect() {
       menu={{
         items,
         onClick: ({ key }) => {
-          const nextLanguage = String(key);
-          changeLanguage(nextLanguage);
-          i18n.changeLanguage(nextLanguage);
-          message.success(nextLanguage === 'en_US' ? 'Switch Language Successful!' : '切换语言成功！');
+          changeLanguage(key);
+          i18n.changeLanguage(key);
+          modal.msgSuccess(key === 'en_US' ? 'Switch Language Successful!' : '切换语言成功！');
         }
       }}
       trigger={['click']}
@@ -37,9 +37,21 @@ export default function LangSelect() {
     >
       <span style={{ display: 'inline-flex' }}>
         <Tooltip title={t('navbar.language')} open={dropdownOpen ? false : undefined}>
-          <div style={{ display: 'flex', alignItems: 'center', cursor: 'pointer', padding: '0 4px' }}>
+          <button
+            type="button"
+            aria-label={t('navbar.language')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              cursor: 'pointer',
+              padding: '0 4px',
+              border: 0,
+              background: 'transparent',
+              color: 'inherit'
+            }}
+          >
             <SvgIcon iconClass="language" size={18} title={t('navbar.language')} />
-          </div>
+          </button>
         </Tooltip>
       </span>
     </Dropdown>

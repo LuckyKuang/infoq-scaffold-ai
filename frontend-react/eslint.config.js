@@ -44,5 +44,13 @@ export default [
       'react-refresh': reactRefresh
     }
   },
+  {
+    // 测试直接使用接口应答和任意页面组件
+    files: ['tests/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+      'react-refresh/only-export-components': 'off'
+    }
+  },
   eslintConfigPrettier
 ];

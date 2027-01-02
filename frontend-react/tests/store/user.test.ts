@@ -176,7 +176,7 @@ describe('store/user browser session lifecycle', () => {
     let finishDelete!: () => void;
     mocks.remove.mockImplementation(
       () =>
-        new Promise((resolve) => {
+        new Promise<void>((resolve) => {
           finishDelete = resolve;
         })
     );

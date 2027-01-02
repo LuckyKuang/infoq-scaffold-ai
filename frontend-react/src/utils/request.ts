@@ -53,7 +53,8 @@ const validatePaginationPayload = (payload: unknown) => {
   }
 };
 
-const getErrorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error || '响应契约错误'));
+/** 已经提示过的错误带上标记，页面不再重复提示。 */
+const notified = (error: Error) => Object.assign(error, { notified: true });
 
 type RequestInstance = {
   <T = unknown, D = unknown>(config: AxiosRequestConfig<D>): Promise<T>;
@@ -119,12 +120,7 @@ service.interceptors.request.use(
         time: Date.now()
       };
       const interval = 500;
-      if (
-        lastSubmit &&
-        lastSubmit.data === requestObj.data &&
-        requestObj.time - lastSubmit.time < interval &&
-        lastSubmit.url === requestObj.url
-      ) {
+      if (lastSubmit && lastSubmit.data === requestObj.data && requestObj.time - lastSubmit.time < interval && lastSubmit.url === requestObj.url) {
         return Promise.reject(new Error('数据正在处理，请勿重复提交'));
       }
       lastSubmit = requestObj;
@@ -166,9 +162,8 @@ service.interceptors.response.use(
       code = readPayloadCode(res.data);
       validatePaginationPayload(res.data);
     } catch (error) {
-      const message = getErrorMessage(error);
-      modal.msgError(message);
-      return Promise.reject(error);
+      modal.msgError((error as Error).message);
+      return Promise.reject(notified(error as Error));
     }
 
     const msg = errorCode[code] || res.data.msg || errorCode.default;
@@ -179,7 +174,7 @@ service.interceptors.response.use(
       }
       const currentToken = getToken();
       if (!currentToken || res.config.headers?.Authorization !== `Bearer ${currentToken}`) {
-        return Promise.reject(new Error('无效的会话，或者会话已过期，请重新登录。'));
+        return Promise.reject(Object.assign(new Error('无效的会话，或者会话已过期，请重新登录。'), { status: 401 }));
       }
       // 先于 invalidateSession 捕获当前位置：失效后 AuthGuard 会立即跳转，之后再读就拿不到原页面了
       const currentPath = getCurrentFullPath();
@@ -198,17 +193,18 @@ service.interceptors.response.use(
           }
         });
       }
-      return Promise.reject(new Error('无效的会话，或者会话已过期，请重新登录。'));
+      return Promise.reject(Object.assign(new Error('无效的会话，或者会话已过期，请重新登录。'), { status: 401 }));
     }
 
     if (code === HttpStatus.SERVER_ERROR || code === HttpStatus.WARN) {
-      modal.msgError(msg);
-      return Promise.reject(new Error(msg));
+      if (code === HttpStatus.WARN) modal.msgWarning(msg);
+      else modal.msgError(msg);
+      return Promise.reject(notified(new Error(msg)));
     }
 
     if (code !== HttpStatus.SUCCESS) {
       modal.notifyError({ title: msg });
-      return Promise.reject(new Error('error'));
+      return Promise.reject(notified(new Error(msg)));
     }
 
     return Promise.resolve(res.data);
@@ -232,7 +228,7 @@ service.interceptors.response.use(
       messageText = '系统接口' + messageText.slice(-3) + '异常';
     }
     modal.msgError(messageText);
-    return Promise.reject(error);
+    return Promise.reject(notified(error));
   }
 );
 

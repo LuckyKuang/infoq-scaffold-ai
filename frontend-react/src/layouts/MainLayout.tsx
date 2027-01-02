@@ -29,17 +29,21 @@ import modal from '@/utils/modal';
 const { Header, Sider, Content } = Layout;
 
 const toMenuItems = (routes: AppRoute[]) => {
-  return routes
-    .filter((route) => !route.hidden)
-    .map((route) => {
-      const children = route.children ? toMenuItems(route.children) : undefined;
-      return {
-        key: route.path,
-        label: route.meta?.title || route.name || route.path,
-        icon: <MenuIcon iconClass={route.meta?.icon} />,
-        children: children && children.length > 0 ? children : undefined
-      };
-    });
+  return (
+    routes
+      .filter((route) => !route.hidden)
+      // 地址重复的菜单已提示管理员修正，只显示第一个
+      .filter((route, index, all) => all.findIndex((item) => item.path === route.path) === index)
+      .map((route) => {
+        const children = route.children ? toMenuItems(route.children) : undefined;
+        return {
+          key: route.path,
+          label: route.meta?.title || route.name || route.path,
+          icon: <MenuIcon iconClass={route.meta?.icon} />,
+          children: children && children.length > 0 ? children : undefined
+        };
+      })
+  );
 };
 
 const normalizePath = (path: string) => path.replace(/\/+/g, '/').replace(/\/$/, '') || '/';
@@ -240,7 +244,13 @@ export default function MainLayout() {
   const effectiveSideTheme = dark ? 'theme-dark' : sideTheme;
   const menuTheme = effectiveSideTheme === 'theme-light' ? 'light' : 'dark';
   const sidebarTextColor = menuTheme === 'dark' ? colorTextLightSolid : colorText;
-  const layoutClassName = ['layout-shell', effectiveSideTheme, sidebarOpened ? 'openSidebar' : 'hideSidebar', hideSidebar ? 'sidebarHide' : '', device]
+  const layoutClassName = [
+    'layout-shell',
+    effectiveSideTheme,
+    sidebarOpened ? 'openSidebar' : 'hideSidebar',
+    hideSidebar ? 'sidebarHide' : '',
+    device
+  ]
     .filter(Boolean)
     .join(' ');
   const userMenuItems = useMemo(
@@ -349,6 +359,7 @@ export default function MainLayout() {
               </>
             )}
             <Dropdown
+              trigger={['click']}
               menu={{
                 items: userMenuItems,
                 onClick: async ({ key }) => {
