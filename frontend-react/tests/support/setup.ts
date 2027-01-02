@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, vi } from 'vitest';
+import NProgress from 'nprogress';
+import { afterAll, afterEach, beforeEach, vi } from 'vitest';
 import { installBrowser, stubBrowser } from './browser';
 
 installBrowser();
@@ -24,6 +25,14 @@ const record = (...args: unknown[]) => {
   // 页面出错时由 ErrorBoundary 记录，用例会直接看到错误页
   warnings.push(text.split('\n')[0].slice(0, 300));
 };
+
+/** 顶部进度条用定时器播放动画。测试中不需要动画；环境销毁前等已排队的步骤执行完，否则它们会访问已不存在的页面。 */
+NProgress.configure({ speed: 0 });
+afterAll(async () => {
+  NProgress.done();
+  // 定时器按先后顺序触发，等待的步数不少于进度条排队的步数即可
+  for (let step = 0; step < 20; step++) await new Promise((resolve) => setTimeout(resolve, 0));
+});
 
 let day = 0;
 beforeEach(() => {

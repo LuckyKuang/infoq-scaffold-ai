@@ -1,6 +1,7 @@
 import { config } from '@vue/test-utils';
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus/es';
-import { afterEach, beforeEach, vi } from 'vitest';
+import NProgress from 'nprogress';
+import { afterAll, afterEach, beforeEach, vi } from 'vitest';
 import { installBrowser, stubBrowser } from './browser';
 
 installBrowser();
@@ -18,6 +19,14 @@ if (process.env.PAGE_MUTANT) {
   beforeEach(({ skip }) => void (failed && skip()));
   afterEach(({ task }) => void (failed ||= task.result?.state === 'fail'));
 }
+
+/** 顶部进度条用定时器播放动画。测试中不需要动画；环境销毁前等已排队的步骤执行完，否则它们会访问已不存在的页面。 */
+NProgress.configure({ speed: 0 });
+afterAll(async () => {
+  NProgress.done();
+  // 定时器按先后顺序触发，等待的步数不少于进度条排队的步数即可
+  for (let step = 0; step < 20; step++) await new Promise((resolve) => setTimeout(resolve, 0));
+});
 
 let day = 0;
 beforeEach(() => {
