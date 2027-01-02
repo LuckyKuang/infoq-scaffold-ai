@@ -8,10 +8,11 @@ import {
   expectFiltersClear,
   expectLimits,
   expectListRecovers,
+  expectPageKept,
   expectSelectionCleared,
   itShowsOnlyPermitted
 } from '../../support/form';
-import { confirm, confirmation, dismiss, messages } from '../../support/screen';
+import { confirm, confirmation, dismiss, messages, type Screen } from '../../support/screen';
 
 const pc = {
   id: 1,
@@ -151,6 +152,13 @@ describe('客户端管理', () => {
 
     it('翻页后不再保留原来的选择', async () => {
       await expectSelectionCleared(await openPage(), '删除');
+    });
+
+    it.each<[string, (screen: Screen) => Promise<unknown>]>([
+      ['点击搜索', (screen) => screen.click('搜索')],
+      ['在“客户端key”中按回车', (screen) => screen.field('客户端key').enter()]
+    ])('刷新停在当前页，%s后回到第一页', async (_way, search) => {
+      await expectPageKept(await openPage(), 'GET /system/client/list', search);
     });
   });
 

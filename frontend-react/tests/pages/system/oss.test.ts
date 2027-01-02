@@ -2,8 +2,8 @@ import OssPage from '@/pages/system/oss';
 import { closeApp, currentPath, open } from '../../support/app';
 import { backend, fail, ok, page, withHeaders } from '../../support/backend';
 import { downloads } from '../../support/browser';
-import { appears, expectListRecovers, expectSelectionCleared, itShowsOnlyPermitted } from '../../support/form';
-import { confirm, confirmation, dismiss, messages } from '../../support/screen';
+import { appears, expectListRecovers, expectPageKept, expectSelectionCleared, itShowsOnlyPermitted } from '../../support/form';
+import { confirm, confirmation, dismiss, messages, type Screen } from '../../support/screen';
 
 const photo = {
   ossId: 11,
@@ -189,6 +189,13 @@ describe('文件管理', () => {
 
     it('翻页后不再保留原来的选择', async () => {
       await expectSelectionCleared(await openPage(), '删除');
+    });
+
+    it.each<[string, (screen: Screen) => Promise<unknown>]>([
+      ['点击搜索', (screen) => screen.click('搜索')],
+      ['在“文件名”中按回车', (screen) => screen.field('文件名').enter()]
+    ])('刷新停在当前页，%s后回到第一页', async (_way, search) => {
+      await expectPageKept(await openPage(), 'GET /resource/oss/list', search);
     });
   });
 

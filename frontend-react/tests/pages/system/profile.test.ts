@@ -1,9 +1,11 @@
 import { useSettingsStore } from '@/store/modules/settings';
+import { useTagsViewStore } from '@/store/modules/tagsView';
 import { useUserStore } from '@/store/modules/user';
 import ProfilePage from '@/pages/system/user/profile';
 import { currentPath, open } from '../../support/app';
 import { backend, fail, ok, page } from '../../support/backend';
 import { navigations } from '../../support/browser';
+import { expectSavesOnce } from '../../support/form';
 import { confirm, confirmation, dismiss, messages, Screen, settle } from '../../support/screen';
 
 // 裁剪组件依赖真实的图片尺寸，这里只替换它；页面负责按选定区域裁剪并上传
@@ -72,6 +74,17 @@ describe('个人中心', () => {
     if (tab) await screen.tab(tab);
     backend.forget();
     return screen;
+  };
+
+  /** 点击“关闭”后，只去掉个人中心的标签页，并离开该页面。 */
+  const expectCloses = async (screen: Screen) => {
+    const paths = ['/system/user', '/user/profile', '/system/role'];
+    useTagsViewStore.setState({ visitedViews: paths.map((path) => ({ path, fullPath: path, title: path })) });
+
+    await screen.click('关闭');
+
+    expect(useTagsViewStore.getState().visitedViews.map((view) => view.path)).toEqual(['/system/user', '/system/role']);
+    expect(currentPath()).toBe('/index');
   };
 
   it('显示个人信息', async () => {
@@ -150,11 +163,7 @@ describe('个人中心', () => {
     });
 
     it('关闭后离开个人中心', async () => {
-      const screen = await openPage();
-
-      await screen.click('关闭');
-
-      expect(currentPath()).toBe('/index');
+      await expectCloses(await openPage());
     });
   });
 
@@ -203,9 +212,7 @@ describe('个人中心', () => {
       await screen.click('保存');
       expect(messages()).toEqual(['修改密码失败，旧密码错误']);
 
-      await screen.click('关闭');
-
-      expect(currentPath()).toBe('/index');
+      await expectCloses(screen);
     });
   });
 
@@ -334,6 +341,13 @@ describe('个人中心', () => {
 
         expect(backend.last(UNBIND).params).toEqual({ id: '12' });
         expect(backend.last(UNBIND).body ?? {}).not.toHaveProperty('currentPassword');
+      });
+
+      it('解绑期间不能重复提交，网络中断后可以再次解绑', async () => {
+        const screen = await openPage('账号关联');
+        await unbind(screen, 'LINUX DO');
+
+        await expectSavesOnce(screen.dialog(), UNBIND);
       });
 
       it('失败后保留对话框；取消后再次打开时不保留密码', async () => {

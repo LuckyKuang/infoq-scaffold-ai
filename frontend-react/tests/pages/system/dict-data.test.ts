@@ -2,8 +2,16 @@ import DictDataPage from '@/pages/system/dict/data';
 import { currentPath, open, readDictionary } from '../../support/app';
 import { backend, fail, ok, page } from '../../support/backend';
 import { downloads } from '../../support/browser';
-import { expectErrorsCleared, expectLimits, expectListRecovers, expectSelectionCleared, itShowsOnlyPermitted } from '../../support/form';
-import { confirm, confirmation, dismiss, messages } from '../../support/screen';
+import {
+  expectErrorsCleared,
+  expectLimits,
+  expectListRecovers,
+  expectPageKept,
+  expectSavesOnce,
+  expectSelectionCleared,
+  itShowsOnlyPermitted
+} from '../../support/form';
+import { confirm, confirmation, dismiss, messages, type Screen } from '../../support/screen';
 
 const male = {
   dictCode: 1,
@@ -154,6 +162,13 @@ describe('字典数据', () => {
       await expectSelectionCleared(await openPage(), '删除');
     });
 
+    it.each<[string, (screen: Screen) => Promise<unknown>]>([
+      ['点击搜索', (screen) => screen.click('搜索')],
+      ['在“字典标签”中按回车', (screen) => screen.field('字典标签').enter()]
+    ])('刷新停在当前页，%s后回到第一页', async (_way, search) => {
+      await expectPageKept(await openPage(), 'GET /system/dict/data/list', search);
+    });
+
     it.each([
       ['字典已被删除', ok([]), '字典不存在'],
       ['读取字典失败', fail('系统繁忙'), '系统繁忙']
@@ -176,6 +191,13 @@ describe('字典数据', () => {
     };
     const blank = { 字典类型: 'sys_user_sex', 数据标签: '', 数据键值: '', 样式属性: '', 显示排序: '0', 回显样式: '主要(primary)', 备注: '' };
     const labels = Object.keys(blank);
+
+    it('保存期间不能重复提交，网络中断后可以再次保存', async () => {
+      const { form } = await openForm();
+      await form.fill({ 数据标签: '未知', 数据键值: '2' });
+
+      await expectSavesOnce(form, 'POST /system/dict/data');
+    });
 
     it('填写后保存到当前字典，并让其他页面重新读取', async () => {
       backend.on('POST /system/dict/data');

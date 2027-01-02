@@ -2,8 +2,16 @@ import DictPage from '@/pages/system/dict';
 import { currentPath, open, readDictionary } from '../../support/app';
 import { backend, fail, ok, page } from '../../support/backend';
 import { downloads } from '../../support/browser';
-import { expectErrorsCleared, expectLimits, expectListRecovers, expectSelectionCleared, itShowsOnlyPermitted } from '../../support/form';
-import { confirm, confirmation, dismiss, messages } from '../../support/screen';
+import {
+  expectErrorsCleared,
+  expectLimits,
+  expectListRecovers,
+  expectPageKept,
+  expectSavesOnce,
+  expectSelectionCleared,
+  itShowsOnlyPermitted
+} from '../../support/form';
+import { confirm, confirmation, dismiss, messages, type Screen } from '../../support/screen';
 
 const sex = { dictId: 1, dictName: '用户性别', dictType: 'sys_user_sex', remark: '性别列表', createTime: '2027-01-01 08:30:00' };
 const yesNo = { dictId: 6, dictName: '系统是否', dictType: 'sys_yes_no', remark: '', createTime: '2027-01-02 09:00:00' };
@@ -101,6 +109,13 @@ describe('字典管理', () => {
     it('翻页后不再保留原来的选择', async () => {
       await expectSelectionCleared(await openPage(), '删除');
     });
+
+    it.each<[string, (screen: Screen) => Promise<unknown>]>([
+      ['点击搜索', (screen) => screen.click('搜索')],
+      ['在“字典名称”中按回车', (screen) => screen.field('字典名称').enter()]
+    ])('刷新停在当前页，%s后回到第一页', async (_way, search) => {
+      await expectPageKept(await openPage(), 'GET /system/dict/type/list', search);
+    });
   });
 
   describe('新增', () => {
@@ -109,6 +124,13 @@ describe('字典管理', () => {
       await screen.click('新增');
       return { screen, form: screen.dialog() };
     };
+
+    it('保存期间不能重复提交，网络中断后可以再次保存', async () => {
+      const { form } = await openForm();
+      await form.fill({ 字典名称: '优先级', 字典类型: 'biz_priority' });
+
+      await expectSavesOnce(form, 'POST /system/dict/type');
+    });
 
     it('填写后保存并刷新列表', async () => {
       backend.on('POST /system/dict/type');

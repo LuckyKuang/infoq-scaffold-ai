@@ -315,6 +315,17 @@ describe('用户管理', () => {
       expect(form.field('岗位').value()).toEqual([]);
     });
 
+    it('查看过其他用户后新增，选择部门前没有可选的岗位', async () => {
+      const screen = await openPage();
+      await screen.row('tom').click('修改');
+      expect(await screen.dialog().field('岗位').options()).not.toEqual([]);
+      await screen.dialog().close();
+
+      await screen.click('新增');
+
+      expect(await screen.dialog().field('岗位').options()).toEqual([]);
+    });
+
     it('不能选择已停用的部门', async () => {
       const { form } = await openForm();
 
@@ -564,11 +575,20 @@ describe('用户管理', () => {
       expect(await dialog.errors()).toEqual({ 新密码: message });
 
       await dialog.close();
+      expect(screen.hasDialog()).toBe(false);
       expect(backend.calls()).toEqual([]);
 
       await screen.row('amy').click('重置密码');
       expect(screen.dialog().field('新密码').value()).toBe('');
       expect(await screen.dialog().errors()).toEqual({});
+    });
+
+    it('保存期间不能重复提交，网络中断后可以再次保存', async () => {
+      const screen = await openPage();
+      await screen.row('tom').click('重置密码');
+      await screen.dialog().fill({ 新密码: 'Aa1@5678' });
+
+      await expectSavesOnce(screen.dialog(), 'PUT /system/user/resetPwd');
     });
 
     it('后端拒绝时保留对话框', async () => {
@@ -735,6 +755,22 @@ describe('用户管理', () => {
       await screen.chooseFrom('更多', '导入数据');
       await screen.dialog().close();
       expect(screen.hasDialog()).toBe(false);
+    });
+
+    it('关闭后重新打开时，没有上次选择的文件和选项', async () => {
+      const { screen, dialog } = await openImport();
+      await dialog.check('是否更新已经存在的用户数据');
+      await choose();
+      await dialog.click('取消');
+
+      await screen.chooseFrom('更多', '导入数据');
+
+      expect(screen.dialog().text()).not.toContain('用户.xlsx');
+      expect(screen.dialog().isDisabled('确定')).toBe(true);
+      backend.on(IMPORT);
+      await choose();
+      await screen.dialog().click('确定');
+      expect(backend.last(IMPORT).query).toEqual({ updateSupport: '0' });
     });
 
     it('在菜单和对话框中都可以下载模板', async () => {

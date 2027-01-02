@@ -2,8 +2,8 @@ import OperLogPage from '@/pages/monitor/operLog';
 import { open } from '../../support/app';
 import { backend, page } from '../../support/backend';
 import { downloads } from '../../support/browser';
-import { expectFiltersClear, expectListRecovers, expectSelectionCleared, itShowsOnlyPermitted } from '../../support/form';
-import { confirm, confirmation, dismiss, messages } from '../../support/screen';
+import { expectFiltersClear, expectListRecovers, expectPageKept, expectSelectionCleared, itShowsOnlyPermitted } from '../../support/form';
+import { confirm, confirmation, dismiss, messages, type Screen } from '../../support/screen';
 
 const saved = {
   operId: 1,
@@ -222,6 +222,13 @@ describe('操作日志', () => {
 
     it('翻页后不再保留原来的选择', async () => {
       await expectSelectionCleared(await openPage(), '删除');
+    });
+
+    it.each<[string, (screen: Screen) => Promise<unknown>]>([
+      ['点击搜索', (screen) => screen.click('搜索')],
+      ['在“操作地址”中按回车', (screen) => screen.field('操作地址').enter()]
+    ])('刷新停在当前页，%s后回到第一页', async (_way, search) => {
+      await expectPageKept(await openPage(), 'GET /monitor/operLog/list', search);
     });
   });
 

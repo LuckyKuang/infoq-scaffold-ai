@@ -8,10 +8,11 @@ import {
   expectFiltersClear,
   expectLimits,
   expectListRecovers,
+  expectPageKept,
   expectSelectionCleared,
   itShowsOnlyPermitted
 } from '../../support/form';
-import { confirm, confirmation, dismiss, messages } from '../../support/screen';
+import { confirm, confirmation, dismiss, messages, type Screen } from '../../support/screen';
 
 const clean = {
   jobId: 1,
@@ -170,6 +171,13 @@ describe('定时任务', () => {
 
     it('翻页后不再保留原来的选择', async () => {
       await expectSelectionCleared(await openPage(), '删除');
+    });
+
+    it.each<[string, (screen: Screen) => Promise<unknown>]>([
+      ['点击搜索', (screen) => screen.click('搜索')],
+      ['在“任务名称”中按回车', (screen) => screen.field('任务名称').enter()]
+    ])('刷新停在当前页，%s后回到第一页', async (_way, search) => {
+      await expectPageKept(await openPage(), 'GET /monitor/job/list', search);
     });
   });
 

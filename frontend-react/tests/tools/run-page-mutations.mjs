@@ -85,7 +85,9 @@ const inParallel = async (items, work) => {
 
 const testFiles = [...list('tests/pages', '.test.ts'), ...list('tests/pages', '.test.tsx')]
   .filter((file) => !options.tests || options.tests.split(',').some((text) => file.includes(text)))
-  .map((file) => [file, reach(file)]);
+  .map((file) => [file, reach(file)])
+  // 专门针对某个页面的测试排在前面，打开全部页面的测试排在最后：结论相同，但能更早发现改动
+  .sort(([, a], [, b]) => a.size - b.size);
 const pages = [
   ...list('src', '.tsx').filter((file) => !filters.length || filters.some((text) => file.includes(text))),
   ...filters.filter((file) => file.endsWith('.ts'))

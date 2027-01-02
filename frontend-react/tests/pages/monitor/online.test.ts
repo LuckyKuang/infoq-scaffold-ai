@@ -75,6 +75,8 @@ describe('在线用户', () => {
 
   it.each(['登录地址', '用户名称'])('在“%s”中按回车开始查询', async (label) => {
     const screen = await openPage();
+    await screen.goToPage(2);
+    backend.forget();
     await screen.fill({ [label]: 'x' });
     // 输入时不查询
     expect(backend.calls()).toEqual([]);
@@ -82,6 +84,8 @@ describe('在线用户', () => {
     await screen.field(label).enter();
 
     expect(Object.values(query())).toContain('x');
+    // 从第一页开始显示
+    expect(screen.rows()[0].cell('序号')).toBe('1');
   });
 
   it('没有数据时显示共 0 条，查询失败后可以继续操作', async () => {
