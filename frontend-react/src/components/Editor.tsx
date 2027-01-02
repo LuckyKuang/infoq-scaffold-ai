@@ -102,7 +102,7 @@ export default function Editor({ value, height = 400, minHeight = 400, readOnly 
 
   return (
     <div className="rich-editor">
-      <input ref={fileRef} type="file" accept="image/jpeg,image/png" aria-label="插入图片" hidden onChange={insertImage} />
+      <input ref={fileRef} type="file" accept="image/jpeg,image/png" aria-label="插入图片" style={{ display: 'none' }} onChange={insertImage} />
       <div ref={hostRef} />
     </div>
   );

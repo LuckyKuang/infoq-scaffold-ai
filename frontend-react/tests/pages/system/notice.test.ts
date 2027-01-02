@@ -6,10 +6,11 @@ import {
   expectFiltersClear,
   expectLimits,
   expectListRecovers,
+  expectPageKept,
   expectSelectionCleared,
   itShowsOnlyPermitted
 } from '../../support/form';
-import { confirm, confirmation, dismiss, messages } from '../../support/screen';
+import { confirm, confirmation, dismiss, messages, type Screen } from '../../support/screen';
 
 const holiday = {
   noticeId: 1,
@@ -113,6 +114,13 @@ describe('通知公告', () => {
     it('翻页后不再保留原来的选择', async () => {
       await expectSelectionCleared(await openPage(), '删除');
     });
+
+    it.each<[string, (screen: Screen) => Promise<unknown>]>([
+      ['点击搜索', (screen) => screen.click('搜索')],
+      ['在“公告标题”中按回车', (screen) => screen.field('公告标题').enter()]
+    ])('刷新停在当前页，%s后回到第一页', async (_way, search) => {
+      await expectPageKept(await openPage(), 'GET /system/notice/list', search);
+    });
   });
 
   describe('新增', () => {
@@ -140,6 +148,12 @@ describe('通知公告', () => {
       expect(messages()).toEqual(['操作成功']);
       expect(screen.hasDialog()).toBe(false);
       expect(backend.calls('GET /system/notice/list')).toHaveLength(1);
+    });
+
+    it('插入图片只通过编辑器的工具栏，不显示浏览器自带的文件控件', async () => {
+      await openForm();
+
+      expect(getComputedStyle(document.querySelector('.rich-editor input')!).display).toBe('none');
     });
 
     it('必填项为空或标题过长时提示，不提交', async () => {

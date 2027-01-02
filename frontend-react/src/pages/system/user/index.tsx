@@ -383,7 +383,7 @@ export default function UserPage() {
       {
         title: '操作',
         key: 'action',
-        width: 105,
+        width: 180,
         align: 'center' as const,
         fixed: 'right' as const,
         render: (_, record) => (

@@ -238,6 +238,12 @@ html[data-theme-mode='dark'] .search {
   box-shadow: 0 0 8px rgb(0 0 0 / 10%);
 }
 
+/* 窄屏收起后宽度为 0，不留边线和阴影 */
+.layout-shell .layout-sider.ant-layout-sider-zero-width {
+  border: none;
+  box-shadow: none;
+}
+
 .layout-shell .layout-sider .ant-layout-sider-children {
   display: flex;
   flex-direction: column;
@@ -300,7 +306,7 @@ html[data-theme-mode='dark'] .search {
   color: var(--menu-text);
 }
 
-.sidebar-menu .ant-menu-item:hover,
+.sidebar-menu .ant-menu-item:not(.ant-menu-item-selected):hover,
 .sidebar-menu .ant-menu-submenu-title:hover {
   background: var(--menu-hover) !important;
 }

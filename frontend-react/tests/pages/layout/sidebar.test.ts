@@ -152,6 +152,18 @@ describe('左侧菜单', () => {
     });
   });
 
+  it('收起再展开侧栏后，原来展开的目录保持展开', async () => {
+    const screen = await openShell('/system/log/loginInfo');
+    await sidebar.tree();
+    const opened = sidebar.opened();
+    expect(opened).toEqual(['系统管理', '日志管理', '系统监控']);
+
+    await screen.click('收起侧栏');
+    await screen.click('展开侧栏');
+
+    expect(sidebar.opened()).toEqual(opened);
+  });
+
   describe('窗口较窄时', () => {
     const width = window.innerWidth;
     afterEach(() => resize(width));
@@ -190,6 +202,15 @@ describe('左侧菜单', () => {
       await resize(1200);
       expect(collapsed()).toBe(true);
       expect(useAppStore.getState().device).toBe('desktop');
+    });
+
+    it('打开侧栏时，当前页面所在的目录已经展开', async () => {
+      await resize(600);
+      const screen = await openShell('/system/log/loginInfo');
+
+      await screen.click('展开侧栏');
+
+      expect(sidebar.opened()).toEqual(['系统管理', '日志管理']);
     });
 
     it('离开主界面后不再响应窗口变化', async () => {

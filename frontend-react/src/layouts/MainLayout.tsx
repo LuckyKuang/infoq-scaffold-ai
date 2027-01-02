@@ -167,9 +167,9 @@ export default function MainLayout() {
             theme={menuTheme}
             mode="inline"
             selectedKeys={[menuPath]}
-            openKeys={openKeys}
+            // 收起后的弹出菜单由组件自己管理：收起时组件会清空展开的目录，不能影响再次展开后的状态
+            {...(sidebarOpened && { openKeys, onOpenChange: setOpenKeys })}
             items={items}
-            onOpenChange={setOpenKeys}
             onClick={({ key }) => {
               openMenu(key);
               if (isMobile) toggleSideBar();
