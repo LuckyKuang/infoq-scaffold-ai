@@ -9,7 +9,9 @@ import cc.infoq.system.domain.entity.SysJobLog;
 import cc.infoq.system.domain.vo.SysJobLogVo;
 import cc.infoq.system.mapper.SysJobLogMapper;
 import cc.infoq.system.service.SysJobLogService;
+import cc.infoq.system.support.JobRunMarker;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -93,6 +95,27 @@ public class SysJobLogServiceImpl implements SysJobLogService {
         entity.setDurationMs(durationMs);
         entity.setEndTime(new Date());
         sysJobLogMapper.updateById(entity);
+    }
+
+    @Override
+    public int recordInterrupted() {
+        List<SysJobLog> running = sysJobLogMapper.selectList(new LambdaQueryWrapper<SysJobLog>()
+            .select(SysJobLog::getJobLogId)
+            .eq(SysJobLog::getStatus, STATUS_RUNNING));
+        int interrupted = 0;
+        for (SysJobLog item : running) {
+            if (JobRunMarker.isHeld(item.getJobLogId())) {
+                continue;
+            }
+            // 查询之后任务可能刚好结束，只修改仍为“执行中”的日志
+            interrupted += sysJobLogMapper.update(new LambdaUpdateWrapper<SysJobLog>()
+                .eq(SysJobLog::getJobLogId, item.getJobLogId())
+                .eq(SysJobLog::getStatus, STATUS_RUNNING)
+                .set(SysJobLog::getStatus, Constants.FAIL)
+                .set(SysJobLog::getJobMessage, "任务执行中断：执行进程已退出")
+                .set(SysJobLog::getEndTime, new Date()));
+        }
+        return interrupted;
     }
 
     @Override

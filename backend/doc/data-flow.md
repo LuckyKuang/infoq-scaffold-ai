@@ -364,7 +364,7 @@ LoginInfoEvent
 
 - `/monitor/dataSource`：走 `DataSourceMonitorService`
 - `/monitor/server`：走 `ServerMonitorService`
-- `/monitor/job`、`/monitor/jobLog`：走 Quartz 任务管理与日志服务。暂停的任务不能立即执行；执行日志开始时记为执行中（`2`），结束后改为成功（`0`）或失败（`1`），进程在执行期间被终止时保持执行中
+- `/monitor/job`、`/monitor/jobLog`：走 Quartz 任务管理与日志服务。暂停的任务不能立即执行；执行日志开始时记为执行中（`2`），结束后改为成功（`0`）或失败（`1`），进程在执行期间被终止时，由任一节点在约一分半内改为失败（执行中的任务持有会自动过期的 Redis 标记 `quartz:job:running:<日志ID>`，巡检每分钟一次）
 
 这几条链路说明当前系统已经把“用户态后台管理”和“运行态可观测入口”放在同一个应用里。
 

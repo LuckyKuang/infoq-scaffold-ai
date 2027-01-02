@@ -27,6 +27,13 @@ public interface SysJobLogService {
 
     void recordFailure(Long jobLogId, String message, String exceptionInfo, long durationMs);
 
+    /**
+     * 把执行进程已经中断的“执行中”日志改为失败
+     *
+     * @return 修改的数量
+     */
+    int recordInterrupted();
+
     boolean deleteByIds(Long[] jobLogIds);
 
     void clean();

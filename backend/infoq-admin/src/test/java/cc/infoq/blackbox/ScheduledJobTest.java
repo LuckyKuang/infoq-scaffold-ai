@@ -2,8 +2,16 @@ package cc.infoq.blackbox;
 
 import cc.infoq.blackbox.support.Api;
 import cc.infoq.blackbox.support.BlackboxCase;
+import cc.infoq.common.quartz.core.ManagedQuartzKeyBuilder;
+import cc.infoq.common.quartz.core.ManagedQuartzTaskDispatcher;
+import cc.infoq.common.quartz.core.ManagedQuartzTaskPayload;
+import cc.infoq.system.mapper.SysJobLogMapper;
+import cc.infoq.system.mapper.SysJobMapper;
 import cc.infoq.system.service.SysJobLogService;
 import cc.infoq.system.service.SysJobService;
+import cc.infoq.system.service.impl.SysJobLogServiceImpl;
+import cc.infoq.system.service.impl.SysJobServiceImpl;
+import cc.infoq.system.support.JobRunMarker;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -227,6 +235,7 @@ class ScheduledJobTest extends BlackboxCase {
 
     @Test
     void aRunningJobIsNotReportedAsSuccessful() {
+        JobRunMarker marker = JobRunMarker.hold(9L);
         logs.recordStart(9L, 7L, "alpha", "BIZ", "system.noop", "{}", "manual");
         var running = admin.get("/monitor/jobLog/9").data();
         assertThat(running.path("status").asString()).isEqualTo("2");
@@ -237,6 +246,7 @@ class ScheduledJobTest extends BlackboxCase {
         assertThat(excel(admin.send("POST", "/monitor/jobLog/export", null, null))).singleElement()
             .satisfies(row -> assertThat(row).containsEntry("执行状态", "执行中"));
         logs.recordSuccess(9L, "任务执行成功", 5);
+        marker.close();
         assertThat(value("select duration_ms from sys_job_log where job_log_id = 9", Long.class)).isEqualTo(5);
         assertThat(longs(admin.get("/monitor/jobLog/list?status=0").rows(), "jobLogId")).containsExactly(9L);
     }
@@ -257,6 +267,117 @@ class ScheduledJobTest extends BlackboxCase {
         Map<String, Object> log = awaitLog(id, 1);
         assertThat(log).containsEntry("status", "1").containsEntry("job_message", "任务执行失败");
         assertThat((String) log.get("exception_info")).contains("removed.handler").hasSizeLessThanOrEqualTo(4000);
+    }
+
+    /** 用真实的日志、数据库和 Redis 执行一次任务，任务内容由 work 决定。 */
+    private void execute(long jobId, Runnable work) {
+        ManagedQuartzTaskDispatcher dispatcher = new ManagedQuartzTaskDispatcher() {
+            @Override
+            public void dispatch(String handlerKey, Map<String, Object> params) {
+                work.run();
+            }
+
+            @Override
+            public boolean supports(String handlerKey) {
+                return true;
+            }
+
+            @Override
+            public java.util.Set<String> supportedHandlerKeys() {
+                return java.util.Set.of();
+            }
+        };
+        ManagedQuartzTaskPayload payload = new ManagedQuartzTaskPayload();
+        payload.setJobId(jobId);
+        payload.setTriggerSource("manual");
+        new SysJobServiceImpl(context.getBean(SysJobMapper.class), logs, dispatcher, context.getBean(ManagedQuartzKeyBuilder.class), scheduler)
+            .execute(payload);
+    }
+
+    private Map<String, Object> onlyLog() {
+        return row("select * from sys_job_log");
+    }
+
+    @Test
+    void aJobThatIsStillRunningIsNotReportedAsInterrupted() {
+        execute(DEMO, () -> {
+            assertThat(onlyLog()).containsEntry("status", "2");
+            assertThat(logs.recordInterrupted()).isZero();
+            assertThat(onlyLog()).containsEntry("status", "2").containsEntry("end_time", null);
+        });
+        assertThat(onlyLog()).containsEntry("status", "0").containsEntry("job_message", "任务执行成功");
+        assertThat(redis.heldLocks()).isEmpty();
+        assertThat(logs.recordInterrupted()).isZero();
+    }
+
+    @Test
+    void failedJobsReleaseTheirMarkerToo() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> execute(DEMO, () -> {
+            throw new IllegalStateException("boom");
+        })).isInstanceOf(IllegalStateException.class).hasMessage("boom");
+        assertThat(onlyLog()).containsEntry("status", "1").containsEntry("job_message", "任务执行失败");
+        assertThat(redis.heldLocks()).isEmpty();
+    }
+
+    @Test
+    void logsOfAKilledProcessAreReportedAsFailed() {
+        logs.recordStart(8L, 7L, "killed", "BIZ", "system.noop", "{}", "schedule");
+        log(7, 7, "done", "0", "schedule", "2026-01-01 00:00:00");
+        JobRunMarker other = JobRunMarker.hold(9L);
+        logs.recordStart(9L, 7L, "on another node", "BIZ", "system.noop", "{}", "schedule");
+
+        assertThat(logs.recordInterrupted()).isEqualTo(1);
+
+        assertThat(row("select * from sys_job_log where job_log_id = 8")).containsEntry("status", "1").containsEntry("duration_ms", null)
+            .containsEntry("job_message", "任务执行中断：执行进程已退出").extractingByKey("end_time").isNotNull();
+        assertThat(longs(admin.get("/monitor/jobLog/list?status=1").rows(), "jobLogId")).containsExactly(8L);
+        assertThat(longs(admin.get("/monitor/jobLog/list?status=2").rows(), "jobLogId")).containsExactly(9L);
+        assertThat(longs(admin.get("/monitor/jobLog/list?status=0").rows(), "jobLogId")).containsExactly(7L);
+        other.close();
+        assertThat(logs.recordInterrupted()).isEqualTo(1);
+        assertThat(logs.recordInterrupted()).isZero();
+    }
+
+    @Test
+    void aJobFinishingDuringTheCheckKeepsItsRealResult() {
+        logs.recordStart(9L, 7L, "alpha", "BIZ", "system.noop", "{}", "manual");
+        SysJobLogMapper mapper = context.getBean(SysJobLogMapper.class);
+        SysJobLogMapper finishing = (SysJobLogMapper) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{SysJobLogMapper.class},
+            (proxy, method, args) -> {
+                Object result = method.invoke(mapper, args);
+                if (method.getName().equals("selectList")) {
+                    logs.recordSuccess(9L, "任务执行成功", 5);
+                }
+                return result;
+            });
+
+        assertThat(new SysJobLogServiceImpl(finishing).recordInterrupted()).isZero();
+
+        assertThat(onlyLog()).containsEntry("status", "0").containsEntry("job_message", "任务执行成功");
+    }
+
+    @Test
+    void jobsStillRunWhileRedisIsUnavailable() {
+        redis.failAllCommands();
+        execute(DEMO, () -> assertThat(onlyLog()).containsEntry("status", "2"));
+        assertThat(onlyLog()).containsEntry("status", "0");
+        logs.recordStart(9L, 7L, "alpha", "BIZ", "system.noop", "{}", "manual");
+        org.assertj.core.api.Assertions.assertThatThrownBy(logs::recordInterrupted).isInstanceOf(org.redisson.client.RedisException.class);
+        assertThat(row("select * from sys_job_log where job_log_id = 9")).as("unknown is not interrupted").containsEntry("status", "2");
+    }
+
+    /** 开始时 Redis 不可用，任务没有标记；恢复后会被误判为中断，任务结束时必须改回真实结果。 */
+    @Test
+    void aJobMistakenForInterruptedIsCorrectedWhenItFinishes() {
+        redis.failAllCommands();
+        execute(DEMO, () -> {
+            redis.recover();
+            assertThat(logs.recordInterrupted()).isEqualTo(1);
+            assertThat(onlyLog()).containsEntry("status", "1");
+        });
+        assertThat(onlyLog()).containsEntry("status", "0").containsEntry("job_message", "任务执行成功").extractingByKey("duration_ms").isNotNull();
+        assertThat(redis.heldLocks()).isEmpty();
+        assertThat(logs.recordInterrupted()).isZero();
     }
 
     @Test

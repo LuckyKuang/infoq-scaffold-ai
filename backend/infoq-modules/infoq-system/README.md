@@ -23,7 +23,7 @@
 - 用户与权限：`SysUserServiceImpl`、`SysRoleServiceImpl`、`SysMenuServiceImpl`、`SysPermissionServiceImpl`；删除用户时同事务物理删除其 `sys_oauth_identity` 绑定，角色授权/取消授权接口拒绝操作超级管理员角色
 - 参数配置：`SysConfigServiceImpl` 负责 `configKey -> configValue` 读取、类型化配置面板、恢复默认、排序和账号敏感配置保护
 - 监控：`ServerMonitorServiceImpl`、`DataSourceMonitorServiceImpl`
-- 调度：`SchedulerApplicationRunner`、`QuartzBootstrapCoordinator`、`SysJobServiceImpl`；`execute` 不包外层事务，任务失败时开始/失败日志不会随异常回滚
+- 调度：`SchedulerApplicationRunner`、`QuartzBootstrapCoordinator`、`SysJobServiceImpl`；`execute` 不包外层事务，任务失败时开始/失败日志不会随异常回滚；执行期间持有 `JobRunMarker`，`InterruptedJobLogRunner` 每分钟把进程已中断的“执行中”日志改为失败
 - 插件桥接：`OptionalMailHelper`、`OptionalSseHelper`
 
 ## 4. 上游依赖

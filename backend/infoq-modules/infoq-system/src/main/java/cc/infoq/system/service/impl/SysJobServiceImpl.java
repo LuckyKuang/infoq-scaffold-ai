@@ -14,6 +14,7 @@ import cc.infoq.system.domain.vo.SysJobVo;
 import cc.infoq.system.mapper.SysJobMapper;
 import cc.infoq.system.service.SysJobLogService;
 import cc.infoq.system.service.SysJobService;
+import cc.infoq.system.support.JobRunMarker;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import tools.jackson.core.type.TypeReference;
@@ -191,15 +192,16 @@ public class SysJobServiceImpl implements SysJobService, ManagedQuartzJobExecuto
         SysJob entity = requiredEntity(payload.getJobId());
         long startNanos = System.nanoTime();
         long jobLogId = IdGeneratorUtil.nextLongId();
-        sysJobLogService.recordStart(jobLogId, entity.getJobId(), entity.getJobName(), entity.getJobGroup(),
-            entity.getHandlerKey(), entity.getHandlerParams(), payload.getTriggerSource());
-
-        try {
-            taskDispatcher.dispatch(entity.getHandlerKey(), parseHandlerParams(entity.getHandlerParams()));
-            sysJobLogService.recordSuccess(jobLogId, "任务执行成功", elapsedMillis(startNanos));
-        } catch (Exception e) {
-            sysJobLogService.recordFailure(jobLogId, "任务执行失败", buildStackTrace(e), elapsedMillis(startNanos));
-            throw e;
+        try (JobRunMarker ignored = JobRunMarker.hold(jobLogId)) {
+            sysJobLogService.recordStart(jobLogId, entity.getJobId(), entity.getJobName(), entity.getJobGroup(),
+                entity.getHandlerKey(), entity.getHandlerParams(), payload.getTriggerSource());
+            try {
+                taskDispatcher.dispatch(entity.getHandlerKey(), parseHandlerParams(entity.getHandlerParams()));
+                sysJobLogService.recordSuccess(jobLogId, "任务执行成功", elapsedMillis(startNanos));
+            } catch (Exception e) {
+                sysJobLogService.recordFailure(jobLogId, "任务执行失败", buildStackTrace(e), elapsedMillis(startNanos));
+                throw e;
+            }
         }
     }
 
