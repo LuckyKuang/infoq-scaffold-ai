@@ -58,7 +58,7 @@ TagsView 位于导航栏下方，用于切换访问过的页面。活动态只�
 
 路由进度条由 React `AppRouter.tsx` 和 Vue `permission.ts` 接入 NProgress；这不等于所有异步数据请求都有进度条。
 
-React 认证页使用 `AuthPageShell`；Vue 认证页使用各自 SFC 中的布局。React `KeepAliveView` 保存访问页节点并隐藏非激活视图，Vue `AppMain.vue` 使用 `keep-alive` 与 `cachedViews`。缓存不保证所有页面无重载或无闪烁，须对具体页面验证。现有 panel 动画使用 `0.3s cubic-bezier(0.4, 0, 0.2, 1)`，不要要求每张卡片统一添加 `transition: all`。
+React 认证页使用 `AuthPageShell`；Vue 认证页使用各自 SFC 中的布局。React `KeepAliveView` 保留已打开标签页的页面并隐藏非激活页面，关闭或刷新标签页时重建，Vue `AppMain.vue` 使用 `keep-alive` 与 `cachedViews`。缓存不保证所有页面无重载或无闪烁，须对具体页面验证。现有 panel 动画使用 `0.3s cubic-bezier(0.4, 0, 0.2, 1)`，不要要求每张卡片统一添加 `transition: all`。
 
 ## 7. 深色模式与无障碍
 

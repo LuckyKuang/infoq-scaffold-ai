@@ -87,7 +87,7 @@ pnpm --dir frontend-vue run build:prod
 会话存储、用户名记忆、glob 或对象合并变更时，先验证两端正常登录与刷新、`*`/`**` 和嵌套/数组合并，再执行相应边界回归：
 
 ```bash
-pnpm --dir frontend-react exec vitest --run tests/utils/validate.test.ts tests/utils/scaffold.test.ts tests/pages/login.test.tsx tests/api/login.test.ts tests/utils/request.test.ts
+pnpm --dir frontend-react exec vitest --run tests/utils/validate.test.ts tests/utils/scaffold.test.ts tests/pages/session/login.test.ts tests/api/login.test.ts tests/utils/request.test.ts
 pnpm --dir frontend-vue exec vitest --config vitest.config.ts --run tests/utils/validate.test.ts tests/utils/scaffold.test.ts tests/pages/session/login.test.ts tests/pages/session/browser-session.test.ts tests/pages/session/request.test.ts
 node skills/test-cli/scripts/test_browser_session.mjs
 node skills/test-cli/scripts/test_browser_runtime.mjs
@@ -104,7 +104,7 @@ node skills/test-cli/scripts/test_redis_captcha_seed.mjs
 4. 完成 lint 和受控 production build；浏览器运行态使用真实构建产物和显式枚举 API 的 owned HTTP fixture 可验证 DOM、资源前缀及导航，但须标明没有验证真实认证/Provider/DB/Redis。fixture 未配置的 API、console error、pageerror、导航失败均应失败，记录 `tmp/` 状态、截图和端口关闭证据。
 
 ```bash
-pnpm --dir frontend-react exec vitest --run tests/utils/auth-redirect.test.ts tests/router/app-router.test.tsx tests/router/auth-permission.test.tsx tests/pages/login.test.tsx tests/pages/oauth-callback.test.tsx tests/pages/system/user/profile/oauth-identity.test.tsx
+pnpm --dir frontend-react exec vitest --run tests/utils/auth-redirect.test.ts tests/router/app-router.test.tsx tests/router/auth-permission.test.tsx tests/pages/session tests/pages/system/profile.test.ts
 pnpm --dir frontend-vue exec vitest --config vitest.config.ts --run tests/utils/auth-redirect.test.ts tests/router/index.test.ts tests/pages/session tests/pages/system/profile.test.ts
 # artifact-root 下放置真实生产构建的 react-sub-dist/vue-sub-dist
 node skills/test-cli/scripts/test_admin_routing.mjs --artifact-root tmp/routing-builds --output-dir tmp/test-cli/e2e/routing

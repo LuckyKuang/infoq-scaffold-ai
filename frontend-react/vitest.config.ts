@@ -1,7 +1,7 @@
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
-import { pageMutants } from './tests/tools/page-mutants';
+import { pageMutants } from './tests/tools/page-mutants.ts';
 
 const common = {
   environment: 'jsdom',
@@ -11,6 +11,17 @@ const common = {
   restoreMocks: true,
   css: false
 } as const;
+/** 登录、权限、用户、角色、菜单、部门、任务、邀请码和第三方登录：行和分支必须全部覆盖。 */
+const core = [
+  'src/api/{login,browser-session}.ts',
+  'src/router/{AuthGuard,BackendRouteView}.tsx',
+  'src/router/{public-routes,route-transform}.ts',
+  'src/store/modules/{user,permission}.ts',
+  'src/utils/{auth,auth-redirect,crypto,jsencrypt,permission,request}.ts',
+  'src/pages/{login,register,forgot-password,oauth-callback}.tsx',
+  'src/pages/monitor/job/**',
+  'src/pages/system/{user,role,menu,dept,invite}/**'
+];
 const resolve = { alias: { '@': path.resolve(import.meta.dirname, './src') } };
 
 export default defineConfig({
@@ -25,12 +36,13 @@ export default defineConfig({
       reporter: ['text', 'html', 'lcov'],
       reportsDirectory: './coverage',
       include: ['src/**/*.{ts,tsx}'],
+      // main.tsx 只负责装配，由生产构建和浏览器冒烟测试检查
       exclude: ['src/main.tsx', 'src/types/**/*.d.ts'],
+      // 与后端标准一致；只能提高，不能为通过而降低或增加排除项
       thresholds: {
-        lines: 45,
-        functions: 38,
-        branches: 44,
-        statements: 46
+        lines: 95,
+        branches: 90,
+        ...Object.fromEntries(core.map((files) => [files, { lines: 100, branches: 100 }]))
       }
     },
     projects: [
@@ -44,7 +56,7 @@ export default defineConfig({
           // Ant Design-heavy jsdom cases become flaky under worker contention.
           maxWorkers: 1,
           include: ['tests/**/*.test.{ts,tsx}'],
-          exclude: ['node_modules', 'dist', 'coverage', 'tests/pages/session/**']
+          exclude: ['node_modules', 'dist', 'coverage', 'tests/pages/*/*.test.{ts,tsx}']
         }
       },
       {
@@ -56,7 +68,7 @@ export default defineConfig({
           setupFiles: ['./tests/support/setup.ts'],
           // 每个文件首次打开整个应用时需要编译全部页面
           testTimeout: 20_000,
-          include: ['tests/pages/session/**/*.test.{ts,tsx}']
+          include: ['tests/pages/*/*.test.{ts,tsx}']
         }
       }
     ]

@@ -135,20 +135,22 @@ pnpm --dir frontend-react run test
 pnpm --dir frontend-react run test:coverage
 ```
 
-Vue 页面用例（`frontend-vue/tests/pages`）运行真实的页面、Element Plus、路由、Pinia、权限指令和请求封装，只在网络边界替换后端应答，并按用户看到的名称操作和断言。未登记的接口、Vue 警告、未处理的异常都会使用例失败。
+页面用例（两端的 `tests/pages`）运行真实的页面、组件库（Element Plus、Ant Design）、路由、状态管理、权限判断和请求封装，只在网络边界替换后端应答，并按用户看到的名称操作和断言。未登记的接口、控制台警告、未处理的异常都会使用例失败。
 
 后端替身同时按后端清单检查每一次请求，前后端不一致时用例失败：
 
-- 接口必须存在，当前用户必须有它要求的权限；新增、修改、删除和导出所需的权限必须与所点按钮的 `v-hasPermi` 一致（清单为 `backend/infoq-admin/src/test/resources/endpoint-access.csv`）。
+- 接口必须存在，当前用户必须有它要求的权限（清单为 `backend/infoq-admin/src/test/resources/endpoint-access.csv`）。Vue 中新增、修改、删除和导出所需的权限必须与所点按钮的 `v-hasPermi` 一致；React 没有权限指令，各页面用 `itShowsOnlyPermitted` 列出每个权限对应的按钮和接口，逐个核对。
 - `tests/pages/contract` 逐条核对表单与后端字段规则（`field-rules.txt`）、页面用到的权限标识和接口模块中的全部地址。后端改动规则后，这里会指出需要同步的页面；确实只由后端检查的规则在用例中逐条列明。
 
-覆盖率只说明代码被执行过，不说明用例能发现错误。修改 Vue 页面或其用例后，用改坏检查核对：它逐处改动页面（去掉权限、去掉校验规则、反转判断、删除调用等，不修改源文件），再运行该页面的用例，列出没有被发现的改动。
+覆盖率只说明代码被执行过，不说明用例能发现错误。修改页面或其用例后，用改坏检查核对：它逐处改动页面（去掉权限、去掉校验规则、反转判断、删除调用等，不修改源文件），再运行该页面的用例，列出没有被发现的改动。
 
 ```bash
 pnpm --dir frontend-vue run test:mutation system/user/index login          # 指定页面，检查全部改动
 pnpm --dir frontend-vue run test:mutation --jobs=4                         # 全部页面，每页抽取 20 处
 pnpm --dir frontend-vue run test:mutation src/utils/request.ts --tests=session   # 页面以外的源文件需指明相关用例
 ```
+
+React 使用相同的命令，把工作区换成 `frontend-react`。
 
 用例一直不结束时，该改动按死循环计为发现，并在结果中单独列为“超时”；超时数量多时先核对原因，不能直接当作检出率。登录、权限、用户、角色、菜单、部门、任务、邀请码页面的检出率应不低于 90%。该检查耗时较长，只在本地手动运行，不进入 CI。
 
@@ -186,7 +188,7 @@ Docker 排障可单独构建通用镜像，但不得把后端私钥、生产 RSA
 - `playwright_core.mjs` 检查导航 HTTP 状态、URL、可选可见文本和 console/pageerror，并采集截图；HTTP 失败不能通过，但 HTTP 200 返回的空白页或 401/404 页面 DOM 仍需业务可见内容断言和截图审阅。`networkidle` 超时会继续取证，不能仅依据 runner 退出码宣布页面完整验收。
 - E2E 自管栈记录 backend/frontend 的 `state.json` 并清理 owned 进程；`--no-start-stack` 复用的服务由其所有者管理。通用 Playwright 状态在 `tmp/test-cli/browser/states/`，CRUD 浏览器状态在当前 run 的 `browser-state.json`，DevTools 子进程状态/日志在 `tmp/test-cli/browser/chrome-devtools-mcp/`。Playwright 通过 pipe 通信，状态的 `pid` 是 runner PID、`port=null`，不是 Chromium OS PID；以 awaited `browser.close()` 和 `browserClosed` 留存关闭证据。DevTools 记录真实子进程 PID 并核验 owned 进程树退出。
 - 自管栈的 HTTP 就绪探针接受 2xx–4xx；它不能证明验证码、数据库与 Redis 真正可用，也不能确认已复用服务的 profile/身份。`VITE_APP_PROXY_TARGET` 若已设置会优先于 `--backend-port` 推导值；执行前必须把 API 登录地址、浏览器代理和目标实例核对为同一环境。`--keep-stack-after` 仅在验证及报告落盘均成功后保留栈；落盘失败或期间收到中断会撤销保留决定并关闭 owned 进程，清理错误与原始错误同时保留。
-- React coverage 在 `vite.config.ts` 配置了 lines/functions/branches/statements 阈值；Vue 在 `vitest.config.ts` 配置行与分支阈值，核心文件单独要求 100%，范围见 [CI_VALIDATION.md](./CI_VALIDATION.md)。只运行部分用例时不能加 `--coverage` 判断是否达标。
+- 两端都在 `vitest.config.ts` 配置行与分支阈值，核心文件单独要求 100%，范围见 [CI_VALIDATION.md](./CI_VALIDATION.md)。只运行部分用例时不能加 `--coverage` 判断是否达标。
 - 两端绑定提交不含 origin、带当前部署前缀一次的安全站内路径；普通登录、OAuth 授权与 callback 在副作用前拒绝非法 redirect，只有未提供输入时默认 `/index`。Router 导航移除一次前缀再由 base 添加；后端 callback landing 由受控部署 base 映射选定，不能从用户输入选择外部 origin。根/子路径的真实产物 DOM 与 HTTP/Provider 替身回归可检路由行为，但真实 Provider、邮件、数据库/Redis 登录、OSS 代理和生产监控/灾备仍必须分别具备目标环境证据。
 
 ### 6.6 CRUD 与登录执行限制

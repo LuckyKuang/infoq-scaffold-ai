@@ -59,7 +59,7 @@ pnpm --dir frontend-vue run build:prod
 
 # React admin
 pnpm --dir frontend-react run lint
-pnpm --dir frontend-react run test
+pnpm --dir frontend-react run test:coverage
 pnpm --dir frontend-react run build:prod
 ```
 

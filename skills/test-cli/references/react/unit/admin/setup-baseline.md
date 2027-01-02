@@ -1,40 +1,25 @@
 # 基线准备（frontend-react）
 
-## 必需文件
+`vitest.config.ts` 分为两个项目：
 
-- `vite.config.ts`
-- `tests/setup.ts`
-- `tests/helpers/renderWithRouter.tsx`
-- `tests/**/*.test.ts`
-- `tests/**/*.test.tsx`
+| 项目 | 用例 | 准备文件 | 用途 |
+| --- | --- | --- | --- |
+| `pages` | `tests/pages/*/**` | `tests/support/setup.ts` | 页面、组件、布局、会话，以及与后端的对照 |
+| `unit` | 其余 `tests/**` | `tests/setup.ts` | 不需要界面的工具函数、状态、路由与接口封装 |
 
-## `vite.config.ts` 关键项
+## `tests/support`
 
-- `test.environment: 'jsdom'`
-- `test.setupFiles: ['./tests/setup.ts']`
-- `test.globals: true`
-- `test.include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx']`
-- `test.css: false`
-- 启用 `test.mockReset`、`test.clearMocks`、`test.restoreMocks`
-- 别名：`@ -> ./src`
+| 文件 | 内容 |
+| --- | --- |
+| `app.tsx` | 打开页面，指定当前用户、权限、地址；提供字典数据；收集控制台警告 |
+| `shell.ts` | 打开带菜单、标签页和顶部栏的主界面 |
+| `backend.ts` | 登记后端应答、核对请求，按后端清单检查接口与权限 |
+| `browser.ts` | 下载、外部跳转、SSE、WebSocket 等浏览器能力 |
+| `screen.ts` | 按用户看到的名称查找与操作；等待界面稳定 |
+| `form.ts` | 各页面共用的检查：权限与按钮、长度上限、防重复提交、分页、查询失败后恢复、校验提示清除 |
 
-## `setup.ts` 关键项
+每条用例结束后自动检查：没有不应发出的请求，没有控制台警告。
 
-- 加载 `@testing-library/jest-dom/vitest`
-- 在应用模块读取前，于顶层定义内存版 `localStorage` 与 `sessionStorage`
-- Polyfill `window.matchMedia`
-- 提供 `ResizeObserver`
-- 保证 `window.getComputedStyle` 在 jsdom 下可调用
-- 预先加载一次 `@/lang`，确保依赖 i18n 的组件渲染可确定
+## 覆盖率门槛
 
-## `package.json` 脚本
-
-```json
-{
-  "test": "vitest --run",
-  "test:watch": "vitest",
-  "test:coverage": "vitest --run --coverage",
-  "lint:fix": "eslint --fix .",
-  "build:prod": "vite build --mode production"
-}
-```
+写在 `vitest.config.ts` 的 `coverage.thresholds`，由 `pnpm run test:coverage` 检查，CI 使用同一命令。门槛只能提高，不能为通过而降低或增加排除项，见 `docs/CI_VALIDATION.md`。

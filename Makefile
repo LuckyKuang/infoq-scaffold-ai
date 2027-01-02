@@ -44,7 +44,7 @@ test-vue:
 
 test-react:
 	cd frontend-react && pnpm run lint
-	cd frontend-react && pnpm run test
+	cd frontend-react && pnpm run test:coverage
 	cd frontend-react && pnpm run build:prod
 
 validate-utf8:

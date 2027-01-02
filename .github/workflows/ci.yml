@@ -164,7 +164,7 @@ jobs:
           - name: react
             workspace: frontend-react
             checks: |
-              pnpm run test
+              pnpm run test:coverage
               pnpm run lint
               pnpm run build:prod
           - name: vue

@@ -1,63 +1,40 @@
 # Admin 命令
 
-各代码块独立从仓库根目录开始；进入工作区后使用本地 pnpm 依赖。仅 pnpm 不可用时才使用等价 npm 命令。
+各代码块独立从仓库根目录开始。页面用例用目录或文件名筛选，不需要写完整路径。
 
-## 安装与初始化
-
-```bash
-cd frontend-react
-pnpm install
-```
-
-## 运行单个测试文件
+## 定向运行
 
 ```bash
 cd frontend-react
-pnpm exec vitest --run tests/utils/request.test.ts
+pnpm exec vitest --run tests/pages/system/user.test.ts     # 一个页面
+pnpm exec vitest --run tests/pages/layout                  # 布局、标签页、实时推送
+pnpm exec vitest --run tests/pages/session                 # 登录、会话、请求封装、动态菜单
+pnpm exec vitest --run tests/pages/contract                # 与后端权限、字段规则、接口地址的对照
+pnpm exec vitest --run --project unit                      # 不需要界面的工具函数
 ```
 
-## 运行 P0 基线批次
+## 改坏检查
+
+修改页面或用例后核对用例能否发现错误，选项说明见 `tests/tools/run-page-mutations.mjs` 开头。核心页面检出率不低于 90%。
 
 ```bash
 cd frontend-react
-pnpm exec vitest --run \
-  tests/utils/auth.test.ts \
-  tests/utils/crypto.test.ts \
-  tests/utils/request.test.ts \
-  tests/store/layout-store.test.ts \
-  tests/store/permission-store.test.ts \
-  tests/router/auth-permission.test.tsx \
-  tests/router/backend-route-view.test.tsx \
-  tests/router/path-to-component.test.ts \
-  tests/router/route-transform.test.ts
+pnpm run test:mutation system/user/index login
+pnpm run test:mutation src/store/modules/tagsView.ts src/layouts/TagsViewBar.tsx --tests=layout
 ```
 
-## 运行 P1 布局与复用组件
+它占用较多 CPU，不与全量单测同时运行，用 `--jobs=N` 限制数量。
+
+## 全量质量门禁
 
 ```bash
 cd frontend-react
-pnpm exec vitest --run \
-  tests/components/bridge-components.test.tsx \
-  tests/components/common-components.test.tsx \
-  tests/components/svg-icon.test.tsx \
-  tests/components/upload-editor.test.tsx \
-  tests/layout/keep-alive.test.tsx \
-  tests/layout/main-layout-icons.test.tsx \
-  tests/layout/tags-view-bar.test.tsx
+pnpm run test:coverage
+pnpm run lint
+pnpm run build:prod
 ```
 
-## 运行 P2 代表性页面
-
-```bash
-cd frontend-react
-pnpm exec vitest --run \
-  tests/pages/login.test.tsx \
-  tests/pages/home.test.tsx \
-  tests/pages/cache-page.test.tsx \
-  tests/pages/system-pages.test.tsx \
-  tests/pages/ops-pages.test.tsx \
-  tests/pages/monitor-auth-profile.test.tsx
-```
+`test:coverage` 同时检查覆盖率门槛，只运行部分用例时不要加 `--coverage`。构建前先从仓库根目录执行 `node tools/validate_utf8.mjs`。production 构建保持环境无关，不读取目标环境 RSA，也不内嵌 `config.js`；构建后运行 `production_config.mjs check-artifact`。完整前置与验收边界见 `docs/TESTING.md`。
 
 ## 运行态后续验证
 
@@ -72,15 +49,3 @@ node skills/test-cli/scripts/playwright_cli.mjs admin-route-probe --list-routes
 `captcha_login.mjs` 需配置 `INFOQ_TEST_REDIS_*` 或 `--redis-*`，并与后端使用同一 Redis。
 
 `run_admin_e2e.mjs` 自管本地栈，状态写入 `tmp/test-cli/e2e/stack/react/state.json`，完成、失败或中断后按状态文件收口 owned 端口；手动启动的进程由开发者自行收口。详见 `references/runtime/admin-commands.md`。
-
-## 全量质量门禁
-
-```bash
-cd frontend-react
-pnpm run test
-pnpm run test:coverage
-pnpm run lint
-pnpm run build:prod
-```
-
-构建前先从仓库根目录执行 `node tools/validate_utf8.mjs`。production 构建保持环境无关，不读取目标环境 RSA，也不内嵌 `config.js`；构建后运行 `production_config.mjs check-artifact`。真实加密与登录须在部署期渲染运行时配置后验证。完整前置与验收边界见 `docs/TESTING.md`。
