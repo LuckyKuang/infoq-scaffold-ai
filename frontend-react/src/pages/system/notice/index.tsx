@@ -12,6 +12,7 @@ import Editor from '@/components/Editor';
 import CrudModal from '@/components/CrudModal';
 import modal from '@/utils/modal';
 import auth from '@/utils/permission';
+import { maxLength } from '@/utils/validate';
 
 const initialQuery: NoticeQuery = {
   pageNum: 1,
@@ -51,6 +52,7 @@ export default function NoticePage() {
       const response = await listNotice(nextQuery);
       setList(response.rows);
       setTotal(response.total);
+      setSelectedIds([]);
     } finally {
       setLoading(false);
     }
@@ -72,14 +74,14 @@ export default function NoticePage() {
       dataIndex: 'noticeType',
       width: 120,
       align: 'center',
-      render: (value: string) => <DictTag options={dict.sys_notice_type || []} value={value} />
+      render: (value: string) => <DictTag options={dict.sys_notice_type} value={value} />
     },
     {
       title: '状态',
       dataIndex: 'status',
       width: 120,
       align: 'center',
-      render: (value: string) => <DictTag options={dict.sys_notice_status || []} value={value} />
+      render: (value: string) => <DictTag options={dict.sys_notice_status} value={value} />
     },
     {
       title: '创建者',
@@ -90,7 +92,7 @@ export default function NoticePage() {
     {
       title: '创建时间',
       dataIndex: 'createTime',
-      width: 120,
+      width: 180,
       align: 'center'
     },
     {
@@ -127,29 +129,24 @@ export default function NoticePage() {
   };
 
   const handleAdd = () => {
-    form.setFieldsValue(initialForm);
+    form.resetFields();
     setDialogOpen(true);
   };
 
   const handleEdit = async (noticeId: string | number) => {
     const response = await getNotice(noticeId);
-    form.setFieldsValue({ ...initialForm, ...response.data });
+    form.resetFields();
+    form.setFieldsValue(response.data);
     setDialogOpen(true);
   };
 
-  const handleDelete = async (noticeId?: string | number | Array<string | number>) => {
-    const target = noticeId || selectedIds;
-    if (!target || (Array.isArray(target) && target.length === 0)) {
-      modal.msgWarning('请选择要删除的公告');
-      return;
-    }
-    const confirmed = await modal.confirm(`是否确认删除公告编号为 "${Array.isArray(target) ? target.join(',') : target}" 的数据项？`);
+  const handleDelete = async (target: string | number | Array<string | number>) => {
+    const confirmed = await modal.confirm(`是否确认删除公告编号为 "${target}" 的数据项？`);
     if (!confirmed) {
       return;
     }
     await delNotice(target);
     modal.msgSuccess('删除成功');
-    setSelectedIds([]);
     loadList(query);
   };
 
@@ -164,7 +161,6 @@ export default function NoticePage() {
       }
       modal.msgSuccess('操作成功');
       setDialogOpen(false);
-      form.resetFields();
       loadList(query);
     } finally {
       setSubmitting(false);
@@ -206,7 +202,7 @@ export default function NoticePage() {
                     placeholder="公告类型"
                     style={{ width: '100%' }}
                     value={query.noticeType || undefined}
-                    options={(dict.sys_notice_type || []).map((item) => ({ label: item.label, value: item.value }))}
+                    options={dict.sys_notice_type.map((item) => ({ label: item.label, value: item.value }))}
                     onChange={(value) => setQuery((prev) => ({ ...prev, noticeType: value || '' }))}
                   />
                 </Form.Item>
@@ -247,7 +243,12 @@ export default function NoticePage() {
               </Button>
             )}
             {auth.hasPermiOr(['system:notice:remove']) && (
-              <Button className="btn-plain-danger" icon={<DeleteOutlined />} onClick={() => handleDelete()} disabled={selectedIds.length === 0}>
+              <Button
+                className="btn-plain-danger"
+                icon={<DeleteOutlined />}
+                onClick={() => handleDelete(selectedIds)}
+                disabled={selectedIds.length === 0}
+              >
                 删除
               </Button>
             )}
@@ -296,18 +297,18 @@ export default function NoticePage() {
           </Form.Item>
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Item label="公告标题" name="noticeTitle" rules={[{ required: true, message: '公告标题不能为空' }]}>
+              <Form.Item label="公告标题" name="noticeTitle" rules={[{ required: true, message: '公告标题不能为空' }, maxLength('公告标题', 50)]}>
                 <Input />
               </Form.Item>
             </Col>
             <Col span={12}>
               <Form.Item label="公告类型" name="noticeType" rules={[{ required: true, message: '公告类型不能为空' }]}>
-                <Select options={(dict.sys_notice_type || []).map((item) => ({ label: item.label, value: item.value }))} />
+                <Select options={dict.sys_notice_type.map((item) => ({ label: item.label, value: item.value }))} />
               </Form.Item>
             </Col>
             <Col span={24}>
               <Form.Item label="状态" name="status">
-                <Radio.Group options={(dict.sys_notice_status || []).map((item) => ({ label: item.label, value: item.value }))} />
+                <Radio.Group options={dict.sys_notice_status.map((item) => ({ label: item.label, value: item.value }))} />
               </Form.Item>
             </Col>
             <Col span={24}>

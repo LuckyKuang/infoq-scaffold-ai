@@ -3,7 +3,7 @@ import { CloseOutlined, DeleteOutlined, DownloadOutlined, EditOutlined, PlusOutl
 import { Button, Card, Col, Form, Input, InputNumber, Row, Select, Space, Table, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { getType, optionselect as getDictTypeOptions } from '@/api/system/dict/type';
+import { optionselect as getDictTypeOptions } from '@/api/system/dict/type';
 import type { DictTypeVO } from '@/api/system/dict/type/types';
 import { addData, delData, getData, listData, updateData } from '@/api/system/dict/data';
 import type { DictDataForm, DictDataQuery, DictDataVO } from '@/api/system/dict/data/types';
@@ -15,6 +15,7 @@ import CrudModal from '@/components/CrudModal';
 import modal from '@/utils/modal';
 import auth from '@/utils/permission';
 import { download } from '@/utils/request';
+import { maxLength } from '@/utils/validate';
 
 const initialQuery: DictDataQuery = {
   pageNum: 1,
@@ -35,7 +36,7 @@ const initialForm: DictDataForm = {
   remark: ''
 };
 
-const listClassOptions: Array<{ label: string; value: ElTagType | 'default' }> = [
+const listClassOptions: Array<{ label: string; value: ElTagType }> = [
   { label: '默认', value: 'default' },
   { label: '主要', value: 'primary' },
   { label: '成功', value: 'success' },
@@ -47,7 +48,7 @@ const listClassOptions: Array<{ label: string; value: ElTagType | 'default' }> =
 export default function DictDataPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const dictId = location.pathname.split('/').pop();
+  const dictId = location.pathname.split('/').pop()!;
   const [query, setQuery] = useState<DictDataQuery>(initialQuery);
   const [defaultDictType, setDefaultDictType] = useState('');
   const [typeOptions, setTypeOptions] = useState<DictTypeVO[]>([]);
@@ -61,47 +62,35 @@ export default function DictDataPage() {
   const [form] = Form.useForm<DictDataForm>();
   const dictCode = Form.useWatch('dictCode', form);
 
-  const loadTypeOptions = useCallback(async () => {
-    const response = await getDictTypeOptions();
-    setTypeOptions(response.data);
-  }, []);
-
   const loadList = useCallback(async (nextQuery: DictDataQuery) => {
     setLoading(true);
     try {
       const response = await listData(nextQuery);
       setList(response.rows);
       setTotal(response.total);
+      setSelectedIds([]);
     } finally {
       setLoading(false);
     }
   }, []);
 
-  const loadCurrentType = useCallback(
-    async (baseQuery: DictDataQuery) => {
-      if (!dictId) {
+  useEffect(() => {
+    const loadCurrentType = async () => {
+      // 有列表权限的用户不一定能查看字典详情，当前字典从选项中查找
+      const { data } = await getDictTypeOptions();
+      setTypeOptions(data);
+      const current = data.find((item) => String(item.dictId) === dictId);
+      if (!current) {
+        modal.msgError('字典不存在');
         return;
       }
-      const response = await getType(dictId);
-      const info = response.data;
-      if (!info) {
-        return;
-      }
-      const nextQuery = {
-        ...baseQuery,
-        dictType: info.dictType
-      };
-      setDefaultDictType(info.dictType);
+      const nextQuery = { ...initialQuery, dictType: current.dictType };
+      setDefaultDictType(current.dictType);
       setQuery(nextQuery);
       loadList(nextQuery);
-    },
-    [dictId, loadList]
-  );
-
-  useEffect(() => {
-    loadTypeOptions();
-    loadCurrentType(initialQuery);
-  }, [loadCurrentType, loadTypeOptions]);
+    };
+    loadCurrentType();
+  }, [dictId, loadList]);
 
   const columns: ColumnsType<DictDataVO> = [
     {
@@ -174,47 +163,33 @@ export default function DictDataPage() {
   };
 
   const handleReset = () => {
-    const next = {
-      ...query,
-      pageNum: 1,
-      dictLabel: '',
-      dictType: defaultDictType
-    };
+    const next = { ...initialQuery, dictType: defaultDictType };
     setQuery(next);
     loadList(next);
   };
 
   const handleAdd = () => {
-    form.setFieldsValue({
-      ...initialForm,
-      dictType: query.dictType
-    });
+    form.resetFields();
+    form.setFieldsValue({ dictType: query.dictType });
     setDialogOpen(true);
   };
 
-  const handleEdit = async (dictCode?: string | number) => {
-    if (!dictCode) {
-      return;
-    }
+  const handleEdit = async (dictCode: string | number) => {
     const response = await getData(dictCode);
-    form.setFieldsValue({ ...initialForm, ...response.data });
+    form.resetFields();
+    form.setFieldsValue(response.data);
     setDialogOpen(true);
   };
 
-  const handleDelete = async (dictCode?: string | number | Array<string | number>) => {
-    const target = dictCode || selectedIds;
-    if (!target || (Array.isArray(target) && target.length === 0)) {
-      modal.msgWarning('请选择要删除的字典数据');
-      return;
-    }
-    const confirmed = await modal.confirm(`是否确认删除字典编码为 "${Array.isArray(target) ? target.join(',') : target}" 的数据项？`);
+  const handleDelete = async (target: string | number | Array<string | number>) => {
+    const confirmed = await modal.confirm(`是否确认删除字典编码为 "${target}" 的数据项？`);
     if (!confirmed) {
       return;
     }
     await delData(target);
-    clearDictCache(query.dictType);
+    // 查询条件可能已经改选其他字典，以列表中数据所属的字典为准
+    clearDictCache(list[0].dictType);
     modal.msgSuccess('删除成功');
-    setSelectedIds([]);
     loadList(query);
   };
 
@@ -227,7 +202,7 @@ export default function DictDataPage() {
       } else {
         await addData(values);
       }
-      clearDictCache(query.dictType);
+      clearDictCache(values.dictType);
       modal.msgSuccess('操作成功');
       setDialogOpen(false);
       loadList(query);
@@ -248,7 +223,7 @@ export default function DictDataPage() {
                     style={{ width: '100%' }}
                     value={query.dictType}
                     options={typeOptions.map((item) => ({ label: item.dictName, value: item.dictType }))}
-                    onChange={(value) => setQuery((prev) => ({ ...prev, dictType: value || '' }))}
+                    onChange={(dictType) => setQuery((prev) => ({ ...prev, dictType }))}
                   />
                 </Form.Item>
               </Col>
@@ -302,7 +277,7 @@ export default function DictDataPage() {
               <Button
                 danger
                 icon={<DeleteOutlined />}
-                onClick={() => handleDelete()}
+                onClick={() => handleDelete(selectedIds)}
                 disabled={selectedIds.length === 0}
                 style={{ borderColor: '#ffccc7' }}
               >
@@ -364,13 +339,13 @@ export default function DictDataPage() {
           <Form.Item label="字典类型" name="dictType">
             <Input disabled />
           </Form.Item>
-          <Form.Item label="数据标签" name="dictLabel" rules={[{ required: true, message: '数据标签不能为空' }]}>
+          <Form.Item label="数据标签" name="dictLabel" rules={[{ required: true, message: '数据标签不能为空' }, maxLength('数据标签', 100)]}>
             <Input />
           </Form.Item>
-          <Form.Item label="数据键值" name="dictValue" rules={[{ required: true, message: '数据键值不能为空' }]}>
+          <Form.Item label="数据键值" name="dictValue" rules={[{ required: true, message: '数据键值不能为空' }, maxLength('数据键值', 100)]}>
             <Input />
           </Form.Item>
-          <Form.Item label="样式属性" name="cssClass">
+          <Form.Item label="样式属性" name="cssClass" rules={[maxLength('样式属性', 100)]}>
             <Input />
           </Form.Item>
           <Form.Item label="显示排序" name="dictSort" rules={[{ required: true, message: '字典排序不能为空' }]}>
@@ -379,7 +354,7 @@ export default function DictDataPage() {
           <Form.Item label="回显样式" name="listClass">
             <Select options={listClassOptions.map((item) => ({ label: `${item.label}(${item.value})`, value: item.value }))} />
           </Form.Item>
-          <Form.Item label="备注" name="remark">
+          <Form.Item label="备注" name="remark" rules={[maxLength('备注', 500)]}>
             <Input.TextArea rows={4} />
           </Form.Item>
         </Form>

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { DeleteOutlined, DownloadOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
-import { Button, Card, Col, DatePicker, Form, Input, Row, Space, Table, Tooltip } from 'antd';
+import { Button, Card, Col, Form, Input, Row, Space, Table, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import type { Dayjs } from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 import { addType, delType, getType, listType, refreshCache, updateType } from '@/api/system/dict/type';
 import type { DictTypeForm, DictTypeQuery, DictTypeVO } from '@/api/system/dict/type/types';
 import { clearDictCache } from '@/hooks/useDictOptions';
+import DateRangePicker, { type DateRange } from '@/components/DateRangePicker';
 import Pagination from '@/components/Pagination';
 import RightToolbar from '@/components/RightToolbar';
 import CrudModal from '@/components/CrudModal';
@@ -14,6 +14,7 @@ import modal from '@/utils/modal';
 import auth from '@/utils/permission';
 import { addDateRange } from '@/utils/scaffold';
 import { download } from '@/utils/request';
+import { maxLength } from '@/utils/validate';
 
 const initialQuery: DictTypeQuery = {
   pageNum: 1,
@@ -29,12 +30,10 @@ const initialForm: DictTypeForm = {
   remark: ''
 };
 
-const formatRange = (range: [Dayjs, Dayjs] | null) => (range ? [range[0].format('YYYY-MM-DD HH:mm:ss'), range[1].format('YYYY-MM-DD HH:mm:ss')] : []);
-
 export default function DictTypePage() {
   const navigate = useNavigate();
   const [query, setQuery] = useState<DictTypeQuery>(initialQuery);
-  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>(null);
+  const [dateRange, setDateRange] = useState<DateRange>(null);
   const [loading, setLoading] = useState(false);
   const [showSearch, setShowSearch] = useState(true);
   const [list, setList] = useState<DictTypeVO[]>([]);
@@ -45,12 +44,13 @@ export default function DictTypePage() {
   const [form] = Form.useForm<DictTypeForm>();
   const dictId = Form.useWatch('dictId', form);
 
-  const loadList = useCallback(async (nextQuery: DictTypeQuery, nextRange: [Dayjs, Dayjs] | null) => {
+  const loadList = useCallback(async (nextQuery: DictTypeQuery, nextRange: DateRange) => {
     setLoading(true);
     try {
-      const response = await listType(addDateRange({ ...nextQuery }, formatRange(nextRange)));
+      const response = await listType(addDateRange(nextQuery, nextRange));
       setList(response.rows);
       setTotal(response.total);
+      setSelectedIds([]);
     } finally {
       setLoading(false);
     }
@@ -125,33 +125,25 @@ export default function DictTypePage() {
   };
 
   const handleAdd = () => {
-    form.setFieldsValue(initialForm);
+    form.resetFields();
     setDialogOpen(true);
   };
 
-  const handleEdit = async (dictId?: string | number) => {
-    if (!dictId) {
-      return;
-    }
+  const handleEdit = async (dictId: string | number) => {
     const response = await getType(dictId);
-    form.setFieldsValue({ ...initialForm, ...response.data });
+    form.resetFields();
+    form.setFieldsValue(response.data);
     setDialogOpen(true);
   };
 
-  const handleDelete = async (dictId?: string | number | Array<string | number>) => {
-    const target = dictId || selectedIds;
-    if (!target || (Array.isArray(target) && target.length === 0)) {
-      modal.msgWarning('请选择要删除的字典类型');
-      return;
-    }
-    const confirmed = await modal.confirm(`是否确认删除字典编号为 "${Array.isArray(target) ? target.join(',') : target}" 的数据项？`);
+  const handleDelete = async (target: string | number | Array<string | number>) => {
+    const confirmed = await modal.confirm(`是否确认删除字典编号为 "${target}" 的数据项？`);
     if (!confirmed) {
       return;
     }
     await delType(target);
     clearDictCache();
     modal.msgSuccess('删除成功');
-    setSelectedIds([]);
     loadList(query, dateRange);
   };
 
@@ -203,13 +195,7 @@ export default function DictTypePage() {
               </Col>
               <Col xs={24} md={12} xl={6}>
                 <Form.Item label="创建时间" style={{ width: '100%', marginBottom: 12 }}>
-                  <DatePicker.RangePicker
-                    showTime
-                    placeholder={['开始日期', '结束日期']}
-                    style={{ width: '100%' }}
-                    value={dateRange}
-                    onChange={(value) => setDateRange((value as [Dayjs, Dayjs]) || null)}
-                  />
+                  <DateRangePicker value={dateRange} onChange={setDateRange} />
                 </Form.Item>
               </Col>
               <Col xs={24}>
@@ -248,7 +234,12 @@ export default function DictTypePage() {
               </Button>
             )}
             {auth.hasPermiOr(['system:dict:remove']) && (
-              <Button className="btn-plain-danger" icon={<DeleteOutlined />} onClick={() => handleDelete()} disabled={selectedIds.length === 0}>
+              <Button
+                className="btn-plain-danger"
+                icon={<DeleteOutlined />}
+                onClick={() => handleDelete(selectedIds)}
+                disabled={selectedIds.length === 0}
+              >
                 删除
               </Button>
             )}
@@ -256,7 +247,7 @@ export default function DictTypePage() {
               <Button
                 className="btn-plain-warning"
                 icon={<DownloadOutlined />}
-                onClick={() => download('/system/dict/type/export', addDateRange({ ...query }, formatRange(dateRange)), `dict_${Date.now()}.xlsx`)}
+                onClick={() => download('/system/dict/type/export', addDateRange(query, dateRange), `dict_${Date.now()}.xlsx`)}
               >
                 导出
               </Button>
@@ -316,13 +307,13 @@ export default function DictTypePage() {
           <Form.Item name="dictId" hidden>
             <Input />
           </Form.Item>
-          <Form.Item label="字典名称" name="dictName" rules={[{ required: true, message: '字典名称不能为空' }]}>
+          <Form.Item label="字典名称" name="dictName" rules={[{ required: true, message: '字典名称不能为空' }, maxLength('字典名称', 100)]}>
             <Input />
           </Form.Item>
-          <Form.Item label="字典类型" name="dictType" rules={[{ required: true, message: '字典类型不能为空' }]}>
+          <Form.Item label="字典类型" name="dictType" rules={[{ required: true, message: '字典类型不能为空' }, maxLength('字典类型', 100)]}>
             <Input />
           </Form.Item>
-          <Form.Item label="备注" name="remark">
+          <Form.Item label="备注" name="remark" rules={[maxLength('备注', 500)]}>
             <Input.TextArea rows={4} />
           </Form.Item>
         </Form>

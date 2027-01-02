@@ -12,6 +12,7 @@ import CrudModal from '@/components/CrudModal';
 import modal from '@/utils/modal';
 import auth from '@/utils/permission';
 import { download } from '@/utils/request';
+import { maxLength } from '@/utils/validate';
 
 const initialQuery: ClientQuery = {
   pageNum: 1,
@@ -57,6 +58,7 @@ export default function ClientPage() {
       const response = await listClient(nextQuery);
       setList(response.rows);
       setTotal(response.total);
+      setSelectedIds([]);
     } finally {
       setLoading(false);
     }
@@ -103,13 +105,13 @@ export default function ClientPage() {
       title: '授权类型',
       dataIndex: 'grantTypeList',
       align: 'center',
-      render: (value: string[]) => <DictTag options={dict.sys_grant_type || []} value={value || []} />
+      render: (value: string[]) => <DictTag options={dict.sys_grant_type} value={value || []} />
     },
     {
       title: '设备类型',
       dataIndex: 'deviceType',
       align: 'center',
-      render: (value: string) => <DictTag options={dict.sys_device_type || []} value={value} />
+      render: (value: string) => <DictTag options={dict.sys_device_type} value={value} />
     },
     {
       title: 'Token活跃超时时间',
@@ -125,7 +127,13 @@ export default function ClientPage() {
       title: '状态',
       dataIndex: 'status',
       align: 'center',
-      render: (value: string, record) => <Switch checked={value === '0'} onChange={(checked) => handleStatusToggle(record, checked)} />
+      render: (value: string, record) => (
+        <Switch
+          checked={value === '0'}
+          disabled={!auth.hasPermiOr(['system:client:edit'])}
+          onChange={(checked) => handleStatusToggle(record, checked)}
+        />
+      )
     },
     {
       title: '操作',
@@ -160,32 +168,24 @@ export default function ClientPage() {
   };
 
   const handleAdd = () => {
-    form.setFieldsValue(initialForm);
+    form.resetFields();
     setDialogOpen(true);
   };
 
-  const handleEdit = async (id?: string | number) => {
-    if (!id) {
-      return;
-    }
+  const handleEdit = async (id: string | number) => {
     const response = await getClient(id);
-    form.setFieldsValue({ ...initialForm, ...response.data });
+    form.resetFields();
+    form.setFieldsValue(response.data);
     setDialogOpen(true);
   };
 
-  const handleDelete = async (id?: string | number | Array<string | number>) => {
-    const target = id || selectedIds;
-    if (!target || (Array.isArray(target) && target.length === 0)) {
-      modal.msgWarning('请选择要删除的客户端');
-      return;
-    }
-    const confirmed = await modal.confirm(`是否确认删除客户端编号为 "${Array.isArray(target) ? target.join(',') : target}" 的数据项？`);
+  const handleDelete = async (target: string | number | Array<string | number>) => {
+    const confirmed = await modal.confirm(`是否确认删除客户端编号为 "${target}" 的数据项？`);
     if (!confirmed) {
       return;
     }
     await delClient(target);
     modal.msgSuccess('删除成功');
-    setSelectedIds([]);
     loadList(query);
   };
 
@@ -241,7 +241,7 @@ export default function ClientPage() {
                     placeholder="状态"
                     style={{ width: '100%' }}
                     value={query.status || undefined}
-                    options={(dict.sys_normal_disable || []).map((item) => ({ label: item.label, value: item.value }))}
+                    options={dict.sys_normal_disable.map((item) => ({ label: item.label, value: item.value }))}
                     onChange={(value) => setQuery((prev) => ({ ...prev, status: value || '' }))}
                   />
                 </Form.Item>
@@ -282,7 +282,12 @@ export default function ClientPage() {
               </Button>
             )}
             {auth.hasPermiOr(['system:client:remove']) && (
-              <Button className="btn-plain-danger" icon={<DeleteOutlined />} onClick={() => handleDelete()} disabled={selectedIds.length === 0}>
+              <Button
+                className="btn-plain-danger"
+                icon={<DeleteOutlined />}
+                onClick={() => handleDelete(selectedIds)}
+                disabled={selectedIds.length === 0}
+              >
                 删除
               </Button>
             )}
@@ -340,17 +345,17 @@ export default function ClientPage() {
           <Form.Item name="clientId" hidden>
             <Input />
           </Form.Item>
-          <Form.Item label="客户端Key" name="clientKey" rules={[{ required: true, message: '客户端Key不能为空' }]}>
+          <Form.Item label="客户端Key" name="clientKey" rules={[{ required: true, message: '客户端Key不能为空' }, maxLength('客户端Key', 32)]}>
             <Input disabled={Boolean(editingClientId)} />
           </Form.Item>
-          <Form.Item label="客户端秘钥" name="clientSecret" rules={[{ required: true, message: '客户端秘钥不能为空' }]}>
+          <Form.Item label="客户端秘钥" name="clientSecret" rules={[{ required: true, message: '客户端秘钥不能为空' }, maxLength('客户端秘钥', 255)]}>
             <Input disabled={Boolean(editingClientId)} />
           </Form.Item>
           <Form.Item label="授权类型" name="grantTypeList" rules={[{ required: true, message: '授权类型不能为空' }]}>
-            <Select mode="multiple" options={(dict.sys_grant_type || []).map((item) => ({ label: item.label, value: item.value }))} />
+            <Select mode="multiple" options={dict.sys_grant_type.map((item) => ({ label: item.label, value: item.value }))} />
           </Form.Item>
           <Form.Item label="设备类型" name="deviceType" rules={[{ required: true, message: '设备类型不能为空' }]}>
-            <Select options={(dict.sys_device_type || []).map((item) => ({ label: item.label, value: item.value }))} />
+            <Select options={dict.sys_device_type.map((item) => ({ label: item.label, value: item.value }))} />
           </Form.Item>
           <Form.Item label="Token活跃超时时间" name="activeTimeout">
             <InputNumber min={1} style={{ width: '100%' }} />
@@ -359,7 +364,7 @@ export default function ClientPage() {
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item label="状态" name="status">
-            <Radio.Group options={(dict.sys_normal_disable || []).map((item) => ({ label: item.label, value: item.value }))} />
+            <Radio.Group options={dict.sys_normal_disable.map((item) => ({ label: item.label, value: item.value }))} />
           </Form.Item>
         </Form>
       </CrudModal>

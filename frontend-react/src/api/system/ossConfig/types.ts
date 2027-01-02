@@ -33,6 +33,6 @@ export interface OssConfigForm {
   isHttps: string;
   accessPolicy: string;
   region: string;
-  status: string;
+  ext1?: string;
   remark: string;
 }

@@ -17,6 +17,3 @@ export interface OssQuery extends PageQuery {
   orderByColumn: string;
   isAsc: string;
 }
-export interface OssForm {
-  file: undefined | string;
-}

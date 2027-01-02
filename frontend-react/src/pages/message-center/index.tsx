@@ -1,7 +1,8 @@
-import { Button, Card, Empty, List, Popconfirm, Space, Tag, Typography } from 'antd';
+import { Button, Card, Empty, Flex, Popconfirm, Spin, Tag, Typography } from 'antd';
 import { CheckOutlined, DeleteOutlined } from '@ant-design/icons';
 import { useEffect } from 'react';
 import { useNoticeStore } from '@/store/modules/notice';
+import './index.css';
 
 const levelColor: Record<string, string> = {
   info: 'blue',
@@ -31,44 +32,29 @@ export default function MessageCenterPage() {
         </Button>
       }
     >
-      {notices.length === 0 && !loading ? (
-        <Empty description="暂无消息" />
-      ) : (
-        <List
-          loading={loading}
-          dataSource={notices}
-          renderItem={(item) => (
-            <List.Item
-              key={item.messageId}
-              actions={[
-                !item.readTime ? (
-                  <Button key="read" type="link" onClick={() => void markRead(item.messageId)}>
-                    标为已读
-                  </Button>
-                ) : null,
-                <Popconfirm key="delete" title="确认删除这条消息？" onConfirm={() => void deleteByIds([item.messageId])}>
-                  <Button type="text" danger icon={<DeleteOutlined />} aria-label="删除消息" />
-                </Popconfirm>
-              ].filter(Boolean)}
-            >
-              <List.Item.Meta
-                title={
-                  <Space>
-                    <Typography.Text strong={!item.readTime}>{item.title}</Typography.Text>
-                    <Tag color={levelColor[item.messageLevel] || 'default'}>{item.messageLevel}</Tag>
-                  </Space>
-                }
-                description={
-                  <>
-                    <Typography.Paragraph style={{ marginBottom: 4, whiteSpace: 'pre-wrap' }}>{item.content || ''}</Typography.Paragraph>
-                    <Typography.Text type="secondary">{item.createTime}</Typography.Text>
-                  </>
-                }
-              />
-            </List.Item>
-          )}
-        />
-      )}
+      <Spin spinning={loading}>
+        {notices.length === 0 && <Empty description={loading ? '' : '暂无消息'} />}
+        {notices.map((item) => (
+          <Flex key={item.messageId} className="message-row" align="center" gap="middle">
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <Flex align="center" gap="small">
+                <Typography.Text strong={!item.readTime}>{item.title}</Typography.Text>
+                <Tag color={levelColor[item.messageLevel]}>{item.messageLevel}</Tag>
+              </Flex>
+              <div className="message-body">{item.content}</div>
+              <Typography.Text type="secondary">{item.createTime}</Typography.Text>
+            </div>
+            {!item.readTime && (
+              <Button type="link" onClick={() => void markRead(item.messageId)}>
+                标为已读
+              </Button>
+            )}
+            <Popconfirm title="确认删除这条消息？" onConfirm={() => void deleteByIds([item.messageId])}>
+              <Button type="text" danger icon={<DeleteOutlined />} aria-label="删除消息" />
+            </Popconfirm>
+          </Flex>
+        ))}
+      </Spin>
     </Card>
   );
 }

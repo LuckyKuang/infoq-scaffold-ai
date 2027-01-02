@@ -10,6 +10,7 @@ import RightToolbar from '@/components/RightToolbar';
 import CrudModal from '@/components/CrudModal';
 import modal from '@/utils/modal';
 import auth from '@/utils/permission';
+import { maxLength } from '@/utils/validate';
 
 const initialQuery: OssConfigQuery = {
   pageNum: 1,
@@ -18,6 +19,12 @@ const initialQuery: OssConfigQuery = {
   bucketName: '',
   status: ''
 };
+
+/** 必填且长度至少 2 个字的表单规则，与后端字段校验一致。 */
+const required = (label: string, max: number) => [
+  { required: true, message: `${label}不能为空` },
+  { min: 2, max, message: `${label}长度必须介于 2 和 ${max} 之间` }
+];
 
 const initialForm: OssConfigForm = {
   ossConfigId: undefined,
@@ -31,7 +38,6 @@ const initialForm: OssConfigForm = {
   isHttps: 'N',
   accessPolicy: '1',
   region: '',
-  status: '1',
   remark: ''
 };
 
@@ -56,6 +62,7 @@ export default function OssConfigPage() {
       const response = await listOssConfig(nextQuery);
       setList(response.rows);
       setTotal(response.total);
+      setSelectedIds([]);
     } finally {
       setLoading(false);
     }
@@ -116,6 +123,7 @@ export default function OssConfigPage() {
       render: (value: string, record) => (
         <Switch
           checked={value === '0'}
+          disabled={!auth.hasPermiOr(['system:ossConfig:edit'])}
           onChange={async (checked) => {
             const nextStatus = checked ? '0' : '1';
             const confirmed = await modal.confirm(`确认要${nextStatus === '0' ? '启用' : '停用'} "${record.configKey}" 配置吗？`);
@@ -151,28 +159,20 @@ export default function OssConfigPage() {
     }
   ];
 
-  const handleEdit = async (ossConfigId?: string | number) => {
-    if (!ossConfigId) {
-      return;
-    }
+  const handleEdit = async (ossConfigId: string | number) => {
     const response = await getOssConfig(ossConfigId);
-    form.setFieldsValue({ ...initialForm, ...response.data });
+    form.resetFields();
+    form.setFieldsValue(response.data);
     setDialogOpen(true);
   };
 
-  const handleDelete = async (ossConfigId?: string | number | Array<string | number>) => {
-    const target = ossConfigId || selectedIds;
-    if (!target || (Array.isArray(target) && target.length === 0)) {
-      modal.msgWarning('请选择要删除的配置');
-      return;
-    }
-    const confirmed = await modal.confirm(`是否确认删除OSS配置编号为 "${Array.isArray(target) ? target.join(',') : target}" 的数据项？`);
+  const handleDelete = async (target: string | number | Array<string | number>) => {
+    const confirmed = await modal.confirm(`是否确认删除OSS配置编号为 "${target}" 的数据项？`);
     if (!confirmed) {
       return;
     }
     await delOssConfig(target);
     modal.msgSuccess('删除成功');
-    setSelectedIds([]);
     loadList(query);
   };
 
@@ -283,7 +283,7 @@ export default function OssConfigPage() {
                 className="btn-plain-primary"
                 icon={<PlusOutlined />}
                 onClick={() => {
-                  form.setFieldsValue(initialForm);
+                  form.resetFields();
                   setDialogOpen(true);
                 }}
               >
@@ -304,7 +304,7 @@ export default function OssConfigPage() {
               <Button
                 danger
                 icon={<DeleteOutlined />}
-                onClick={() => handleDelete()}
+                onClick={() => handleDelete(selectedIds)}
                 disabled={selectedIds.length === 0}
                 style={{ borderColor: '#ffccc7' }}
               >
@@ -352,43 +352,37 @@ export default function OssConfigPage() {
           <Form.Item name="ossConfigId" hidden>
             <Input />
           </Form.Item>
-          <Form.Item label="配置Key" name="configKey" rules={[{ required: true, message: '配置Key不能为空' }]}>
+          {/* 页面不显示扩展字段，但保存时必须带回，否则会被清空 */}
+          <Form.Item name="ext1" hidden>
+            <Input />
+          </Form.Item>
+          <Form.Item label="配置Key" name="configKey" rules={required('配置Key', 20)}>
             <Input disabled={Boolean(editingConfigId)} />
           </Form.Item>
           <Space style={{ width: '100%' }} size={16} align="start">
-            <Form.Item style={{ flex: 1 }} label="访问站点" required>
-              <Space.Compact style={{ width: '100%' }}>
-                <Input value={protocolPrefix} disabled style={{ width: 110 }} />
-                <Form.Item name="endpoint" noStyle rules={[{ required: true, message: '访问站点不能为空' }]}>
-                  <Input />
-                </Form.Item>
-              </Space.Compact>
+            <Form.Item style={{ flex: 1 }} label="访问站点" name="endpoint" rules={required('访问站点', 100)}>
+              <Input prefix={protocolPrefix} />
             </Form.Item>
-            <Form.Item style={{ flex: 1 }} label="自定义域名">
-              <Space.Compact style={{ width: '100%' }}>
-                <Input value={protocolPrefix} disabled style={{ width: 110 }} />
-                <Form.Item name="domain" noStyle>
-                  <Input />
-                </Form.Item>
-              </Space.Compact>
+            <Form.Item style={{ flex: 1 }} label="自定义域名" name="domain" rules={[maxLength('自定义域名', 255)]}>
+              <Input prefix={protocolPrefix} />
             </Form.Item>
           </Space>
-          <Form.Item label="AccessKey" name="accessKey" rules={[{ required: true, message: 'AccessKey不能为空' }]}>
+          <Form.Item label="AccessKey" name="accessKey" rules={required('AccessKey', 100)}>
             <Input />
           </Form.Item>
-          <Form.Item label="SecretKey" name="secretKey" rules={[{ required: true, message: 'SecretKey不能为空' }]}>
+          <Form.Item label="SecretKey" name="secretKey" rules={required('SecretKey', 100)}>
             <Input.Password />
           </Form.Item>
           <Space style={{ width: '100%' }} size={16} align="start">
-            <Form.Item style={{ flex: 1 }} label="桶名称" name="bucketName" rules={[{ required: true, message: '桶名称不能为空' }]}>
+            <Form.Item style={{ flex: 1 }} label="桶名称" name="bucketName" rules={required('桶名称', 100)}>
               <Input />
             </Form.Item>
-            <Form.Item style={{ flex: 1 }} label="前缀" name="prefix">
+            <Form.Item style={{ flex: 1 }} label="前缀" name="prefix" rules={[maxLength('前缀', 255)]}>
               <Input />
             </Form.Item>
           </Space>
           <Form.Item label="是否HTTPS" name="isHttps">
-            <Radio.Group options={(dict.sys_yes_no || []).map((item) => ({ label: item.label, value: item.value }))} />
+            <Radio.Group options={dict.sys_yes_no.map((item) => ({ label: item.label, value: item.value }))} />
           </Form.Item>
           <Form.Item label="桶权限类型" name="accessPolicy">
             <Radio.Group
@@ -399,10 +393,10 @@ export default function OssConfigPage() {
               ]}
             />
           </Form.Item>
-          <Form.Item label="域" name="region">
+          <Form.Item label="域" name="region" rules={[maxLength('域', 255)]}>
             <Input />
           </Form.Item>
-          <Form.Item label="备注" name="remark">
+          <Form.Item label="备注" name="remark" rules={[maxLength('备注', 500)]}>
             <Input.TextArea rows={4} />
           </Form.Item>
         </Form>

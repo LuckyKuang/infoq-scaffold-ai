@@ -1,7 +1,7 @@
 import type { ChangeEvent } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SaveOutlined, SettingOutlined } from '@ant-design/icons';
-import { Button, Card, Drawer, Empty, Form, Input, InputNumber, Select, Space, Spin, Switch, Table, Tabs, Tag, Tooltip, Typography } from 'antd';
+import { Button, Card, Drawer, Empty, Form, Input, InputNumber, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   addConfig,
@@ -13,10 +13,12 @@ import {
   updateConfig,
   updateConfigByKey
 } from '@/api/system/config';
-import type { ConfigForm, ConfigPanel, ConfigPanelGroup, ConfigPanelItem, ConfigReorderForm, ConfigValueType } from '@/api/system/config/types';
+import type { ConfigForm, ConfigPanel, ConfigPanelGroup, ConfigPanelItem, ConfigReorderForm } from '@/api/system/config/types';
 import Pagination from '@/components/Pagination';
 import modal from '@/utils/modal';
+import auth from '@/utils/permission';
 import { download } from '@/utils/request';
+import { maxLength } from '@/utils/validate';
 import { useUserStore } from '@/store/modules/user';
 import './index.css';
 
@@ -47,28 +49,23 @@ const initialForm: ConfigForm = {
 };
 
 const getAllItems = (panel: ConfigPanel) => panel.groups.flatMap((group) => group.items);
-const maskValue = (value?: string) => (value ? '•'.repeat(Math.min(Math.max(value.length, 6), 12)) : '未设置');
+const maskValue = (value?: string | null) => (value ? '•'.repeat(Math.min(Math.max(value.length, 6), 12)) : '未设置');
 const hasDefaultValue = (item: ConfigPanelItem) => item.defaultValue !== null && item.defaultValue !== undefined;
-const toBooleanString = (checked: boolean) => (checked ? 'true' : 'false');
-const defaultPageSize = 5;
-
-const assertConfigPanel = (value: unknown): ConfigPanel => {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error('配置面板响应 data 必须是对象');
+const formatDefaultValue = (item: ConfigPanelItem) => {
+  if (!hasDefaultValue(item)) {
+    return '无默认值';
   }
-  if (!Array.isArray((value as ConfigPanel).groups)) {
-    throw new Error('配置面板响应 data.groups 必须是数组');
-  }
-  return value as ConfigPanel;
+  return item.valueType === 'password' ? maskValue(item.defaultValue) : item.defaultValue || '空字符串';
 };
+const defaultPageSize = 5;
 
 export default function ConfigPage() {
   const [panel, setPanel] = useState<ConfigPanel>(initialPanel);
   const [loading, setLoading] = useState(false);
   const [activeGroupKey, setActiveGroupKey] = useState('all');
   const [savingKeys, setSavingKeys] = useState<Record<string, boolean>>({});
-  const [editingKeys, setEditingKeys] = useState<Record<string, boolean>>({});
-  const [editingValues, setEditingValues] = useState<Record<string, string>>({});
+  /** 正在编辑的文本，没有记录表示不在编辑。 */
+  const [editingValues, setEditingValues] = useState<Record<string, string | undefined>>({});
   const [listPagination, setListPagination] = useState({ page: 1, limit: defaultPageSize });
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -76,24 +73,20 @@ export default function ConfigPage() {
   const [form] = Form.useForm<ConfigForm>();
   const roles = useUserStore((state) => state.roles);
   const isSuperAdmin = roles.includes('superadmin');
-  const watchedValueType = Form.useWatch('valueType', form) as ConfigValueType | undefined;
+  const canEdit = auth.hasPermiOr(['system:config:edit']);
+  const watchedValueType = Form.useWatch('valueType', form);
   const groupOptions = useMemo(() => panel.groups.map((group) => ({ label: group.groupName, value: group.groupKey })), [panel.groups]);
 
   const loadPanel = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await getConfigPanel();
-      const nextPanel = assertConfigPanel(response.data);
-      setPanel(nextPanel);
-      setOrderRows(
-        getAllItems(nextPanel).map((item) => ({
-          configId: item.configId,
-          groupKey: item.groupKey,
-          displayOrder: item.displayOrder ?? 0
-        }))
-      );
-    } catch (error) {
-      modal.msgError(error instanceof Error ? error.message : '配置面板加载失败');
+      const { data } = await getConfigPanel();
+      if (!Array.isArray(data?.groups)) {
+        modal.msgError('配置面板响应 data.groups 必须是数组');
+        return;
+      }
+      setPanel(data);
+      setOrderRows(getAllItems(data).map(({ configId, groupKey, displayOrder }) => ({ configId, groupKey, displayOrder })));
     } finally {
       setLoading(false);
     }
@@ -103,128 +96,70 @@ export default function ConfigPage() {
     loadPanel();
   }, [loadPanel]);
 
-  const filteredGroups = useMemo(() => {
-    return panel.groups
-      .map((group) => ({
-        ...group,
-        items: group.items.filter((item) => {
-          return activeGroupKey === 'all' || item.groupKey === activeGroupKey;
-        })
-      }))
-      .filter((group) => group.items.length > 0 || activeGroupKey === group.groupKey);
-  }, [activeGroupKey, panel.groups]);
+  const filteredGroups = useMemo(
+    () => panel.groups.filter((group) => activeGroupKey === 'all' || group.groupKey === activeGroupKey),
+    [activeGroupKey, panel.groups]
+  );
 
   const filteredItemTotal = useMemo(() => filteredGroups.reduce((total, group) => total + group.items.length, 0), [filteredGroups]);
 
   const pagedGroups = useMemo(() => {
     const start = (listPagination.page - 1) * listPagination.limit;
-    const end = start + listPagination.limit;
-    const pagedItems = filteredGroups.flatMap((group) => group.items.map((item) => ({ groupKey: group.groupKey, item }))).slice(start, end);
+    const visible = new Set(getAllItems({ groups: filteredGroups }).slice(start, start + listPagination.limit));
     return filteredGroups
-      .map((group) => {
-        const items = pagedItems.filter((entry) => entry.groupKey === group.groupKey).map((entry) => entry.item);
-        return { ...group, items };
-      })
+      .map((group) => ({ ...group, items: group.items.filter((item) => visible.has(item)) }))
       .filter((group) => group.items.length > 0);
   }, [filteredGroups, listPagination.limit, listPagination.page]);
 
-  useEffect(() => {
-    setListPagination((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
-  }, [activeGroupKey]);
-
-  useEffect(() => {
-    const maxPage = Math.max(1, Math.ceil(filteredItemTotal / listPagination.limit));
-    if (listPagination.page > maxPage) {
-      setListPagination((prev) => ({ ...prev, page: maxPage }));
-    }
-  }, [filteredItemTotal, listPagination.limit, listPagination.page]);
+  const selectGroup = (groupKey: string) => {
+    setActiveGroupKey(groupKey);
+    setListPagination((prev) => ({ ...prev, page: 1 }));
+  };
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [activeGroupKey, listPagination.limit, listPagination.page]);
 
-  const updatePanelItemValue = (configKey: string, configValue: string) => {
-    setPanel((prev) => ({
-      groups: prev.groups.map((group) => ({
-        ...group,
-        items: group.items.map((item) => (item.configKey === configKey ? { ...item, configValue } : item))
-      }))
-    }));
-  };
-
-  const setItemSaving = (configKey: string, saving: boolean) => {
-    setSavingKeys((prev) => ({ ...prev, [configKey]: saving }));
-  };
-
-  const saveItemValue = async (item: ConfigPanelItem, nextValue: string | boolean) => {
-    const previousValue = item.configValue;
-    const normalizedValue = typeof nextValue === 'boolean' ? toBooleanString(nextValue) : nextValue;
-    updatePanelItemValue(item.configKey, normalizedValue);
-    setItemSaving(item.configKey, true);
+  /** 保存期间禁用该配置项；成功后重新加载面板，失败时保持原值。 */
+  const saveItem = async (item: ConfigPanelItem, save: () => Promise<unknown>, message: string) => {
+    setSavingKeys((prev) => ({ ...prev, [item.configKey]: true }));
     try {
-      await updateConfigByKey(item.configKey, nextValue);
+      await save();
+      modal.msgSuccess(message);
       await loadPanel();
-      modal.msgSuccess('保存成功');
-    } catch {
-      updatePanelItemValue(item.configKey, previousValue);
     } finally {
-      setItemSaving(item.configKey, false);
+      setSavingKeys((prev) => ({ ...prev, [item.configKey]: false }));
     }
   };
 
-  const restoreDefault = async (item: ConfigPanelItem) => {
-    if (!hasDefaultValue(item)) {
-      modal.msgWarning('该参数没有默认值');
-      return;
-    }
-    const previousValue = item.configValue;
-    setItemSaving(item.configKey, true);
-    try {
-      const response = await resetConfigByKey(item.configKey);
-      updatePanelItemValue(item.configKey, response.data);
-      await loadPanel();
-      modal.msgSuccess('已恢复默认');
-    } catch {
-      updatePanelItemValue(item.configKey, previousValue);
-    } finally {
-      setItemSaving(item.configKey, false);
-    }
-  };
+  const saveItemValue = (item: ConfigPanelItem, value: string | boolean) =>
+    saveItem(item, () => updateConfigByKey(item.configKey, value), '保存成功');
 
-  const startEdit = (item: ConfigPanelItem) => {
-    setEditingKeys((prev) => ({ ...prev, [item.configKey]: true }));
-    setEditingValues((prev) => ({ ...prev, [item.configKey]: item.configValue || '' }));
-  };
+  const restoreDefault = (item: ConfigPanelItem) => saveItem(item, () => resetConfigByKey(item.configKey), '已恢复默认');
 
-  const cancelEdit = (item: ConfigPanelItem) => {
-    setEditingKeys((prev) => ({ ...prev, [item.configKey]: false }));
-    setEditingValues((prev) => {
-      const next = { ...prev };
-      delete next[item.configKey];
-      return next;
-    });
-  };
+  const setEditingValue = (item: ConfigPanelItem, value?: string) => setEditingValues((prev) => ({ ...prev, [item.configKey]: value }));
 
   const submitTextEdit = async (item: ConfigPanelItem) => {
-    await saveItemValue(item, editingValues[item.configKey] ?? '');
-    cancelEdit(item);
+    await saveItemValue(item, editingValues[item.configKey]!);
+    setEditingValue(item);
   };
 
   const openAddDrawer = () => {
-    form.setFieldsValue(initialForm);
+    form.resetFields();
     setDrawerOpen(true);
   };
 
   const openEditDrawer = (item: ConfigPanelItem) => {
+    form.resetFields();
     form.setFieldsValue({
       configId: item.configId,
       configName: item.configName,
       configKey: item.configKey,
       configValue: item.configValue,
       valueType: item.valueType,
-      defaultValue: item.defaultValue ?? null,
+      defaultValue: item.defaultValue,
       groupKey: item.groupKey,
-      displayOrder: item.displayOrder ?? 0,
+      displayOrder: item.displayOrder,
       optionsJson: item.options ? JSON.stringify(item.options) : null,
       uiPropsJson: item.uiProps && Object.keys(item.uiProps).length > 0 ? JSON.stringify(item.uiProps) : null,
       configType: item.configType,
@@ -243,7 +178,7 @@ export default function ConfigPage() {
         await addConfig(values);
       }
       modal.msgSuccess('配置定义已保存');
-      form.setFieldsValue(initialForm);
+      form.resetFields();
       await loadPanel();
     } finally {
       setSubmitting(false);
@@ -251,10 +186,6 @@ export default function ConfigPage() {
   };
 
   const deleteDefinition = async (item: ConfigPanelItem) => {
-    if (item.configType === 'Y') {
-      modal.msgWarning('内置参数不能删除');
-      return;
-    }
     const confirmed = await modal.confirm(`是否确认删除参数键名为 "${item.configKey}" 的配置定义？`);
     if (!confirmed) {
       return;
@@ -277,7 +208,7 @@ export default function ConfigPage() {
 
   const renderValueControl = (item: ConfigPanelItem) => {
     const saving = savingKeys[item.configKey];
-    const disabled = !item.editable || saving;
+    const disabled = !canEdit || !item.editable || saving;
     if (item.valueType === 'switch') {
       return (
         <Switch
@@ -298,17 +229,17 @@ export default function ConfigPage() {
           disabled={disabled}
           loading={saving}
           style={{ minWidth: 190 }}
-          options={(item.options || []).map((option) => ({ label: option.label, value: option.value }))}
+          options={item.options!}
           onChange={(value) => saveItemValue(item, value)}
         />
       );
     }
     if (item.valueType === 'text' || item.valueType === 'password') {
-      const editing = editingKeys[item.configKey];
-      if (editing) {
+      const editingValue = editingValues[item.configKey];
+      if (editingValue !== undefined) {
         const inputProps = {
-          value: editingValues[item.configKey] ?? '',
-          onChange: (event: ChangeEvent<HTMLInputElement>) => setEditingValues((prev) => ({ ...prev, [item.configKey]: event.target.value })),
+          value: editingValue,
+          onChange: (event: ChangeEvent<HTMLInputElement>) => setEditingValue(item, event.target.value),
           onPressEnter: () => submitTextEdit(item),
           disabled: saving
         };
@@ -318,27 +249,27 @@ export default function ConfigPage() {
             <Button type="primary" icon={<SaveOutlined />} loading={saving} onClick={() => submitTextEdit(item)}>
               保存
             </Button>
-            <Button onClick={() => cancelEdit(item)}>取消</Button>
+            <Button onClick={() => setEditingValue(item)}>取消</Button>
           </Space>
         );
       }
       return (
         <Space wrap className="config-edit-row">
           <Text code>{item.valueType === 'password' ? maskValue(item.configValue) : item.configValue || '未设置'}</Text>
-          <Tooltip title={item.editable ? '编辑当前值' : item.editableReason || '不可编辑'}>
-            <Button icon={<EditOutlined />} disabled={!item.editable} onClick={() => startEdit(item)}>
+          {canEdit && (
+            <Button icon={<EditOutlined />} disabled={!item.editable} onClick={() => setEditingValue(item, item.configValue || '')}>
               编辑
             </Button>
-          </Tooltip>
+          )}
         </Space>
       );
     }
-    return <Tag color="default">{item.valueType || 'text'} 类型暂不支持面板编辑</Tag>;
+    return <Tag color="default">{item.valueType} 类型暂不支持面板编辑</Tag>;
   };
 
   const renderConfigCard = (item: ConfigPanelItem) => (
     <Card key={item.configKey} className="config-center-card config-setting-row" size="small">
-      <div className={`config-card-main ${editingKeys[item.configKey] ? 'config-card-main-editing' : ''}`}>
+      <div className={`config-card-main ${editingValues[item.configKey] === undefined ? '' : 'config-card-main-editing'}`}>
         <div className="config-card-copy">
           <Space size={8} wrap className="config-card-heading">
             <Text strong>{item.configName}</Text>
@@ -347,18 +278,14 @@ export default function ConfigPage() {
           </Space>
           <div className="config-card-key">{item.configKey}</div>
           {item.remark && <div className="config-card-desc">{item.remark}</div>}
-          {!item.editable && <div className="config-card-warning">{item.editableReason || '该配置不可编辑'}</div>}
+          {!item.editable && <div className="config-card-warning">{item.editableReason}</div>}
         </div>
         <div className="config-card-control">{renderValueControl(item)}</div>
       </div>
       <div className="config-card-footer">
         <Text type="secondary">
           默认值：
-          {hasDefaultValue(item)
-            ? item.valueType === 'password'
-              ? maskValue(item.defaultValue || '')
-              : item.defaultValue || '空字符串'
-            : '无默认值'}
+          {formatDefaultValue(item)}
         </Text>
         <Space className="config-card-actions" wrap>
           {isSuperAdmin && (
@@ -378,7 +305,7 @@ export default function ConfigPage() {
               </Button>
             </>
           )}
-          <Tooltip title={!item.editable ? item.editableReason || '不可编辑' : !hasDefaultValue(item) ? '没有默认值' : '恢复为后端默认值'}>
+          {canEdit && (
             <Button
               size="small"
               icon={<ReloadOutlined />}
@@ -388,7 +315,7 @@ export default function ConfigPage() {
             >
               恢复默认
             </Button>
-          </Tooltip>
+          )}
         </Space>
       </div>
     </Card>
@@ -398,7 +325,7 @@ export default function ConfigPage() {
     {
       title: '配置项',
       dataIndex: 'configId',
-      render: (value) => getAllItems(panel).find((item) => item.configId === value)?.configName || value
+      render: (value) => getAllItems(panel).find((item) => item.configId === value)!.configName
     },
     {
       title: '分组',
@@ -445,15 +372,19 @@ export default function ConfigPage() {
             </Text>
           </div>
           <Space wrap className="config-hero-actions">
-            <Button
-              onClick={async () => {
-                await refreshCache();
-                modal.msgSuccess('刷新缓存成功');
-              }}
-            >
-              刷新缓存
-            </Button>
-            <Button onClick={() => download('/system/config/export', {}, `config_${Date.now()}.xlsx`)}>导出</Button>
+            {auth.hasPermiOr(['system:config:remove']) && (
+              <Button
+                onClick={async () => {
+                  await refreshCache();
+                  modal.msgSuccess('刷新缓存成功');
+                }}
+              >
+                刷新缓存
+              </Button>
+            )}
+            {auth.hasPermiOr(['system:config:export']) && (
+              <Button onClick={() => download('/system/config/export', {}, `config_${Date.now()}.xlsx`)}>导出</Button>
+            )}
             {isSuperAdmin && (
               <Button type="primary" icon={<PlusOutlined />} onClick={openAddDrawer}>
                 管理配置定义
@@ -465,7 +396,7 @@ export default function ConfigPage() {
 
       <div className="config-center-layout">
         <Card className="config-group-nav" size="small">
-          <Button block type={activeGroupKey === 'all' ? 'primary' : 'text'} onClick={() => setActiveGroupKey('all')}>
+          <Button block type={activeGroupKey === 'all' ? 'primary' : 'text'} onClick={() => selectGroup('all')}>
             全部配置
           </Button>
           {panel.groups.map((group) => (
@@ -473,7 +404,7 @@ export default function ConfigPage() {
               key={group.groupKey}
               block
               type={activeGroupKey === group.groupKey ? 'primary' : 'text'}
-              onClick={() => setActiveGroupKey(group.groupKey)}
+              onClick={() => selectGroup(group.groupKey)}
             >
               {group.groupName} ({group.items.length})
             </Button>
@@ -484,8 +415,8 @@ export default function ConfigPage() {
           <Select
             value={activeGroupKey}
             style={{ width: '100%' }}
-            options={[{ label: '全部配置', value: 'all' }, ...panel.groups.map((group) => ({ label: group.groupName, value: group.groupKey }))]}
-            onChange={setActiveGroupKey}
+            options={[{ label: '全部配置', value: 'all' }, ...groupOptions]}
+            onChange={selectGroup}
           />
         </div>
 
@@ -514,13 +445,9 @@ export default function ConfigPage() {
             </div>
           </Spin>
           <div className="config-list-pagination">
-            <Pagination
-              total={filteredItemTotal}
-              page={listPagination.page}
-              limit={listPagination.limit}
-              hidden={filteredItemTotal === 0}
-              onPageChange={({ page, limit }) => setListPagination({ page, limit })}
-            />
+            {filteredItemTotal > 0 && (
+              <Pagination total={filteredItemTotal} page={listPagination.page} limit={listPagination.limit} onPageChange={setListPagination} />
+            )}
           </div>
         </div>
       </div>
@@ -536,16 +463,16 @@ export default function ConfigPage() {
                   <Form.Item label="参数主键" name="configId" hidden>
                     <Input />
                   </Form.Item>
-                  <Form.Item label="参数名称" name="configName" rules={[{ required: true, message: '参数名称不能为空' }]}>
+                  <Form.Item label="参数名称" name="configName" rules={[{ required: true, message: '参数名称不能为空' }, maxLength('参数名称', 100)]}>
                     <Input placeholder="例如：账号自助-是否开启用户注册功能" />
                   </Form.Item>
-                  <Form.Item label="参数键名" name="configKey" rules={[{ required: true, message: '参数键名不能为空' }]}>
+                  <Form.Item label="参数键名" name="configKey" rules={[{ required: true, message: '参数键名不能为空' }, maxLength('参数键名', 100)]}>
                     <Input placeholder="例如：sys.account.registerUser" />
                   </Form.Item>
                   <Form.Item label="参数类型" name="valueType" rules={[{ required: true, message: '参数类型不能为空' }]}>
                     <Select options={supportedValueTypes} />
                   </Form.Item>
-                  <Form.Item label="当前值" name="configValue" rules={[{ required: true, message: '参数键值不能为空' }]}>
+                  <Form.Item label="当前值" name="configValue" rules={[{ required: true, message: '参数键值不能为空' }, maxLength('参数键值', 500)]}>
                     {watchedValueType === 'switch' ? (
                       <Select
                         options={[
@@ -594,14 +521,14 @@ export default function ConfigPage() {
                       ]}
                     />
                   </Form.Item>
-                  <Form.Item label="备注" name="remark">
+                  <Form.Item label="备注" name="remark" rules={[maxLength('备注', 500)]}>
                     <Input.TextArea rows={3} />
                   </Form.Item>
                   <Space>
                     <Button type="primary" loading={submitting} onClick={submitDefinition}>
                       保存定义
                     </Button>
-                    <Button onClick={() => form.setFieldsValue(initialForm)}>清空表单</Button>
+                    <Button onClick={() => form.resetFields()}>清空表单</Button>
                   </Space>
                 </Form>
               )
