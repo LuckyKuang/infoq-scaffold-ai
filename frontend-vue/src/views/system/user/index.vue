@@ -42,12 +42,11 @@
                 <el-form-item label="创建时间" style="width: 308px">
                   <el-date-picker
                     v-model="dateRange"
-                    value-format="YYYY-MM-DD HH:mm:ss"
+                    value-format="YYYY-MM-DD"
                     type="daterange"
                     range-separator="-"
                     start-placeholder="开始日期"
                     end-placeholder="结束日期"
-                    :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
                   ></el-date-picker>
                 </el-form-item>
                 <el-form-item>
@@ -399,8 +398,8 @@ const initData: PageData<UserForm, UserQuery> = {
       { required: true, message: '用户名称不能为空', trigger: 'blur' },
       {
         min: 2,
-        max: 20,
-        message: '用户名称长度必须介于 2 和 20 之间',
+        max: 30,
+        message: '用户名称长度必须介于 2 和 30 之间',
         trigger: 'blur'
       }
     ],

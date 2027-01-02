@@ -9,6 +9,8 @@ const resize = async (width: number) => {
   window.dispatchEvent(new Event('resize'));
   await settle();
 };
+/** 侧栏是否已收起。 */
+const collapsed = () => document.querySelector('.app-wrapper')!.classList.contains('hideSidebar');
 
 describe('左侧菜单', () => {
   it('按层级显示菜单，隐藏的详情页不显示', async () => {
@@ -114,8 +116,6 @@ describe('左侧菜单', () => {
   });
 
   describe('收起和展开', () => {
-    const collapsed = () => document.querySelector('.app-wrapper')!.classList.contains('hideSidebar');
-
     it('点击按钮收起，刷新页面后保持', async () => {
       const screen = await openShell();
       expect(collapsed()).toBe(false);
@@ -170,6 +170,31 @@ describe('左侧菜单', () => {
       await resize(993);
       expect(document.querySelector('.app-wrapper')!.classList.contains('mobile')).toBe(false);
       expect(screen.has('搜索菜单')).toBe(true);
+    });
+
+    it.each([
+      [['系统管理', '岗位管理'], '/system/post'],
+      // 再次选择当前页面也收起
+      [['首页'], '/index']
+    ])('选择菜单 %j 后收起侧栏，露出页面', async (path, address) => {
+      const screen = await openShell();
+      await resize(390);
+      await screen.click('展开侧栏');
+
+      await sidebar.open(...path);
+
+      expect(currentPath()).toBe(address);
+      expect([collapsed(), mask()]).toEqual([true, null]);
+    });
+
+    it('展开目录时不收起', async () => {
+      const screen = await openShell();
+      await resize(390);
+      await screen.click('展开侧栏');
+
+      await sidebar.toggle('系统管理');
+
+      expect([collapsed(), mask() === null]).toEqual([false, false]);
     });
   });
 });

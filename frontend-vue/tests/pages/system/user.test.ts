@@ -293,8 +293,7 @@ describe('用户管理', () => {
     });
 
     it.each([
-      ['用户名称', 'a', '用户名称长度必须介于 2 和 20 之间'],
-      ['用户名称', 'a'.repeat(21), '用户名称长度必须介于 2 和 20 之间'],
+      ['用户名称', 'a', '用户名称长度必须介于 2 和 30 之间'],
       ['用户密码', '1234', '用户密码长度必须介于 5 和 20 之间'],
       ['用户密码', 'abc<123', '不能包含非法字符：< > " \' \\ |'],
       ['手机号码', '12345678901', '请输入正确的手机号码'],
@@ -309,12 +308,20 @@ describe('用户管理', () => {
       expect(await form.errors()).toEqual({ [label]: message });
     });
 
+    it('用户名称最多输入 30 个字', async () => {
+      const { form } = await openForm();
+
+      await form.field('用户名称').fill('a'.repeat(31));
+
+      expect(form.field('用户名称').value()).toBe('a'.repeat(30));
+    });
+
     it('恰好在允许范围内时不提示', async () => {
       const { form } = await openForm();
 
       for (const [label, value] of [
         ['用户名称', 'ab'],
-        ['用户名称', 'a'.repeat(20)],
+        ['用户名称', 'a'.repeat(30)],
         ['用户密码', '12345'],
         ['用户密码', 'a'.repeat(20)],
         ['手机号码', '13000000000'],

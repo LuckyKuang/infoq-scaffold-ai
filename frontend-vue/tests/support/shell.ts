@@ -109,6 +109,8 @@ export const sidebar = {
   },
   active: () => text(document.querySelector('.sidebar-container .el-menu-item.is-active')),
   find: (title: string) => byText('.sidebar-container .el-menu-item', title),
+  /** 展开或折叠目录。 */
+  toggle: (title: string) => fire(byText('.sidebar-container .el-sub-menu__title', title), 'click'),
   /** 依次展开目录并点击最后一项。 */
   async open(...path: string[]) {
     for (const title of path.slice(0, -1)) {

@@ -13,6 +13,7 @@
           :collapse-transition="false"
           :popper-offset="12"
           mode="vertical"
+          @select="handleSelect"
         >
           <sidebar-item v-for="(r, index) in sidebarRouters" :key="r.path + index" :item="r" :base-path="r.path" />
         </el-menu>
@@ -41,6 +42,11 @@ const showLogo = computed(() => settingsStore.sidebarLogo);
 const sideTheme = computed(() => settingsStore.sideTheme);
 const theme = computed(() => settingsStore.theme);
 const isCollapse = computed(() => !appStore.sidebar.opened);
+
+/** 窄屏时侧栏盖住页面，选择菜单后收起 */
+const handleSelect = () => {
+  if (appStore.device === 'mobile') appStore.closeSideBar({ withoutAnimation: false });
+};
 
 const activeMenu = computed(() => {
   const { meta, path } = route;

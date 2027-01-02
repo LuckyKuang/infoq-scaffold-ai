@@ -46,8 +46,8 @@ describe('注册页', () => {
 
   it.each([
     ['邮箱', 'not-an-email', '请输入正确的邮箱地址'],
-    ['用户名', 'a', '用户账号长度必须介于 2 和 20 之间'],
-    ['用户名', 'a'.repeat(21), '用户账号长度必须介于 2 和 20 之间'],
+    ['用户名', 'a', '用户账号长度必须介于 2 和 30 之间'],
+    ['用户名', 'a'.repeat(31), '用户账号长度必须介于 2 和 30 之间'],
     ['密码', 'Aa1!aaa', '用户密码长度必须介于 8 和 30 之间'],
     ['密码', `Aa1!${'a'.repeat(27)}`, '用户密码长度必须介于 8 和 30 之间'],
     ['密码', 'passw0rd!', '密码必须包含大写字母、小写字母、数字和特殊字符'],
@@ -65,7 +65,7 @@ describe('注册页', () => {
     expect(await screen.errors()).toEqual({ [label]: message });
   });
 
-  it.each(['ab', 'a'.repeat(20)])('账号 %s 和 8 位密码在允许范围内', async (username) => {
+  it.each(['ab', 'a'.repeat(30)])('账号 %s 和 8 位密码在允许范围内', async (username) => {
     const screen = await openRegister();
     await screen.fill({ ...account, 用户名: username, 密码: 'Aa1!aaaa', 确认密码: 'Aa1!aaaa' });
 

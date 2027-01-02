@@ -207,7 +207,7 @@ export default function RegisterPage() {
           style={{ marginBottom: 22 }}
           rules={[
             { required: true, message: t('register.rule.username.required') },
-            { min: 2, max: 20, message: t('register.rule.username.length', { min: 2, max: 20 }) }
+            { min: 2, max: 30, message: t('register.rule.username.length', { min: 2, max: 30 }) }
           ]}
         >
           <Input

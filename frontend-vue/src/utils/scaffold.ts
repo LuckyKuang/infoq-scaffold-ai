@@ -69,9 +69,9 @@ export function parseTime(time?: TimeInput | null, pattern?: string): string | n
 }
 
 /**
- * 添加日期范围
+ * 添加日期范围：从开始当天零点到结束当天最后一秒
  * @param params
- * @param dateRange
+ * @param dateRange 开始和结束日期，格式为 YYYY-MM-DD
  * @param propName
  */
 export const addDateRange = <T extends QueryParams & { params?: QueryParams | null }>(
@@ -81,13 +81,15 @@ export const addDateRange = <T extends QueryParams & { params?: QueryParams | nu
 ): T & { params: QueryParams } => {
   const search = params;
   const normalizedParams = typeof search.params === 'object' && search.params !== null && !Array.isArray(search.params) ? search.params : {};
-  const normalizedRange = Array.isArray(dateRange) ? dateRange : [];
+  const [begin, end] = Array.isArray(dateRange) ? dateRange : [];
+  const beginTime = begin && `${begin} 00:00:00`;
+  const endTime = end && `${end} 23:59:59`;
   if (typeof propName === 'undefined') {
-    normalizedParams.beginTime = normalizedRange[0];
-    normalizedParams.endTime = normalizedRange[1];
+    normalizedParams.beginTime = beginTime;
+    normalizedParams.endTime = endTime;
   } else {
-    normalizedParams[`begin${propName}`] = normalizedRange[0];
-    normalizedParams[`end${propName}`] = normalizedRange[1];
+    normalizedParams[`begin${propName}`] = beginTime;
+    normalizedParams[`end${propName}`] = endTime;
   }
   search.params = normalizedParams;
   return search as T & { params: QueryParams };

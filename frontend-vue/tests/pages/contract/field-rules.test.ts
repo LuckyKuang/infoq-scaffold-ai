@@ -89,8 +89,7 @@ const forms: Record<string, Form> = {
   'POST /system/user': {
     show: () => show(UserPage),
     absent: ['userType', 'sex'],
-    missing: ['userName reject <<b>b>x ~ tom', 'nickName reject <<b>b>x ~ 小明'],
-    stricter: ['userName max 30']
+    missing: ['userName reject <<b>b>x ~ tom', 'nickName reject <<b>b>x ~ 小明']
   },
   'PUT /system/user/profile': { show: profile, missing: ['nickName reject <<b>b>x ~ 小明'] },
   'PUT /system/user/profile/updatePwd': {
@@ -106,7 +105,7 @@ const forms: Record<string, Form> = {
     absent: ['clientId', 'grantType'],
     missing: ['username min 2', 'username max 30', 'password min 5', 'password max 30']
   },
-  'POST /auth/register': { show: visitor(RegisterPage, '/register'), absent: ['clientId', 'grantType'], stricter: ['username max 30'] },
+  'POST /auth/register': { show: visitor(RegisterPage, '/register'), absent: ['clientId', 'grantType'] },
   'POST /auth/forgot-password': { show: visitor(ForgotPasswordPage, '/forgot-password') }
 };
 

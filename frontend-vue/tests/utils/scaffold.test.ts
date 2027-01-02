@@ -33,12 +33,12 @@ describe('utils/scaffold', () => {
 
   it('adds date range with and without prop name', () => {
     const target = addDateRange({}, ['2024-01-01', '2024-01-02']);
-    expect(target.params.beginTime).toBe('2024-01-01');
-    expect(target.params.endTime).toBe('2024-01-02');
+    expect(target.params.beginTime).toBe('2024-01-01 00:00:00');
+    expect(target.params.endTime).toBe('2024-01-02 23:59:59');
 
     const target2 = addDateRange({ params: null }, ['2024-02-01', '2024-02-02'], 'CreateTime');
-    expect(target2.params.beginCreateTime).toBe('2024-02-01');
-    expect(target2.params.endCreateTime).toBe('2024-02-02');
+    expect(target2.params.beginCreateTime).toBe('2024-02-01 00:00:00');
+    expect(target2.params.endCreateTime).toBe('2024-02-02 23:59:59');
 
     // 清空日期后不再带上次的范围
     expect(addDateRange({ params: { beginTime: '2024-01-01', other: 1 } }, null as never)).toEqual({

@@ -678,7 +678,7 @@ export default function UserPage() {
                     name="userName"
                     rules={[
                       { required: true, message: '用户名称不能为空' },
-                      { min: 2, max: 20, message: '用户名称长度必须介于 2 和 20 之间' }
+                      { min: 2, max: 30, message: '用户名称长度必须介于 2 和 30 之间' }
                     ]}
                   >
                     <Input />

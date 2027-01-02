@@ -182,7 +182,7 @@ const registerRules: ElFormRules = {
   emailCode: [{ required: true, trigger: 'blur', message: () => t('register.rule.emailCode.required') }],
   username: [
     { required: true, trigger: 'blur', message: () => t('register.rule.username.required') },
-    { min: 2, max: 20, message: () => t('register.rule.username.length', { min: 2, max: 20 }), trigger: 'blur' }
+    { min: 2, max: 30, message: () => t('register.rule.username.length', { min: 2, max: 30 }), trigger: 'blur' }
   ],
   password: [
     { required: true, trigger: 'blur', message: () => t('register.rule.password.required') },

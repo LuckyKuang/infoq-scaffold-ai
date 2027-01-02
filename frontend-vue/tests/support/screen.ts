@@ -130,6 +130,17 @@ export class Field {
 
   private find = <T extends Element>(selector: string) => this.item.querySelector<T>(selector);
 
+  /** 在日期范围的两个输入框中依次输入文字并按回车。 */
+  async typeRange(...dates: string[]) {
+    const inputs = this.item.querySelectorAll<HTMLInputElement>('.el-range-input');
+    for (const [index, date] of dates.entries()) {
+      inputs[index].focus();
+      await type(inputs[index], date);
+    }
+    inputs[dates.length - 1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }));
+    await settle();
+  }
+
   async fill(value: string | number | boolean | string[]) {
     if (this.find('.el-date-editor--daterange, .el-date-editor--datetimerange')) {
       this.find<HTMLInputElement>('input')!.focus();
