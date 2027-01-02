@@ -4,6 +4,7 @@ import { updateUserPwd } from '@/api/system/user';
 import type { ResetPwdForm } from '@/api/system/user/types';
 import { useTagsViewStore } from '@/store/modules/tagsView';
 import modal from '@/utils/modal';
+import { newPasswordRules } from '@/utils/validate';
 
 const initialValues: ResetPwdForm = {
   oldPassword: '',
@@ -15,22 +16,14 @@ export default function ResetPwd() {
   const [form] = Form.useForm<ResetPwdForm>();
   const location = useLocation();
   const navigate = useNavigate();
-  const delView = useTagsViewStore((state) => state.delView);
+  const closeViews = useTagsViewStore((state) => state.closeViews);
 
   return (
     <Form form={form} initialValues={initialValues} labelCol={{ flex: '80px' }} style={{ maxWidth: 480 }}>
       <Form.Item label="旧密码" name="oldPassword" rules={[{ required: true, message: '旧密码不能为空' }]}>
         <Input.Password autoComplete="current-password" placeholder="请输入旧密码" />
       </Form.Item>
-      <Form.Item
-        label="新密码"
-        name="newPassword"
-        rules={[
-          { required: true, message: '新密码不能为空' },
-          { min: 6, max: 20, message: '长度在 6 到 20 个字符' },
-          { pattern: /^[^<>"'|\\]+$/, message: '不能包含非法字符：< > " \' \\ |' }
-        ]}
-      >
+      <Form.Item label="新密码" name="newPassword" rules={newPasswordRules}>
         <Input.Password autoComplete="new-password" placeholder="请输入新密码" />
       </Form.Item>
       <Form.Item
@@ -55,17 +48,10 @@ export default function ResetPwd() {
         <Button
           type="primary"
           onClick={async () => {
-            const values = await form.validateFields().catch(() => null);
-            if (!values) {
-              return;
-            }
-            try {
-              await updateUserPwd(values.oldPassword, values.newPassword);
-              modal.msgSuccess('修改成功');
-              form.resetFields();
-            } catch {
-              // 拦截器已提示失败原因，避免未处理的 Promise 拒绝
-            }
+            const values = await form.validateFields();
+            await updateUserPwd(values.oldPassword, values.newPassword);
+            modal.msgSuccess('修改成功');
+            form.resetFields();
           }}
         >
           保存
@@ -73,7 +59,7 @@ export default function ResetPwd() {
         <Button
           danger
           onClick={() => {
-            delView(location.pathname);
+            closeViews((view) => view.path === location.pathname);
             navigate('/index');
           }}
         >

@@ -10,7 +10,7 @@ import modal from '@/utils/modal';
 
 type OnlineDeviceProps = {
   devices: OnlineVO[];
-  onChanged?: () => void;
+  onChanged: () => void;
 };
 
 export default function OnlineDevice({ devices, onChanged }: OnlineDeviceProps) {
@@ -21,7 +21,7 @@ export default function OnlineDevice({ devices, onChanged }: OnlineDeviceProps) 
       title: '设备类型',
       dataIndex: 'deviceType',
       align: 'center',
-      render: (value: string) => <DictTag options={dict.sys_device_type || []} value={value} />
+      render: (value: string) => <DictTag options={dict.sys_device_type} value={value} />
     },
     {
       title: '主机',
@@ -52,7 +52,7 @@ export default function OnlineDevice({ devices, onChanged }: OnlineDeviceProps) 
       dataIndex: 'loginTime',
       width: 180,
       align: 'center',
-      render: (value: string | number) => parseTime(value) || '-'
+      render: (value: string | number) => parseTime(value)
     },
     {
       title: '操作',
@@ -72,7 +72,7 @@ export default function OnlineDevice({ devices, onChanged }: OnlineDeviceProps) 
               }
               await delOnline(record.tokenId);
               modal.msgSuccess('删除成功');
-              await onChanged?.();
+              onChanged();
             }}
           />
         </Tooltip>

@@ -4,6 +4,7 @@ import type { DataNode } from 'antd/es/tree';
 import type { ColumnsType } from 'antd/es/table';
 import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import useDictOptions from '@/hooks/useDictOptions';
+import { MenuTypeEnum } from '@/enums/MenuTypeEnum';
 import { addMenu, cascadeDelMenu, delMenu, getMenu, listMenu, updateMenu } from '@/api/system/menu';
 import type { MenuForm, MenuQuery, MenuVO } from '@/api/system/menu/types';
 import RightToolbar from '@/components/RightToolbar';
@@ -13,11 +14,9 @@ import CrudModal from '@/components/CrudModal';
 import modal from '@/utils/modal';
 import auth from '@/utils/permission';
 import { handleTree } from '@/utils/scaffold';
-
-type MenuNode = MenuVO;
+import { maxLength } from '@/utils/validate';
 
 const initialQuery: MenuQuery = {
-  keywords: '',
   menuName: '',
   status: ''
 };
@@ -32,13 +31,23 @@ const initialForm: MenuForm = {
   queryParam: '',
   isFrame: '1',
   isCache: '0',
-  menuType: 'M' as never,
+  menuType: MenuTypeEnum.M,
   visible: '0',
   status: '0',
   icon: '',
   remark: '',
-  query: '',
   perms: ''
+};
+
+/** 菜单表单的全部内容，不含详情接口返回的其他信息。 */
+const formKeys = Object.keys(initialForm) as Array<keyof MenuForm>;
+
+const isJsonObject = (text: string) => {
+  try {
+    return Object.prototype.toString.call(JSON.parse(text)) === '[object Object]';
+  } catch {
+    return false;
+  }
 };
 
 const toTreeSelectData = (nodes: MenuVO[]): DataNode[] =>
@@ -61,22 +70,21 @@ export default function MenuPage() {
   const [submitting, setSubmitting] = useState(false);
   const [form] = Form.useForm<MenuForm>();
   const menuId = Form.useWatch('menuId', form);
+  const menuType = Form.useWatch('menuType', form);
+  const hidden = Form.useWatch('visible', { form, preserve: true }) === '1';
+  const isMenu = menuType === MenuTypeEnum.C;
+  const isButton = menuType === MenuTypeEnum.F;
   const dict = useDictOptions('sys_show_hide', 'sys_normal_disable');
 
-  const loadList = useCallback(
-    async (nextQuery: MenuQuery) => {
-      setLoading(true);
-      try {
-        const response = await listMenu(nextQuery);
-        const data = handleTree<MenuNode>(response.data, 'menuId');
-        setList(data);
-        setMenuOptions(data);
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
-  );
+  const loadList = useCallback(async (nextQuery: MenuQuery) => {
+    setLoading(true);
+    try {
+      const response = await listMenu(nextQuery);
+      setList(handleTree<MenuVO>(response.data, 'menuId'));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     loadList(initialQuery);
@@ -99,7 +107,7 @@ export default function MenuPage() {
       dataIndex: 'status',
       width: 80,
       align: 'center',
-      render: (value: string) => <DictTag options={dict.sys_normal_disable || []} value={value} />
+      render: (value: string) => <DictTag options={dict.sys_normal_disable} value={value} />
     },
     { title: '创建时间', dataIndex: 'createTime', width: 160, align: 'center' },
     {
@@ -129,33 +137,49 @@ export default function MenuPage() {
     }
   ];
 
-  const handleAdd = async (parentId?: string | number) => {
+  const loadMenuOptions = async () => {
     const response = await listMenu();
-    const data = handleTree<MenuVO>(response.data, 'menuId');
-    setMenuOptions(data);
-    form.setFieldsValue({
-      ...initialForm,
-      parentId: parentId ?? 0
-    });
+    setMenuOptions(handleTree<MenuVO>(response.data, 'menuId'));
+  };
+
+  const handleAdd = async (parentId: string | number = 0) => {
+    await loadMenuOptions();
+    form.resetFields();
+    form.setFieldValue('parentId', parentId);
     setDialogOpen(true);
   };
 
-  const handleEdit = async (menuId?: string | number) => {
-    if (!menuId) {
-      return;
-    }
-    const allResponse = await listMenu();
-    setMenuOptions(handleTree<MenuVO>(allResponse.data, 'menuId'));
-    const detailResponse = await getMenu(menuId);
-    form.setFieldsValue({ ...initialForm, ...detailResponse.data } as MenuForm);
+  const handleEdit = async (menuId: string | number) => {
+    const [{ data }] = await Promise.all([getMenu(menuId), loadMenuOptions()]);
+    form.resetFields();
+    form.setFieldsValue(data as MenuForm);
     setDialogOpen(true);
   };
 
-  const handleDelete = async (menuId?: string | number, menuName?: string) => {
-    if (!menuId) {
+  const openCascadeDelete = async () => {
+    await loadMenuOptions();
+    setCheckedMenuIds([]);
+    setDeleteOpen(true);
+  };
+
+  const handleCascadeDelete = async () => {
+    if (checkedMenuIds.length === 0) {
+      modal.msgWarning('请选择要删除的菜单');
       return;
     }
-    const confirmed = await modal.confirm(`是否确认删除名称为 "${menuName || menuId}" 的数据项？`);
+    setSubmitting(true);
+    try {
+      await cascadeDelMenu(checkedMenuIds);
+      modal.msgSuccess('删除成功');
+      setDeleteOpen(false);
+      loadList(query);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDelete = async (menuId: string | number, menuName: string) => {
+    const confirmed = await modal.confirm(`是否确认删除名称为 "${menuName}" 的数据项？`);
     if (!confirmed) {
       return;
     }
@@ -165,7 +189,10 @@ export default function MenuPage() {
   };
 
   const handleSubmit = async () => {
-    const values = await form.validateFields();
+    await form.validateFields();
+    // 各类型只显示自己的内容，切换类型后其余内容保持原值
+    const stored = form.getFieldsValue(true) as MenuForm;
+    const values = Object.fromEntries(formKeys.map((key) => [key, stored[key]])) as unknown as MenuForm;
     setSubmitting(true);
     try {
       if (values.menuId) {
@@ -205,7 +232,7 @@ export default function MenuPage() {
                     style={{ width: '100%' }}
                     placeholder="菜单状态"
                     value={query.status || undefined}
-                    options={(dict.sys_normal_disable || []).map((item) => ({ label: item.label, value: item.value }))}
+                    options={dict.sys_normal_disable.map((item) => ({ label: item.label, value: item.value }))}
                     onChange={(value) => setQuery((prev) => ({ ...prev, status: value || '' }))}
                   />
                 </Form.Item>
@@ -242,7 +269,7 @@ export default function MenuPage() {
               </Button>
             )}
             {auth.hasPermiOr(['system:menu:remove']) && (
-              <Button danger icon={<DeleteOutlined />} onClick={() => setDeleteOpen(true)} style={{ borderColor: '#ffccc7' }}>
+              <Button danger icon={<DeleteOutlined />} onClick={openCascadeDelete} style={{ borderColor: '#ffccc7' }}>
                 级联删除
               </Button>
             )}
@@ -252,17 +279,7 @@ export default function MenuPage() {
           </div>
         </div>
 
-        <Table<MenuVO>
-          rowKey="menuId"
-          bordered
-          loading={loading}
-          columns={columns}
-          dataSource={list}
-          pagination={false}
-          expandable={{
-            rowExpandable: (record) => Array.isArray(record.children) && record.children.length > 0
-          }}
-        />
+        <Table<MenuVO> rowKey="menuId" bordered loading={loading} columns={columns} dataSource={list} pagination={false} />
       </Card>
 
       <CrudModal
@@ -278,7 +295,11 @@ export default function MenuPage() {
             <Input />
           </Form.Item>
           <Form.Item label="上级菜单" name="parentId">
-            <TreeSelect treeData={toTreeSelectData(menuOptions)} placeholder="选择上级菜单" allowClear treeDefaultExpandAll />
+            <TreeSelect
+              treeData={[{ key: '0', value: 0, title: '主类目', children: toTreeSelectData(menuOptions) }]}
+              placeholder="选择上级菜单"
+              treeDefaultExpandAll
+            />
           </Form.Item>
           <Form.Item label="菜单类型" name="menuType">
             <Radio.Group
@@ -291,7 +312,7 @@ export default function MenuPage() {
           </Form.Item>
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Item label="菜单名称" name="menuName" rules={[{ required: true, message: '菜单名称不能为空' }]}>
+              <Form.Item label="菜单名称" name="menuName" rules={[{ required: true, message: '菜单名称不能为空' }, maxLength('菜单名称', 50)]}>
                 <Input />
               </Form.Item>
             </Col>
@@ -300,95 +321,105 @@ export default function MenuPage() {
                 <InputNumber min={0} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
-            <Col span={12}>
-              <Form.Item label="是否外链" name="isFrame">
-                <Radio.Group
-                  options={[
-                    { label: '是', value: '0' },
-                    { label: '否', value: '1' }
+            {!isButton && (
+              <Col span={12}>
+                <Form.Item label="是否外链" name="isFrame">
+                  <Radio.Group
+                    options={[
+                      { label: '是', value: '0' },
+                      { label: '否', value: '1' }
+                    ]}
+                  />
+                </Form.Item>
+              </Col>
+            )}
+            {!isButton && (
+              <Col span={12}>
+                <Form.Item label="路由地址" name="path" rules={[{ required: true, message: '路由地址不能为空' }, maxLength('路由地址', 200)]}>
+                  <Input />
+                </Form.Item>
+              </Col>
+            )}
+            {isMenu && (
+              <Col span={12}>
+                <Form.Item label="组件路径" name="component" rules={[maxLength('组件路径', 255)]}>
+                  <Input />
+                </Form.Item>
+              </Col>
+            )}
+            {(isMenu || isButton) && (
+              <Col span={12}>
+                <Form.Item label="权限字符" name="perms">
+                  <Input maxLength={100} />
+                </Form.Item>
+              </Col>
+            )}
+            {isMenu && (
+              <Col span={12}>
+                <Form.Item
+                  label="路由参数"
+                  name="queryParam"
+                  rules={[
+                    {
+                      validator: async (_, value?: string) => {
+                        if (value && !isJsonObject(value)) throw new Error('路由参数必须是 JSON 对象，如 {"id": 1}');
+                      }
+                    }
                   ]}
-                />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item label="路由地址" name="path" rules={[{ required: true, message: '路由地址不能为空' }]}>
-                <Input />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item label="组件路径" name="component">
-                <Input />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item label="权限字符" name="perms">
-                <Input />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item label="路由参数" name="queryParam">
-                <Input />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item label="是否缓存" name="isCache">
-                <Radio.Group
-                  options={[
-                    { label: '缓存', value: '0' },
-                    { label: '不缓存', value: '1' }
-                  ]}
-                />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item label="显示状态" name="visible">
-                <Radio.Group options={(dict.sys_show_hide || []).map((item) => ({ label: item.label, value: item.value }))} />
-              </Form.Item>
-            </Col>
+                >
+                  <Input maxLength={255} />
+                </Form.Item>
+              </Col>
+            )}
+            {isMenu && (
+              <Col span={12}>
+                <Form.Item label="是否缓存" name="isCache">
+                  <Radio.Group
+                    options={[
+                      { label: '缓存', value: '0' },
+                      { label: '不缓存', value: '1' }
+                    ]}
+                  />
+                </Form.Item>
+              </Col>
+            )}
+            {!isButton && (
+              <Col span={12}>
+                <Form.Item label="显示状态" name="visible">
+                  <Radio.Group options={dict.sys_show_hide.map((item) => ({ label: item.label, value: item.value }))} />
+                </Form.Item>
+              </Col>
+            )}
             <Col span={12}>
               <Form.Item label="菜单状态" name="status">
-                <Radio.Group options={(dict.sys_normal_disable || []).map((item) => ({ label: item.label, value: item.value }))} />
+                <Radio.Group options={dict.sys_normal_disable.map((item) => ({ label: item.label, value: item.value }))} />
               </Form.Item>
             </Col>
-            <Col span={12}>
-              <Form.Item label="图标" name="icon">
-                <Input />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item label="激活路由" name="remark">
-                <Input />
-              </Form.Item>
-            </Col>
+            {!isButton && (
+              <Col span={12}>
+                <Form.Item label="图标" name="icon">
+                  <Input maxLength={100} />
+                </Form.Item>
+              </Col>
+            )}
+            {hidden && !isButton && (
+              <Col span={12}>
+                <Form.Item label="激活路由" name="remark" rules={[maxLength('激活路由', 500)]}>
+                  <Input />
+                </Form.Item>
+              </Col>
+            )}
           </Row>
         </Form>
       </CrudModal>
 
-      <CrudModal
-        open={deleteOpen}
-        title="级联删除菜单"
-        onCancel={() => setDeleteOpen(false)}
-        onOk={async () => {
-          if (checkedMenuIds.length === 0) {
-            modal.msgWarning('请选择要删除的菜单');
-            return;
-          }
-          await cascadeDelMenu(checkedMenuIds);
-          modal.msgSuccess('删除成功');
-          setDeleteOpen(false);
-          setCheckedMenuIds([]);
-          loadList(query);
-        }}
-      >
+      <CrudModal open={deleteOpen} title="级联删除菜单" onCancel={() => setDeleteOpen(false)} confirmLoading={submitting} onOk={handleCascadeDelete}>
         <Tree
           checkable
           defaultExpandAll
           treeData={toTreeSelectData(menuOptions)}
           checkedKeys={checkedMenuIds.map(String)}
-          onCheck={(keys) => {
-            const nextKeys = Array.isArray(keys) ? keys : keys.checked;
-            setCheckedMenuIds(nextKeys as Array<string | number>);
-          }}
+          onCheck={(keys) => setCheckedMenuIds(keys as Array<string | number>)}
         />
       </CrudModal>
     </Space>

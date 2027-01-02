@@ -6,20 +6,18 @@ import { getAuthRole, updateAuthRole } from '@/api/system/user';
 import type { UserVO } from '@/api/system/user/types';
 import type { RoleVO } from '@/api/system/role/types';
 import modal from '@/utils/modal';
+import auth from '@/utils/permission';
 
 export default function AuthRolePage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const userId = location.pathname.split('/').pop() || '';
+  const userId = location.pathname.split('/').pop()!;
   const [loading, setLoading] = useState(false);
   const [userInfo, setUserInfo] = useState<Partial<UserVO>>({});
   const [roles, setRoles] = useState<RoleVO[]>([]);
   const [selectedRoleIds, setSelectedRoleIds] = useState<Array<string | number>>([]);
 
   const loadData = useCallback(async () => {
-    if (!userId) {
-      return;
-    }
     setLoading(true);
     try {
       const response = await getAuthRole(userId);
@@ -112,19 +110,21 @@ export default function AuthRolePage() {
         />
         <div style={{ textAlign: 'center', marginTop: 30 }}>
           <Space>
-            <Button
-              type="primary"
-              onClick={async () => {
-                await updateAuthRole({
-                  userId,
-                  roleIds: selectedRoleIds.join(',')
-                });
-                modal.msgSuccess('授权成功');
-                navigate('/system/user');
-              }}
-            >
-              提交
-            </Button>
+            {auth.hasPermiOr(['system:user:edit']) && (
+              <Button
+                type="primary"
+                onClick={async () => {
+                  await updateAuthRole({
+                    userId,
+                    roleIds: selectedRoleIds.join(',')
+                  });
+                  modal.msgSuccess('授权成功');
+                  navigate('/system/user');
+                }}
+              >
+                提交
+              </Button>
+            )}
             <Button onClick={() => navigate('/system/user')}>返回</Button>
           </Space>
         </div>

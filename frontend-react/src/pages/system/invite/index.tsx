@@ -6,6 +6,7 @@ import type { Dayjs } from 'dayjs';
 import useDictOptions from '@/hooks/useDictOptions';
 import { cancelInvite, delInvite, generateInvite, listInvite } from '@/api/system/invite';
 import type { InviteCodeGenerateForm, InviteCodeQuery, InviteCodeVO } from '@/api/system/invite/types';
+import DateRangePicker, { type DateRange } from '@/components/DateRangePicker';
 import Pagination from '@/components/Pagination';
 import RightToolbar from '@/components/RightToolbar';
 import DictTag from '@/components/DictTag';
@@ -46,16 +47,13 @@ const initialCancelForm: CancelInviteFormState = {
   canceledReason: ''
 };
 
-const formatRange = (range: [Dayjs, Dayjs] | null) => (range ? [range[0].format('YYYY-MM-DD HH:mm:ss'), range[1].format('YYYY-MM-DD HH:mm:ss')] : []);
-
 export default function InvitePage() {
   const [query, setQuery] = useState<InviteCodeQuery>(initialQuery);
-  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>(null);
+  const [dateRange, setDateRange] = useState<DateRange>(null);
   const [loading, setLoading] = useState(false);
   const [showSearch, setShowSearch] = useState(true);
   const [list, setList] = useState<InviteCodeVO[]>([]);
   const [total, setTotal] = useState(0);
-  const [selectedIds, setSelectedIds] = useState<Array<string | number>>([]);
   const [selectedRows, setSelectedRows] = useState<InviteCodeVO[]>([]);
   const [generateDialogOpen, setGenerateDialogOpen] = useState(false);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
@@ -65,19 +63,17 @@ export default function InvitePage() {
   const generatePermanent = Form.useWatch('permanent', generateForm) ?? true;
   const dict = useDictOptions('sys_invite_code_status');
 
-  const loadList = useCallback(
-    async (nextQuery: InviteCodeQuery, nextRange: [Dayjs, Dayjs] | null) => {
-      setLoading(true);
-      try {
-        const response = await listInvite(addDateRange({ ...nextQuery }, formatRange(nextRange)));
-        setList(response.rows);
-        setTotal(response.total);
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
-  );
+  const loadList = useCallback(async (nextQuery: InviteCodeQuery, nextRange: DateRange) => {
+    setLoading(true);
+    try {
+      const response = await listInvite(addDateRange(nextQuery, nextRange));
+      setList(response.rows);
+      setTotal(response.total);
+      setSelectedRows([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     loadList(initialQuery, null);
@@ -106,7 +102,7 @@ export default function InvitePage() {
       dataIndex: 'status',
       width: 120,
       align: 'center',
-      render: (value: string) => <DictTag options={dict.sys_invite_code_status || []} value={value} />
+      render: (value: string) => <DictTag options={dict.sys_invite_code_status} value={value} />
     },
     {
       title: '使用人邮箱',
@@ -205,44 +201,23 @@ export default function InvitePage() {
   };
 
   const openGenerateDialog = () => {
-    generateForm.setFieldsValue(initialGenerateForm);
+    generateForm.resetFields();
     setGenerateDialogOpen(true);
   };
 
-  const closeGenerateDialog = () => {
-    setGenerateDialogOpen(false);
-    generateForm.resetFields();
-  };
+  const closeGenerateDialog = () => setGenerateDialogOpen(false);
 
-  const resolveCancelRecord = (record?: InviteCodeVO) => {
-    const target = record ?? selectedRows[0];
-    if (!target) {
-      modal.msgWarning('请选择需要作废的邀请码');
-      return undefined;
-    }
+  const openCancelDialog = (target: InviteCodeVO) => {
     if (!canCancel(target)) {
       modal.msgWarning('仅未使用的邀请码允许作废');
-      return undefined;
-    }
-    return target;
-  };
-
-  const openCancelDialog = (record?: InviteCodeVO) => {
-    const target = resolveCancelRecord(record);
-    if (!target) {
       return;
     }
-    cancelForm.setFieldsValue({
-      ...initialCancelForm,
-      inviteId: target.inviteId
-    });
+    cancelForm.resetFields();
+    cancelForm.setFieldValue('inviteId', target.inviteId);
     setCancelDialogOpen(true);
   };
 
-  const closeCancelDialog = () => {
-    setCancelDialogOpen(false);
-    cancelForm.resetFields();
-  };
+  const closeCancelDialog = () => setCancelDialogOpen(false);
 
   const handleGenerateSubmit = async () => {
     const values = await generateForm.validateFields();
@@ -263,13 +238,10 @@ export default function InvitePage() {
 
   const handleCancelSubmit = async () => {
     const values = await cancelForm.validateFields();
-    if (!values.inviteId) {
-      return;
-    }
     setSubmitting(true);
     try {
       await cancelInvite({
-        inviteId: values.inviteId,
+        inviteId: values.inviteId!,
         canceledReason: values.canceledReason
       });
       modal.msgSuccess('作废成功');
@@ -282,10 +254,6 @@ export default function InvitePage() {
 
   const handleDelete = async (record?: InviteCodeVO) => {
     const targets = record ? [record] : selectedRows;
-    if (!targets.length) {
-      modal.msgWarning('请选择需要删除的邀请码');
-      return;
-    }
     if (targets.some((item) => !canDelete(item))) {
       modal.msgWarning('已使用的邀请码不允许删除');
       return;
@@ -294,10 +262,8 @@ export default function InvitePage() {
     if (!confirmed) {
       return;
     }
-    await delInvite(record ? record.inviteId : selectedIds);
+    await delInvite(targets.map((item) => item.inviteId));
     modal.msgSuccess('删除成功');
-    setSelectedIds([]);
-    setSelectedRows([]);
     loadList(query, dateRange);
   };
 
@@ -325,7 +291,7 @@ export default function InvitePage() {
                     placeholder="请选择状态"
                     style={{ width: '100%' }}
                     value={query.status || undefined}
-                    options={(dict.sys_invite_code_status || []).map((item) => ({ label: item.label, value: item.value }))}
+                    options={dict.sys_invite_code_status.map((item) => ({ label: item.label, value: item.value }))}
                     onChange={(value) => setQuery((prev) => ({ ...prev, status: value || '' }))}
                   />
                 </Form.Item>
@@ -354,13 +320,7 @@ export default function InvitePage() {
               </Col>
               <Col xs={24} md={12} xl={8}>
                 <Form.Item label="生成时间" style={{ width: '100%', marginBottom: 12 }}>
-                  <DatePicker.RangePicker
-                    showTime
-                    placeholder={['开始时间', '结束时间']}
-                    style={{ width: '100%' }}
-                    value={dateRange}
-                    onChange={(value) => setDateRange((value as [Dayjs, Dayjs]) || null)}
-                  />
+                  <DateRangePicker value={dateRange} onChange={setDateRange} placeholder={['开始时间', '结束时间']} />
                 </Form.Item>
               </Col>
               <Col xs={24}>
@@ -392,7 +352,7 @@ export default function InvitePage() {
               <Button
                 className="btn-plain-warning"
                 icon={<CloseCircleOutlined />}
-                onClick={() => openCancelDialog()}
+                onClick={() => openCancelDialog(selectedRows[0])}
                 disabled={selectedRows.length !== 1}
               >
                 作废
@@ -407,7 +367,7 @@ export default function InvitePage() {
               <Button
                 className="btn-plain-warning"
                 icon={<DownloadOutlined />}
-                onClick={() => download('/system/invite/export', addDateRange({ ...query }, formatRange(dateRange)), `invite_${Date.now()}.xlsx`)}
+                onClick={() => download('/system/invite/export', addDateRange(query, dateRange), `invite_${Date.now()}.xlsx`)}
               >
                 导出
               </Button>
@@ -426,11 +386,8 @@ export default function InvitePage() {
           dataSource={list}
           pagination={false}
           rowSelection={{
-            selectedRowKeys: selectedIds,
-            onChange: (keys, rows) => {
-              setSelectedIds(keys as Array<string | number>);
-              setSelectedRows(rows);
-            }
+            selectedRowKeys: selectedRows.map((row) => row.inviteId),
+            onChange: (_, rows) => setSelectedRows(rows)
           }}
         />
 

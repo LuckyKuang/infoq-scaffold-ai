@@ -5,11 +5,9 @@ import {
   Card,
   Checkbox,
   Col,
-  DatePicker,
   Dropdown,
   Form,
   Input,
-  Modal,
   Radio,
   Row,
   Select,
@@ -24,7 +22,6 @@ import {
 import type { DataNode } from 'antd/es/tree';
 import type { ColumnsType } from 'antd/es/table';
 import type { UploadFile } from 'antd/es/upload/interface';
-import type { Dayjs } from 'dayjs';
 import {
   CheckCircleOutlined,
   DeleteOutlined,
@@ -41,20 +38,23 @@ import {
 import { useNavigate } from 'react-router-dom';
 import useDictOptions from '@/hooks/useDictOptions';
 import { optionselect as getPostOptions } from '@/api/system/post';
-import { listRole } from '@/api/system/role';
-import type { RoleQuery, RoleVO } from '@/api/system/role/types';
+import { getConfigKey } from '@/api/system/config';
+import type { RoleVO } from '@/api/system/role/types';
 import { addUser, changeUserStatus, delUser, deptTreeSelect, getUser, listUser, resetUserPwd, updateUser } from '@/api/system/user';
 import { assertUserDetailData } from '@/api/system/user/guards';
 import type { UserForm, UserQuery, UserVO } from '@/api/system/user/types';
 import type { DeptTreeVO } from '@/api/system/dept/types';
 import type { PostVO } from '@/api/system/post/types';
+import DateRangePicker, { type DateRange } from '@/components/DateRangePicker';
 import Pagination from '@/components/Pagination';
 import RightToolbar, { type ToolbarColumn } from '@/components/RightToolbar';
 import CrudModal from '@/components/CrudModal';
 import modal from '@/utils/modal';
+import { useUserStore } from '@/store/modules/user';
 import auth from '@/utils/permission';
 import { addDateRange } from '@/utils/scaffold';
 import request, { download } from '@/utils/request';
+import { maxLength, newPasswordRules } from '@/utils/validate';
 
 const initialQuery: UserQuery = {
   pageNum: 1,
@@ -81,8 +81,6 @@ const initialForm: UserForm = {
   postIds: [],
   roleIds: []
 };
-
-const formatRange = (range: [Dayjs, Dayjs] | null) => (range ? [range[0].format('YYYY-MM-DD HH:mm:ss'), range[1].format('YYYY-MM-DD HH:mm:ss')] : []);
 
 const toTreeData = (nodes: DeptTreeVO[]): DataNode[] =>
   nodes.map((node) => ({
@@ -140,7 +138,7 @@ type UserTableColumn = ColumnsType<UserVO>[number] & {
 export default function UserPage() {
   const navigate = useNavigate();
   const [query, setQuery] = useState<UserQuery>(initialQuery);
-  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>(null);
+  const [dateRange, setDateRange] = useState<DateRange>(null);
   const [loading, setLoading] = useState(false);
   const [showSearch, setShowSearch] = useState(true);
   const [deptName, setDeptName] = useState('');
@@ -154,14 +152,12 @@ export default function UserPage() {
   const [pwdDialogOpen, setPwdDialogOpen] = useState(false);
   const [pwdSubmitting, setPwdSubmitting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [activeUserId, setActiveUserId] = useState<string | number | undefined>();
-  const [selectedDeptId, setSelectedDeptId] = useState<string>();
+  const [activeUser, setActiveUser] = useState<UserVO>();
   const [importOpen, setImportOpen] = useState(false);
   const [importSubmitting, setImportSubmitting] = useState(false);
   const [importUpdateSupport, setImportUpdateSupport] = useState(false);
   const [importFileList, setImportFileList] = useState<UploadFile[]>([]);
   const [expandedDeptKeys, setExpandedDeptKeys] = useState<string[]>([]);
-  const [autoExpandParent, setAutoExpandParent] = useState(false);
   const [columns, setColumns] = useState<ToolbarColumn[]>([
     { key: 'userId', label: '用户编号', visible: false },
     { key: 'userName', label: '用户名称', visible: true },
@@ -174,6 +170,8 @@ export default function UserPage() {
   const [form] = Form.useForm<UserForm>();
   const [pwdForm] = Form.useForm<{ password: string }>();
   const editingUserId = Form.useWatch('userId', form);
+  const currentUserId = useUserStore((state) => state.userId);
+  const isSelf = editingUserId !== undefined && String(editingUserId) === String(currentUserId);
   const dict = useDictOptions('sys_normal_disable', 'sys_user_sex');
   const filteredDeptTree = useMemo(() => filterDeptTree(deptTree, deptName), [deptName, deptTree]);
   const enabledDeptTree = useMemo(() => filterDisabledDeptTree(deptTree), [deptTree]);
@@ -185,55 +183,26 @@ export default function UserPage() {
     setDeptTree(response.data);
   }, []);
 
-  const loadList = useCallback(
-    async (nextQuery: UserQuery, nextRange: [Dayjs, Dayjs] | null) => {
-      setLoading(true);
-      try {
-        const response = await listUser(addDateRange({ ...nextQuery }, formatRange(nextRange)));
-        setList(response.rows);
-        setTotal(response.total);
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
-  );
-
-  const loadBaseOptions = useCallback(async (deptId?: string | number) => {
-    const [roleResponse, postResponse] = await Promise.all([
-      listRole({
-        pageNum: 1,
-        pageSize: 999,
-        roleName: '',
-        roleKey: '',
-        status: '0'
-      } as RoleQuery),
-      getPostOptions(deptId)
-    ]);
-    setRoleOptions(roleResponse.rows);
-    setPostOptions(postResponse.data);
+  const loadList = useCallback(async (nextQuery: UserQuery, nextRange: DateRange) => {
+    setLoading(true);
+    try {
+      const response = await listUser(addDateRange(nextQuery, nextRange));
+      setList(response.rows);
+      setTotal(response.total);
+      setSelectedIds([]);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
     loadDeptTree();
     loadList(initialQuery, null);
-    loadBaseOptions();
-  }, [loadBaseOptions, loadDeptTree, loadList]);
+  }, [loadDeptTree, loadList]);
 
   useEffect(() => {
-    setExpandedDeptKeys(collectDeptKeys(deptTree));
-    setAutoExpandParent(false);
-  }, [deptTree]);
-
-  useEffect(() => {
-    if (deptName.trim()) {
-      setExpandedDeptKeys(collectDeptKeys(filteredDeptTree));
-      setAutoExpandParent(true);
-      return;
-    }
-
-    setAutoExpandParent(false);
-  }, [deptName, filteredDeptTree]);
+    setExpandedDeptKeys(collectDeptKeys(filteredDeptTree));
+  }, [filteredDeptTree]);
 
   const moreActions: MenuProps['items'] = [
     {
@@ -262,13 +231,11 @@ export default function UserPage() {
   ];
 
   const handleEdit = useCallback(
-    async (userId?: string | number) => {
-      if (!userId) {
-        return;
-      }
+    async (userId: string | number) => {
       const response = await getUser(userId);
       const data = assertUserDetailData(response.data);
-      setRoleOptions(data.roles);
+      // 用户已有的角色可能不在当前可分配的范围内，仍需显示名称
+      setRoleOptions([...new Map([...data.roles, ...data.user.roles].map((role) => [role.roleId, role])).values()]);
       setPostOptions(data.posts);
       form.resetFields();
       form.setFieldsValue({
@@ -290,19 +257,14 @@ export default function UserPage() {
   );
 
   const handleDelete = useCallback(
-    async (userId?: string | number | Array<string | number>) => {
+    async (userId?: string | number) => {
       const target = userId || selectedIds;
-      if (!target || (Array.isArray(target) && target.length === 0)) {
-        modal.msgWarning('请选择要删除的用户');
-        return;
-      }
-      const confirmed = await modal.confirm(`是否确认删除用户编号为 "${Array.isArray(target) ? target.join(',') : target}" 的数据项？`);
+      const confirmed = await modal.confirm(`是否确认删除用户编号为 "${target}" 的数据项？`);
       if (!confirmed) {
         return;
       }
       await delUser(target);
       modal.msgSuccess('删除成功');
-      setSelectedIds([]);
       loadList(query, dateRange);
     },
     [dateRange, loadList, query, selectedIds]
@@ -313,7 +275,8 @@ export default function UserPage() {
     setSubmitting(true);
     try {
       if (values.userId) {
-        await updateUser(values);
+        // 不能修改自己的部门、岗位和角色
+        await updateUser(isSelf ? ({ ...values, deptId: null, postIds: null, roleIds: null } as unknown as UserForm) : values);
       } else {
         await addUser(values);
       }
@@ -323,19 +286,16 @@ export default function UserPage() {
     } finally {
       setSubmitting(false);
     }
-  }, [dateRange, form, loadList, query]);
+  }, [dateRange, form, isSelf, loadList, query]);
 
   const handleAdd = useCallback(async () => {
-    const response = await getUser();
-    const data = response.data;
-    if (!data || !Array.isArray(data.roles)) {
-      modal.msgError('用户新增选项响应格式错误：roles 必须是数组');
-      return;
-    }
+    // 初始密码只在新增时读取
+    const [{ data }, password] = await Promise.all([getUser(), getConfigKey('sys.user.initPassword')]);
     setRoleOptions(data.roles);
-    setPostOptions((current) => (Array.isArray(data.posts) ? data.posts : current));
+    // 选择部门后才有可选的岗位
+    setPostOptions([]);
     form.resetFields();
-    form.setFieldsValue(initialForm);
+    form.setFieldValue('password', password.data ?? '');
     setDialogOpen(true);
   }, [form]);
 
@@ -348,7 +308,6 @@ export default function UserPage() {
   const handleResetQuery = useCallback(() => {
     setQuery(initialQuery);
     setDateRange(null);
-    setSelectedDeptId(undefined);
     loadList(initialQuery, null);
   }, [loadList]);
 
@@ -360,20 +319,8 @@ export default function UserPage() {
   }, []);
 
   const handleImportSubmit = useCallback(async () => {
-    if (importFileList.length === 0) {
-      modal.msgWarning('请选择需要导入的文件');
-      return;
-    }
-
     const formData = new FormData();
-    const file = importFileList[0].originFileObj;
-
-    if (!file) {
-      modal.msgWarning('未获取到上传文件');
-      return;
-    }
-
-    formData.append('file', file);
+    formData.append('file', importFileList[0].originFileObj!);
     setImportSubmitting(true);
 
     try {
@@ -387,27 +334,13 @@ export default function UserPage() {
       })) as { msg?: string };
 
       closeImportDialog();
-      Modal.info({
-        title: '导入结果',
-        width: 560,
-        okText: '确定',
-        content: (
-          // 后端以 <br/> 分行且正文含 Excel 中用户可控的账号名，按纯文本逐行渲染，不注入 HTML
-          <div style={{ maxHeight: '50vh', overflowY: 'auto', paddingRight: 8 }}>
-            {(response.msg || '导入成功')
-              .split(/<br\s*\/?>/i)
-              .filter((line) => line.trim() !== '')
-              .map((line, index) => (
-                <div key={index}>{line}</div>
-              ))}
-          </div>
-        )
-      });
-      loadList(initialQuery, null);
+      // 后端以 <br/> 分行，正文含 Excel 中用户可控的账号名，按纯文本逐行显示
+      modal.alertLines('导入结果', (response.msg || '导入成功').split(/<br\s*\/?>/i));
+      loadList(query, dateRange);
     } finally {
       setImportSubmitting(false);
     }
-  }, [closeImportDialog, importFileList, importUpdateSupport, loadList]);
+  }, [closeImportDialog, dateRange, importFileList, importUpdateSupport, loadList, query]);
 
   const tableColumns = useMemo<ColumnsType<UserVO>>(() => {
     const nextColumns: UserTableColumn[] = [
@@ -432,7 +365,7 @@ export default function UserPage() {
         render: (value: string, record) => (
           <Switch
             checked={value === '0'}
-            disabled={record.userId === 1}
+            disabled={record.userId === 1 || !auth.hasPermiOr(['system:user:edit'])}
             onChange={async (checked) => {
               const nextStatus = checked ? '0' : '1';
               const confirmed = await modal.confirm(`确认要${nextStatus === '0' ? '启用' : '停用'} "${record.userName}" 用户吗？`);
@@ -472,8 +405,8 @@ export default function UserPage() {
                   type="link"
                   icon={<KeyOutlined />}
                   onClick={() => {
-                    setActiveUserId(record.userId);
-                    pwdForm.setFieldsValue({ password: '' });
+                    setActiveUser(record);
+                    pwdForm.resetFields();
                     setPwdDialogOpen(true);
                   }}
                 />
@@ -514,18 +447,14 @@ export default function UserPage() {
             virtual={false}
             blockNode
             expandedKeys={expandedDeptKeys}
-            autoExpandParent={autoExpandParent}
-            selectedKeys={selectedDeptId ? [selectedDeptId] : []}
-            onExpand={(keys) => {
-              setExpandedDeptKeys(keys as string[]);
-              setAutoExpandParent(false);
-            }}
+            selectedKeys={query.deptId ? [String(query.deptId)] : []}
+            onExpand={(keys) => setExpandedDeptKeys(keys as string[])}
             onSelect={(keys) => {
-              const nextDeptId = keys[0] ? String(keys[0]) : undefined;
-              setSelectedDeptId(nextDeptId);
               const next = {
                 ...query,
-                deptId: nextDeptId || ''
+                pageNum: 1,
+                // 再次点击已选的部门时取消筛选
+                deptId: keys[0] ? String(keys[0]) : ''
               };
               setQuery(next);
               loadList(next, dateRange);
@@ -579,20 +508,14 @@ export default function UserPage() {
                         style={{ width: '100%' }}
                         placeholder="用户状态"
                         value={query.status || undefined}
-                        options={(dict.sys_normal_disable || []).map((item) => ({ label: item.label, value: item.value }))}
+                        options={dict.sys_normal_disable.map((item) => ({ label: item.label, value: item.value }))}
                         onChange={(value) => setQuery((prev) => ({ ...prev, status: value || '' }))}
                       />
                     </Form.Item>
                   </Col>
                   <Col xs={24} md={16} xl={8}>
                     <Form.Item label="创建时间" style={{ width: '100%', marginBottom: 0 }}>
-                      <DatePicker.RangePicker
-                        showTime
-                        placeholder={['开始日期', '结束日期']}
-                        style={{ width: '100%' }}
-                        value={dateRange}
-                        onChange={(value) => setDateRange((value as [Dayjs, Dayjs]) || null)}
-                      />
+                      <DateRangePicker value={dateRange} onChange={setDateRange} />
                     </Form.Item>
                   </Col>
                   <Col xs={24} md={8} xl={4}>
@@ -636,6 +559,7 @@ export default function UserPage() {
                   </Button>
                 )}
                 <Dropdown
+                  trigger={['click']}
                   menu={{
                     items: moreActions,
                     onClick: ({ key }) => {
@@ -646,7 +570,7 @@ export default function UserPage() {
                         setImportOpen(true);
                       }
                       if (key === 'export') {
-                        download('/system/user/export', addDateRange({ ...query }, formatRange(dateRange)), `user_${Date.now()}.xlsx`);
+                        download('/system/user/export', addDateRange(query, dateRange), `user_${Date.now()}.xlsx`);
                       }
                     }
                   }}
@@ -659,7 +583,6 @@ export default function UserPage() {
               </Space>
               <div className="right-toolbar-wrap">
                 <RightToolbar
-                  search
                   showSearch={showSearch}
                   columns={columns}
                   onShowSearchChange={setShowSearch}
@@ -717,30 +640,34 @@ export default function UserPage() {
           <Row gutter={16}>
             <Col span={12}>
               <Form.Item label="用户昵称" name="nickName" rules={[{ required: true, message: '用户昵称不能为空' }]}>
-                <Input />
+                <Input maxLength={30} />
               </Form.Item>
             </Col>
-            <Col span={12}>
-              <Form.Item label="归属部门" name="deptId">
-                <TreeSelect
-                  treeData={toTreeSelectData(enabledDeptTree)}
-                  placeholder="请选择归属部门"
-                  allowClear
-                  treeDefaultExpandAll
-                  onChange={(value) => {
-                    loadBaseOptions(value as string | number);
-                  }}
-                />
-              </Form.Item>
-            </Col>
+            {!isSelf && (
+              <Col span={12}>
+                <Form.Item label="归属部门" name="deptId">
+                  <TreeSelect
+                    treeData={toTreeSelectData(enabledDeptTree)}
+                    placeholder="请选择归属部门"
+                    allowClear
+                    treeDefaultExpandAll
+                    onChange={async (value: string | number | undefined) => {
+                      // 岗位属于部门，更换部门后重新选择
+                      form.setFieldValue('postIds', []);
+                      setPostOptions((await getPostOptions(value)).data);
+                    }}
+                  />
+                </Form.Item>
+              </Col>
+            )}
             <Col span={12}>
               <Form.Item label="手机号码" name="phonenumber" rules={[{ pattern: /^1[3456789][0-9]\d{8}$/, message: '请输入正确的手机号码' }]}>
-                <Input />
+                <Input maxLength={11} />
               </Form.Item>
             </Col>
             <Col span={12}>
               <Form.Item label="邮箱" name="email" rules={[{ type: 'email', message: '请输入正确的邮箱地址' }]}>
-                <Input />
+                <Input maxLength={50} />
               </Form.Item>
             </Col>
             {!editingUserId && (
@@ -763,7 +690,8 @@ export default function UserPage() {
                     name="password"
                     rules={[
                       { required: true, message: '用户密码不能为空' },
-                      { min: 5, max: 20, message: '用户密码长度必须介于 5 和 20 之间' }
+                      { min: 5, max: 20, message: '用户密码长度必须介于 5 和 20 之间' },
+                      { pattern: /^[^<>"'|\\]+$/, message: '不能包含非法字符：< > " \' \\ |' }
                     ]}
                   >
                     <Input.Password />
@@ -773,26 +701,36 @@ export default function UserPage() {
             )}
             <Col span={12}>
               <Form.Item label="用户性别" name="sex">
-                <Radio.Group options={(dict.sys_user_sex || []).map((item) => ({ label: item.label, value: item.value }))} />
+                <Radio.Group options={dict.sys_user_sex.map((item) => ({ label: item.label, value: item.value }))} />
               </Form.Item>
             </Col>
             <Col span={12}>
               <Form.Item label="状态" name="status">
-                <Radio.Group options={(dict.sys_normal_disable || []).map((item) => ({ label: item.label, value: item.value }))} />
+                <Radio.Group options={dict.sys_normal_disable.map((item) => ({ label: item.label, value: item.value }))} />
               </Form.Item>
             </Col>
-            <Col span={12}>
-              <Form.Item label="岗位" name="postIds">
-                <Select mode="multiple" options={postOptions.map((item) => ({ label: item.postName, value: item.postId }))} />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item label="角色" name="roleIds" rules={[{ required: true, message: '用户角色不能为空' }]}>
-                <Select mode="multiple" options={roleOptions.map((item) => ({ label: item.roleName, value: item.roleId }))} />
-              </Form.Item>
-            </Col>
+            {!isSelf && (
+              <>
+                <Col span={12}>
+                  <Form.Item label="岗位" name="postIds">
+                    <Select
+                      mode="multiple"
+                      options={postOptions.map((item) => ({ label: item.postName, value: item.postId, disabled: item.status === '1' }))}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item label="角色" name="roleIds" rules={[{ required: true, message: '用户角色不能为空' }]}>
+                    <Select
+                      mode="multiple"
+                      options={roleOptions.map((item) => ({ label: item.roleName, value: item.roleId, disabled: item.status === '1' }))}
+                    />
+                  </Form.Item>
+                </Col>
+              </>
+            )}
             <Col span={24}>
-              <Form.Item label="备注" name="remark">
+              <Form.Item label="备注" name="remark" rules={[maxLength('备注', 500)]}>
                 <Input.TextArea rows={4} />
               </Form.Item>
             </Col>
@@ -847,17 +785,14 @@ export default function UserPage() {
 
       <CrudModal
         open={pwdDialogOpen}
-        title="重置密码"
+        title={`重置“${activeUser?.userName}”的密码`}
         confirmLoading={pwdSubmitting}
         onCancel={() => setPwdDialogOpen(false)}
         onOk={async () => {
           const values = await pwdForm.validateFields();
-          if (!activeUserId) {
-            return;
-          }
           setPwdSubmitting(true);
           try {
-            await resetUserPwd(activeUserId, values.password);
+            await resetUserPwd(activeUser!.userId, values.password);
             modal.msgSuccess(`修改成功，新密码是：${values.password}`);
             setPwdDialogOpen(false);
           } finally {
@@ -866,15 +801,7 @@ export default function UserPage() {
         }}
       >
         <Form form={pwdForm} layout="vertical" initialValues={{ password: '' }}>
-          <Form.Item
-            label="新密码"
-            name="password"
-            rules={[
-              { required: true, message: '新密码不能为空' },
-              { min: 5, max: 20, message: '用户密码长度必须介于 5 和 20 之间' },
-              { pattern: /^[^<>"'|\\]+$/, message: '不能包含非法字符：< > " \' \\ |' }
-            ]}
-          >
+          <Form.Item label="新密码" name="password" rules={newPasswordRules}>
             <Input.Password />
           </Form.Item>
         </Form>

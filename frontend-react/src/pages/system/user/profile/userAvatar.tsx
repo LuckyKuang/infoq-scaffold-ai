@@ -13,14 +13,14 @@ import '@/pages/system/user/profile/user-avatar.css';
 
 type UserAvatarProps = {
   avatar?: string;
-  onUploaded?: (value: string) => void;
+  onUploaded: () => void;
 };
 
 const createImage = (url: string) =>
   new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
     image.addEventListener('load', () => resolve(image));
-    image.addEventListener('error', (error) => reject(error));
+    image.addEventListener('error', () => reject(new Error('图片读取失败，请重新选择图片')));
     image.setAttribute('crossOrigin', 'anonymous');
     image.src = url;
   });
@@ -39,11 +39,7 @@ const rotateSize = (width: number, height: number, rotation: number) => {
 const getCroppedBlob = async (imageSrc: string, pixelCrop: Area, rotation = 0) => {
   const image = await createImage(imageSrc);
   const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
-
-  if (!ctx) {
-    throw new Error('Canvas context is not available');
-  }
+  const ctx = canvas.getContext('2d')!;
 
   const rotRad = getRadianAngle(rotation);
   const { width: rotatedWidth, height: rotatedHeight } = rotateSize(image.width, image.height, rotation);
@@ -64,7 +60,7 @@ const getCroppedBlob = async (imageSrc: string, pixelCrop: Area, rotation = 0) =
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (!blob) {
-        reject(new Error('Canvas is empty'));
+        reject(new Error('图片裁剪失败，请重新选择图片'));
         return;
       }
       resolve(blob);
@@ -75,8 +71,8 @@ const getCroppedBlob = async (imageSrc: string, pixelCrop: Area, rotation = 0) =
 const fileToDataUrl = (file: File) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = (error) => reject(error);
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(new Error('图片读取失败，请重新选择图片'));
     reader.readAsDataURL(file);
   });
 
@@ -107,47 +103,21 @@ export default function UserAvatar({ avatar, onUploaded }: UserAvatarProps) {
     }
 
     let active = true;
-    let nextPreviewUrl = '';
-
+    let url = '';
     const syncPreview = async () => {
-      try {
-        const blob = await getCroppedBlob(imageSrc, croppedAreaPixels, rotation);
-        nextPreviewUrl = URL.createObjectURL(blob);
-        if (!active) {
-          URL.revokeObjectURL(nextPreviewUrl);
-          return;
-        }
-        setPreviewUrl((current) => {
-          if (current) {
-            URL.revokeObjectURL(current);
-          }
-          return nextPreviewUrl;
-        });
-      } catch {
-        if (active) {
-          setPreviewUrl('');
-        }
-      }
+      const blob = await getCroppedBlob(imageSrc, croppedAreaPixels, rotation).catch(() => null);
+      // 等待期间又做了调整或已关闭
+      if (!active) return;
+      url = blob ? URL.createObjectURL(blob) : '';
+      setPreviewUrl(url);
     };
-
     syncPreview();
 
     return () => {
       active = false;
-      if (nextPreviewUrl) {
-        URL.revokeObjectURL(nextPreviewUrl);
-      }
+      URL.revokeObjectURL(url);
     };
   }, [croppedAreaPixels, imageSrc, open, rotation]);
-
-  useEffect(
-    () => () => {
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
-      }
-    },
-    [previewUrl]
-  );
 
   const resetEditor = (source = currentAvatar) => {
     setImageSrc(source);
@@ -185,24 +155,21 @@ export default function UserAvatar({ avatar, onUploaded }: UserAvatarProps) {
   };
 
   const handleSubmit = async () => {
-    if (!imageSrc || !croppedAreaPixels) {
-      return;
-    }
-
     setSubmitting(true);
     try {
-      const blob = await getCroppedBlob(imageSrc, croppedAreaPixels, rotation);
+      const blob = await getCroppedBlob(imageSrc, croppedAreaPixels!, rotation);
       const formData = new FormData();
-      formData.append('avatarfile', blob, fileName || 'avatar.png');
+      formData.append('avatarfile', blob, fileName);
       const response = await uploadAvatar(formData);
       const { imgUrl } = assertAvatarUploadData(response.data);
 
       setAvatar(imgUrl);
-      onUploaded?.(imgUrl);
+      onUploaded();
       modal.msgSuccess('修改成功');
       setOpen(false);
     } catch (error) {
-      modal.msgError(error instanceof Error ? error.message : '头像上传失败');
+      // 请求层已提示过的错误不再重复提示
+      if (!(error as { notified?: boolean }).notified) modal.msgError((error as Error).message);
     } finally {
       setSubmitting(false);
     }
@@ -213,6 +180,7 @@ export default function UserAvatar({ avatar, onUploaded }: UserAvatarProps) {
       <div
         className="user-avatar-head"
         title="点击上传头像"
+        aria-label="点击上传头像"
         onClick={handleOpen}
         onKeyDown={(event) => event.key === 'Enter' && handleOpen()}
         role="button"
@@ -256,12 +224,12 @@ export default function UserAvatar({ avatar, onUploaded }: UserAvatarProps) {
             <Upload {...uploadProps}>
               <Button icon={<UploadOutlined />}>选择</Button>
             </Upload>
-            <Button icon={<PlusOutlined />} onClick={() => setZoom((value) => Math.min(value + 0.2, 3))} />
-            <Button icon={<MinusOutlined />} onClick={() => setZoom((value) => Math.max(value - 0.2, 1))} />
-            <Button icon={<UndoOutlined />} onClick={() => setRotation((value) => value - 90)} />
-            <Button icon={<RedoOutlined />} onClick={() => setRotation((value) => value + 90)} />
+            <Button aria-label="放大" icon={<PlusOutlined />} onClick={() => setZoom((value) => Math.min(value + 0.2, 3))} />
+            <Button aria-label="缩小" icon={<MinusOutlined />} onClick={() => setZoom((value) => Math.max(value - 0.2, 1))} />
+            <Button aria-label="向左旋转" icon={<UndoOutlined />} onClick={() => setRotation((value) => value - 90)} />
+            <Button aria-label="向右旋转" icon={<RedoOutlined />} onClick={() => setRotation((value) => value + 90)} />
           </Space>
-          <Button type="primary" loading={submitting} onClick={handleSubmit}>
+          <Button type="primary" loading={submitting} disabled={!croppedAreaPixels} onClick={handleSubmit}>
             提 交
           </Button>
         </Space>

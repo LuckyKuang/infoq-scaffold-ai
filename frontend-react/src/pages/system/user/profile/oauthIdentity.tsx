@@ -37,11 +37,11 @@ export default function OauthIdentityPanel() {
   };
 
   const handleUnbind = async () => {
-    if (!unbindTarget) return;
-    const values = await unbindForm.validateFields(unbindTarget.passwordConfirmationRequired ? ['currentPassword'] : []);
+    const target = unbindTarget!;
+    const values = await unbindForm.validateFields(target.passwordConfirmationRequired ? ['currentPassword'] : []);
     setSubmitting(true);
     try {
-      await unbindProfileOauthIdentity(unbindTarget.identityId, values.currentPassword);
+      await unbindProfileOauthIdentity(target.identityId, values.currentPassword);
       setUnbindTarget(null);
       unbindForm.resetFields(['currentPassword']);
       await loadIdentities();

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Checkbox, Col, DatePicker, Form, Input, InputNumber, Radio, Row, Select, Space, Switch, Table, Tooltip, Tree } from 'antd';
+import { Button, Card, Checkbox, Col, Form, Input, InputNumber, Radio, Row, Select, Space, Switch, Table, Tooltip, Tree } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import type { Dayjs } from 'dayjs';
 import {
   CheckCircleOutlined,
   DeleteOutlined,
@@ -18,6 +17,7 @@ import { addRole, changeRoleStatus, dataScope, delRole, deptTreeSelect, getRole,
 import { roleMenuTreeselect, treeselect as menuTreeselect } from '@/api/system/menu';
 import type { RoleDeptTree, RoleForm, RoleQuery, RoleVO } from '@/api/system/role/types';
 import type { MenuTreeOption } from '@/api/system/menu/types';
+import DateRangePicker, { type DateRange } from '@/components/DateRangePicker';
 import Pagination from '@/components/Pagination';
 import RightToolbar from '@/components/RightToolbar';
 import CrudModal from '@/components/CrudModal';
@@ -25,6 +25,7 @@ import modal from '@/utils/modal';
 import auth from '@/utils/permission';
 import { addDateRange, getCheckedWithHalfKeys } from '@/utils/scaffold';
 import { download } from '@/utils/request';
+import { maxLength } from '@/utils/validate';
 
 type TreeOption = MenuTreeOption;
 
@@ -50,16 +51,16 @@ const initialForm: RoleForm = {
   deptIds: []
 };
 
+/** 只有这种范围需要选择部门。 */
+const CUSTOM_SCOPE = '2';
 const dataScopeOptions = [
   { value: '1', label: '全部数据权限' },
-  { value: '2', label: '自定数据权限' },
+  { value: CUSTOM_SCOPE, label: '自定数据权限' },
   { value: '3', label: '本部门数据权限' },
   { value: '4', label: '本部门及以下数据权限' },
   { value: '5', label: '仅本人数据权限' },
   { value: '6', label: '部门及以下或本人数据权限' }
 ];
-
-const formatRange = (range: [Dayjs, Dayjs] | null) => (range ? [range[0].format('YYYY-MM-DD HH:mm:ss'), range[1].format('YYYY-MM-DD HH:mm:ss')] : []);
 
 const toTreeData = (nodes: TreeOption[] | RoleDeptTree['depts']) =>
   nodes.map((node) => ({
@@ -71,7 +72,7 @@ const toTreeData = (nodes: TreeOption[] | RoleDeptTree['depts']) =>
 export default function RolePage() {
   const navigate = useNavigate();
   const [query, setQuery] = useState<RoleQuery>(initialQuery);
-  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>(null);
+  const [dateRange, setDateRange] = useState<DateRange>(null);
   const [loading, setLoading] = useState(false);
   const [showSearch, setShowSearch] = useState(true);
   const [list, setList] = useState<RoleVO[]>([]);
@@ -85,25 +86,24 @@ export default function RolePage() {
   const [checkedMenuKeys, setCheckedMenuKeys] = useState<Array<string | number>>([]);
   const [checkedDeptKeys, setCheckedDeptKeys] = useState<Array<string | number>>([]);
   const [form] = Form.useForm<RoleForm>();
+  const [scopeForm] = Form.useForm<RoleForm>();
   const editingRoleId = Form.useWatch('roleId', form);
-  const menuCheckStrictly = Form.useWatch('menuCheckStrictly', form) ?? initialForm.menuCheckStrictly;
-  const deptCheckStrictly = Form.useWatch('deptCheckStrictly', form) ?? initialForm.deptCheckStrictly;
-  const currentDataScope = Form.useWatch('dataScope', form) ?? initialForm.dataScope;
+  const menuCheckStrictly = Form.useWatch('menuCheckStrictly', { form, preserve: true }) ?? initialForm.menuCheckStrictly;
+  const deptCheckStrictly = Form.useWatch('deptCheckStrictly', { form: scopeForm, preserve: true }) ?? initialForm.deptCheckStrictly;
+  const currentDataScope = Form.useWatch('dataScope', scopeForm) ?? initialForm.dataScope;
   const dict = useDictOptions('sys_normal_disable');
 
-  const loadList = useCallback(
-    async (nextQuery: RoleQuery, nextRange: [Dayjs, Dayjs] | null) => {
-      setLoading(true);
-      try {
-        const response = await listRole(addDateRange({ ...nextQuery }, formatRange(nextRange)));
-        setList(response.rows);
-        setTotal(response.total);
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
-  );
+  const loadList = useCallback(async (nextQuery: RoleQuery, nextRange: DateRange) => {
+    setLoading(true);
+    try {
+      const response = await listRole(addDateRange(nextQuery, nextRange));
+      setList(response.rows);
+      setTotal(response.total);
+      setSelectedIds([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   const loadMenuTree = async (roleId?: string | number) => {
     if (roleId) {
@@ -140,6 +140,7 @@ export default function RolePage() {
       render: (value: string, record) => (
         <Switch
           checked={value === '0'}
+          disabled={record.roleId === 1 || !auth.hasPermiOr(['system:role:edit'])}
           onChange={async (checked) => {
             const nextStatus = checked ? '0' : '1';
             const confirmed = await modal.confirm(`确认要${nextStatus === '0' ? '启用' : '停用'} "${record.roleName}" 角色吗？`);
@@ -191,29 +192,22 @@ export default function RolePage() {
     }
   ];
 
-  const handleEdit = async (roleId?: string | number) => {
-    if (!roleId) {
-      return;
-    }
+  const handleEdit = async (roleId: string | number) => {
     const response = await getRole(roleId);
-    form.setFieldsValue({ ...initialForm, ...response.data } as RoleForm);
     await loadMenuTree(roleId);
+    form.resetFields();
+    form.setFieldsValue(response.data as RoleForm);
     setDialogOpen(true);
   };
 
-  const handleDelete = async (roleId?: string | number | Array<string | number>) => {
+  const handleDelete = async (roleId?: string | number) => {
     const target = roleId || selectedIds;
-    if (!target || (Array.isArray(target) && target.length === 0)) {
-      modal.msgWarning('请选择要删除的角色');
-      return;
-    }
-    const confirmed = await modal.confirm(`是否确认删除角色编号为 "${Array.isArray(target) ? target.join(',') : target}" 数据项？`);
+    const confirmed = await modal.confirm(`是否确认删除角色编号为 "${target}" 的数据项？`);
     if (!confirmed) {
       return;
     }
     await delRole(target);
     modal.msgSuccess('删除成功');
-    setSelectedIds([]);
     loadList(query, dateRange);
   };
 
@@ -249,14 +243,33 @@ export default function RolePage() {
     }
   };
 
-  const handleDataScope = async (roleId?: string | number) => {
-    if (!roleId) {
-      return;
-    }
+  const handleDataScope = async (roleId: string | number) => {
     const response = await getRole(roleId);
-    form.setFieldsValue({ ...initialForm, ...response.data } as RoleForm);
     await loadDeptTree(roleId);
+    scopeForm.setFieldsValue(response.data as RoleForm);
     setScopeOpen(true);
+  };
+
+  const handleScopeSubmit = async () => {
+    const values = scopeForm.getFieldsValue(true) as RoleForm;
+    const linkedKeys = () => (values.deptCheckStrictly ? getCheckedWithHalfKeys(toTreeData(deptOptions), checkedDeptKeys) : checkedDeptKeys);
+    setSubmitting(true);
+    try {
+      await dataScope({
+        roleId: values.roleId,
+        roleName: values.roleName,
+        roleKey: values.roleKey,
+        dataScope: values.dataScope,
+        menuCheckStrictly: values.menuCheckStrictly,
+        deptCheckStrictly: values.deptCheckStrictly,
+        deptIds: values.dataScope === CUSTOM_SCOPE ? linkedKeys() : []
+      });
+      modal.msgSuccess('修改成功');
+      setScopeOpen(false);
+      loadList(query, dateRange);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -302,20 +315,14 @@ export default function RolePage() {
                     style={{ width: '100%' }}
                     placeholder="角色状态"
                     value={query.status || undefined}
-                    options={(dict.sys_normal_disable || []).map((item) => ({ label: item.label, value: item.value }))}
+                    options={dict.sys_normal_disable.map((item) => ({ label: item.label, value: item.value }))}
                     onChange={(value) => setQuery((prev) => ({ ...prev, status: value || '' }))}
                   />
                 </Form.Item>
               </Col>
               <Col xs={24} md={12} xl={8}>
                 <Form.Item label="创建时间" style={{ width: '100%', marginBottom: 12 }}>
-                  <DatePicker.RangePicker
-                    showTime
-                    placeholder={['开始日期', '结束日期']}
-                    style={{ width: '100%' }}
-                    value={dateRange}
-                    onChange={(value) => setDateRange((value as [Dayjs, Dayjs]) || null)}
-                  />
+                  <DateRangePicker value={dateRange} onChange={setDateRange} />
                 </Form.Item>
               </Col>
               <Col xs={24} md={12} xl={4}>
@@ -358,8 +365,8 @@ export default function RolePage() {
                 className="btn-plain-primary"
                 icon={<PlusOutlined />}
                 onClick={async () => {
-                  form.setFieldsValue(initialForm);
                   await loadMenuTree();
+                  form.resetFields();
                   setDialogOpen(true);
                 }}
               >
@@ -390,7 +397,7 @@ export default function RolePage() {
             {auth.hasPermiOr(['system:role:export']) && (
               <Button
                 icon={<DownloadOutlined />}
-                onClick={() => download('/system/role/export', addDateRange({ ...query }, formatRange(dateRange)), `role_${Date.now()}.xlsx`)}
+                onClick={() => download('/system/role/export', addDateRange(query, dateRange), `role_${Date.now()}.xlsx`)}
                 style={{ color: '#e6a23c', borderColor: '#ffd591' }}
               >
                 导出
@@ -440,17 +447,17 @@ export default function RolePage() {
           <Form.Item name="roleId" hidden>
             <Input />
           </Form.Item>
-          <Form.Item label="角色名称" name="roleName" rules={[{ required: true, message: '角色名称不能为空' }]}>
+          <Form.Item label="角色名称" name="roleName" rules={[{ required: true, message: '角色名称不能为空' }, maxLength('角色名称', 30)]}>
             <Input />
           </Form.Item>
-          <Form.Item label="权限字符" name="roleKey" rules={[{ required: true, message: '权限字符不能为空' }]}>
+          <Form.Item label="权限字符" name="roleKey" rules={[{ required: true, message: '权限字符不能为空' }, maxLength('权限字符', 100)]}>
             <Input />
           </Form.Item>
           <Form.Item label="角色顺序" name="roleSort" rules={[{ required: true, message: '角色顺序不能为空' }]}>
             <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item label="状态" name="status">
-            <Radio.Group options={(dict.sys_normal_disable || []).map((item) => ({ label: item.label, value: item.value }))} />
+            <Radio.Group options={dict.sys_normal_disable.map((item) => ({ label: item.label, value: item.value }))} />
           </Form.Item>
           <Space style={{ marginBottom: 12 }} wrap>
             <Checkbox checked={Boolean(menuCheckStrictly)} onChange={(event) => form.setFieldValue('menuCheckStrictly', event.target.checked)}>
@@ -468,7 +475,7 @@ export default function RolePage() {
               setCheckedMenuKeys(nextKeys as Array<string | number>);
             }}
           />
-          <Form.Item style={{ marginTop: 16 }} label="备注" name="remark">
+          <Form.Item style={{ marginTop: 16 }} label="备注" name="remark" rules={[maxLength('备注', 500)]}>
             <Input.TextArea rows={4} />
           </Form.Item>
         </Form>
@@ -478,25 +485,11 @@ export default function RolePage() {
         width={760}
         open={scopeOpen}
         title="分配数据权限"
+        confirmLoading={submitting}
         onCancel={() => setScopeOpen(false)}
-        onOk={async () => {
-          await form.validateFields();
-          const values = form.getFieldsValue(true) as RoleForm;
-          await dataScope({
-            roleId: values.roleId,
-            roleName: values.roleName,
-            roleKey: values.roleKey,
-            dataScope: values.dataScope,
-            menuCheckStrictly: values.menuCheckStrictly,
-            deptCheckStrictly: values.deptCheckStrictly,
-            deptIds: values.deptCheckStrictly ? getCheckedWithHalfKeys(toTreeData(deptOptions), checkedDeptKeys) : checkedDeptKeys
-          });
-          modal.msgSuccess('修改成功');
-          setScopeOpen(false);
-          loadList(query, dateRange);
-        }}
+        onOk={handleScopeSubmit}
       >
-        <Form form={form} layout="vertical">
+        <Form form={scopeForm} layout="vertical">
           <Form.Item label="角色名称" name="roleName">
             <Input disabled />
           </Form.Item>
@@ -506,9 +499,9 @@ export default function RolePage() {
           <Form.Item label="权限范围" name="dataScope">
             <Select options={dataScopeOptions} />
           </Form.Item>
-          {currentDataScope === '2' && (
+          {currentDataScope === CUSTOM_SCOPE && (
             <>
-              <Checkbox checked={Boolean(deptCheckStrictly)} onChange={(event) => form.setFieldValue('deptCheckStrictly', event.target.checked)}>
+              <Checkbox checked={Boolean(deptCheckStrictly)} onChange={(event) => scopeForm.setFieldValue('deptCheckStrictly', event.target.checked)}>
                 父子联动
               </Checkbox>
               <Tree

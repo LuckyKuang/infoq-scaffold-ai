@@ -14,6 +14,7 @@ import CrudModal from '@/components/CrudModal';
 import modal from '@/utils/modal';
 import auth from '@/utils/permission';
 import { download } from '@/utils/request';
+import { maxLength } from '@/utils/validate';
 
 const initialQuery: PostQuery = {
   pageNum: 1,
@@ -82,7 +83,6 @@ export default function PostPage() {
   const [deptTree, setDeptTree] = useState<DeptTreeVO[]>([]);
   const [deptName, setDeptName] = useState('');
   const [expandedDeptKeys, setExpandedDeptKeys] = useState<string[]>([]);
-  const [autoExpandParent, setAutoExpandParent] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [form] = Form.useForm<PostForm>();
@@ -101,6 +101,7 @@ export default function PostPage() {
       const response = await listPost(nextQuery);
       setList(response.rows);
       setTotal(response.total);
+      setSelectedIds([]);
     } finally {
       setLoading(false);
     }
@@ -112,19 +113,8 @@ export default function PostPage() {
   }, [loadList, loadTree]);
 
   useEffect(() => {
-    setExpandedDeptKeys(collectDeptKeys(deptTree));
-    setAutoExpandParent(false);
-  }, [deptTree]);
-
-  useEffect(() => {
-    if (deptName.trim()) {
-      setExpandedDeptKeys(collectDeptKeys(filteredDeptTree));
-      setAutoExpandParent(true);
-      return;
-    }
-
-    setAutoExpandParent(false);
-  }, [deptName, filteredDeptTree]);
+    setExpandedDeptKeys(collectDeptKeys(filteredDeptTree));
+  }, [filteredDeptTree]);
 
   const columns: ColumnsType<PostVO> = [
     { title: '岗位编码', dataIndex: 'postCode', align: 'center', ellipsis: true },
@@ -137,7 +127,7 @@ export default function PostPage() {
       dataIndex: 'status',
       width: 110,
       align: 'center',
-      render: (value: string) => <DictTag options={dict.sys_normal_disable || []} value={value} />
+      render: (value: string) => <DictTag options={dict.sys_normal_disable} value={value} />
     },
     { title: '创建时间', dataIndex: 'createTime', width: 180, align: 'center' },
     {
@@ -162,28 +152,21 @@ export default function PostPage() {
     }
   ];
 
-  const handleEdit = async (postId?: string | number) => {
-    if (!postId) {
-      return;
-    }
+  const handleEdit = async (postId: string | number) => {
     const response = await getPost(postId);
-    form.setFieldsValue({ ...initialForm, ...response.data });
+    form.resetFields();
+    form.setFieldsValue(response.data);
     setDialogOpen(true);
   };
 
-  const handleDelete = async (postId?: string | number | Array<string | number>) => {
+  const handleDelete = async (postId?: string | number) => {
     const target = postId || selectedIds;
-    if (!target || (Array.isArray(target) && target.length === 0)) {
-      modal.msgWarning('请选择要删除的岗位');
-      return;
-    }
-    const confirmed = await modal.confirm(`是否确认删除岗位编号为 "${Array.isArray(target) ? target.join(',') : target}" 的数据项？`);
+    const confirmed = await modal.confirm(`是否确认删除岗位编号为 "${target}" 的数据项？`);
     if (!confirmed) {
       return;
     }
     await delPost(target);
     modal.msgSuccess('删除成功');
-    setSelectedIds([]);
     loadList(query);
   };
 
@@ -219,14 +202,12 @@ export default function PostPage() {
             treeData={toTreeData(filteredDeptTree)}
             virtual={false}
             expandedKeys={expandedDeptKeys}
-            autoExpandParent={autoExpandParent}
-            onExpand={(keys) => {
-              setExpandedDeptKeys(keys as string[]);
-              setAutoExpandParent(false);
-            }}
+            selectedKeys={query.belongDeptId ? [String(query.belongDeptId)] : []}
+            onExpand={(keys) => setExpandedDeptKeys(keys as string[])}
             onSelect={(keys) => {
               const next = {
                 ...query,
+                pageNum: 1,
                 belongDeptId: keys[0] ? String(keys[0]) : '',
                 deptId: ''
               };
@@ -307,7 +288,7 @@ export default function PostPage() {
                         style={{ width: '100%' }}
                         placeholder="岗位状态"
                         value={query.status || undefined}
-                        options={(dict.sys_normal_disable || []).map((item) => ({ label: item.label, value: item.value }))}
+                        options={dict.sys_normal_disable.map((item) => ({ label: item.label, value: item.value }))}
                         onChange={(value) => setQuery((prev) => ({ ...prev, status: value || '' }))}
                       />
                     </Form.Item>
@@ -351,7 +332,7 @@ export default function PostPage() {
                     className="btn-plain-primary"
                     icon={<PlusOutlined />}
                     onClick={() => {
-                      form.setFieldsValue(initialForm);
+                      form.resetFields();
                       setDialogOpen(true);
                     }}
                   >
@@ -426,25 +407,25 @@ export default function PostPage() {
           <Form.Item name="postId" hidden>
             <Input />
           </Form.Item>
-          <Form.Item label="岗位名称" name="postName" rules={[{ required: true, message: '岗位名称不能为空' }]}>
+          <Form.Item label="岗位名称" name="postName" rules={[{ required: true, message: '岗位名称不能为空' }, maxLength('岗位名称', 50)]}>
             <Input />
           </Form.Item>
           <Form.Item label="部门" name="deptId" rules={[{ required: true, message: '部门不能为空' }]}>
             <TreeSelect treeData={toSelectTree(deptTree)} placeholder="请选择部门" allowClear treeDefaultExpandAll />
           </Form.Item>
-          <Form.Item label="岗位编码" name="postCode" rules={[{ required: true, message: '岗位编码不能为空' }]}>
+          <Form.Item label="岗位编码" name="postCode" rules={[{ required: true, message: '岗位编码不能为空' }, maxLength('岗位编码', 64)]}>
             <Input />
           </Form.Item>
-          <Form.Item label="类别编码" name="postCategory">
+          <Form.Item label="类别编码" name="postCategory" rules={[maxLength('类别编码', 100)]}>
             <Input />
           </Form.Item>
           <Form.Item label="岗位顺序" name="postSort" rules={[{ required: true, message: '岗位顺序不能为空' }]}>
             <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item label="岗位状态" name="status">
-            <Radio.Group options={(dict.sys_normal_disable || []).map((item) => ({ label: item.label, value: item.value }))} />
+            <Radio.Group options={dict.sys_normal_disable.map((item) => ({ label: item.label, value: item.value }))} />
           </Form.Item>
-          <Form.Item label="备注" name="remark">
+          <Form.Item label="备注" name="remark" rules={[maxLength('备注', 500)]}>
             <Input.TextArea rows={4} />
           </Form.Item>
         </Form>

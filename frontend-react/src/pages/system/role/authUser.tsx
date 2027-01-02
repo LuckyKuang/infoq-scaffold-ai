@@ -27,7 +27,7 @@ const baseQuery: UserQuery = {
 export default function AuthUserPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const roleId = location.pathname.split('/').pop() || '';
+  const roleId = location.pathname.split('/').pop()!;
   const [query, setQuery] = useState<UserQuery>({ ...baseQuery, roleId });
   const [loading, setLoading] = useState(false);
   const [showSearch, setShowSearch] = useState(true);
@@ -43,6 +43,7 @@ export default function AuthUserPage() {
       const response = await allocatedUserList(nextQuery);
       setList(response.rows);
       setTotal(response.total);
+      setSelectedIds([]);
     } finally {
       setLoading(false);
     }
@@ -78,7 +79,7 @@ export default function AuthUserPage() {
       title: '状态',
       dataIndex: 'status',
       align: 'center',
-      render: (value: string) => <DictTag options={dict.sys_normal_disable || []} value={value} />
+      render: (value: string) => <DictTag options={dict.sys_normal_disable} value={value} />
     },
     {
       title: '创建时间',
@@ -92,7 +93,7 @@ export default function AuthUserPage() {
       width: 120,
       align: 'center',
       render: (_, record) =>
-        auth.hasPermiOr(['system:role:remove']) ? (
+        auth.hasPermiOr(['system:role:edit']) ? (
           <Tooltip title="取消授权">
             <Button
               danger
@@ -184,12 +185,12 @@ export default function AuthUserPage() {
       <Card>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 12, flexWrap: 'wrap' }}>
           <Space wrap>
-            {auth.hasPermiOr(['system:role:add']) && (
+            {auth.hasPermiOr(['system:role:edit']) && (
               <Button className="btn-plain-primary" icon={<PlusOutlined />} onClick={() => setSelectOpen(true)}>
                 添加用户
               </Button>
             )}
-            {auth.hasPermiOr(['system:role:remove']) && (
+            {auth.hasPermiOr(['system:role:edit']) && (
               <Button
                 danger
                 icon={<StopOutlined />}
@@ -202,7 +203,6 @@ export default function AuthUserPage() {
                   }
                   await authUserCancelAll({ roleId, userIds: selectedIds.join(',') });
                   modal.msgSuccess('取消授权成功');
-                  setSelectedIds([]);
                   loadList(query);
                 }}
               >

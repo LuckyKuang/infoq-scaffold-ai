@@ -11,10 +11,10 @@ import CrudModal from '@/components/CrudModal';
 import modal from '@/utils/modal';
 
 type SelectUserProps = {
-  roleId?: string;
-  open?: boolean;
-  onClose?: () => void;
-  onOk?: () => void;
+  roleId: string;
+  open: boolean;
+  onClose: () => void;
+  onOk: () => void;
 };
 
 const initialQuery: UserQuery = {
@@ -31,12 +31,11 @@ const initialQuery: UserQuery = {
 export default function SelectUser({ roleId, open, onClose, onOk }: SelectUserProps) {
   const [query, setQuery] = useState<UserQuery>(initialQuery);
   const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [list, setList] = useState<UserVO[]>([]);
   const [total, setTotal] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Array<string | number>>([]);
   const dict = useDictOptions('sys_normal_disable');
-
-  const visible = open ?? true;
 
   const loadList = async (nextQuery: UserQuery) => {
     setLoading(true);
@@ -50,7 +49,7 @@ export default function SelectUser({ roleId, open, onClose, onOk }: SelectUserPr
   };
 
   useEffect(() => {
-    if (!visible || !roleId) {
+    if (!open) {
       return;
     }
     const next = {
@@ -60,7 +59,7 @@ export default function SelectUser({ roleId, open, onClose, onOk }: SelectUserPr
     setQuery(next);
     setSelectedIds([]);
     loadList(next);
-  }, [roleId, visible]);
+  }, [roleId, open]);
 
   const columns = useMemo<ColumnsType<UserVO>>(
     () => [
@@ -84,7 +83,7 @@ export default function SelectUser({ roleId, open, onClose, onOk }: SelectUserPr
       {
         title: '状态',
         dataIndex: 'status',
-        render: (value: string) => <DictTag options={dict.sys_normal_disable || []} value={value} />
+        render: (value: string) => <DictTag options={dict.sys_normal_disable} value={value} />
       },
       {
         title: '创建时间',
@@ -96,25 +95,22 @@ export default function SelectUser({ roleId, open, onClose, onOk }: SelectUserPr
   );
 
   const handleConfirm = async () => {
-    if (!query.roleId || selectedIds.length === 0) {
+    if (selectedIds.length === 0) {
       modal.msgError('请选择要分配的用户');
       return;
     }
-    await authUserSelectAll({
-      roleId: query.roleId,
-      userIds: selectedIds.join(',')
-    });
-    modal.msgSuccess('分配成功');
-    onOk?.();
-    onClose?.();
+    setSubmitting(true);
+    try {
+      await authUserSelectAll({ roleId, userIds: selectedIds.join(',') });
+      modal.msgSuccess('分配成功');
+      onOk();
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  if (typeof open === 'undefined') {
-    return <CrudModal open title="选择用户" footer={null} onCancel={onClose} />;
-  }
-
   return (
-    <CrudModal width={800} open={visible} title="选择用户" onCancel={onClose} onOk={handleConfirm}>
+    <CrudModal width={800} open={open} title="选择用户" confirmLoading={submitting} onCancel={onClose} onOk={handleConfirm}>
       <Form layout="inline" className="query-form" style={{ marginBottom: 12 }}>
         <Form.Item label="用户名称">
           <Input
@@ -158,7 +154,7 @@ export default function SelectUser({ roleId, open, onClose, onOk }: SelectUserPr
             <Button
               icon={<ReloadOutlined />}
               onClick={() => {
-                const next = { ...initialQuery, roleId: roleId || '' };
+                const next = { ...initialQuery, roleId };
                 setQuery(next);
                 loadList(next);
               }}

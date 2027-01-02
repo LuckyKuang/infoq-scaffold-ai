@@ -13,6 +13,7 @@ import CrudModal from '@/components/CrudModal';
 import modal from '@/utils/modal';
 import auth from '@/utils/permission';
 import { handleTree } from '@/utils/scaffold';
+import { maxLength } from '@/utils/validate';
 
 const initialQuery: DeptQuery = {
   pageNum: 1,
@@ -28,7 +29,7 @@ const initialForm: DeptForm = {
   deptName: '',
   deptCategory: '',
   orderNum: 0,
-  leader: '',
+  leader: undefined,
   phone: '',
   email: '',
   status: '0'
@@ -43,8 +44,6 @@ const toTreeSelectData = (nodes: DeptVO[]) =>
 
 const collectDeptIds = (nodes: DeptVO[]): Array<string | number> =>
   nodes.flatMap((node) => (node.children?.length ? [node.deptId, ...collectDeptIds(node.children)] : []));
-
-const isRootParentId = (value?: string | number | null) => value === undefined || value === null || value === '' || value === 0 || value === '0';
 
 export default function DeptPage() {
   const [query, setQuery] = useState<DeptQuery>(initialQuery);
@@ -61,42 +60,29 @@ export default function DeptPage() {
   const [form] = Form.useForm<DeptForm>();
   const deptId = Form.useWatch('deptId', { form, preserve: true });
   const parentId = Form.useWatch('parentId', { form, preserve: true });
-  const showParentDept = !deptId || !isRootParentId(parentId);
+  // 最上级的部门没有上级；清空上级时仍然显示，提示必填
+  const showParentDept = parentId !== 0;
   const dict = useDictOptions('sys_normal_disable');
 
-  const loadList = useCallback(
-    async (nextQuery: DeptQuery) => {
-      setLoading(true);
-      try {
-        const response = await listDept(nextQuery);
-        const treeData = handleTree<DeptVO>(response.data, 'deptId');
-        setList(treeData);
-        setExpandedRowKeys(expandAllRef.current ? collectDeptIds(treeData) : []);
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
-  );
-
-  const loadDeptOptions = useCallback(async () => {
-    const response = await listDept();
-    setDeptOptions(handleTree<DeptVO>(response.data, 'deptId'));
+  const loadList = useCallback(async (nextQuery: DeptQuery) => {
+    setLoading(true);
+    try {
+      const response = await listDept(nextQuery);
+      const treeData = handleTree<DeptVO>(response.data, 'deptId');
+      setList(treeData);
+      setExpandedRowKeys(expandAllRef.current ? collectDeptIds(treeData) : []);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   const loadDeptUsers = useCallback(async (deptId?: string | number) => {
-    if (deptId === undefined || deptId === null || deptId === '') {
-      setDeptUsers([]);
-      return;
-    }
-    const response = await listUserByDeptId(deptId);
-    setDeptUsers(response.data);
+    setDeptUsers(deptId ? (await listUserByDeptId(deptId)).data : []);
   }, []);
 
   useEffect(() => {
     loadList(initialQuery);
-    loadDeptOptions();
-  }, [loadDeptOptions, loadList]);
+  }, [loadList]);
 
   const columns: ColumnsType<DeptVO> = [
     {
@@ -121,7 +107,7 @@ export default function DeptPage() {
       dataIndex: 'status',
       width: 120,
       align: 'center',
-      render: (value: string) => <DictTag options={dict.sys_normal_disable || []} value={value} />
+      render: (value: string) => <DictTag options={dict.sys_normal_disable} value={value} />
     },
     {
       title: '创建时间',
@@ -157,33 +143,29 @@ export default function DeptPage() {
   ];
 
   const handleAdd = async (parentId?: string | number) => {
-    form.setFieldsValue({
-      ...initialForm,
-      parentId
-    });
-    await loadDeptOptions();
+    const response = await listDept();
+    setDeptOptions(handleTree<DeptVO>(response.data, 'deptId'));
     await loadDeptUsers(parentId);
+    form.resetFields();
+    form.setFieldValue('parentId', parentId);
     setDialogOpen(true);
   };
 
-  const handleEdit = async (deptId?: string | number) => {
-    if (!deptId) {
-      return;
-    }
-    const detailResponse = await getDept(deptId);
-    const detail = { ...initialForm, ...detailResponse.data } as DeptForm;
-    const optionsResponse = await listDeptExcludeChild(deptId);
-    setDeptOptions(handleTree<DeptVO>(optionsResponse.data, 'deptId'));
-    await loadDeptUsers(detail.deptId);
-    form.setFieldsValue(detail);
+  const handleEdit = async (deptId: string | number) => {
+    const { data: detail } = await getDept(deptId);
+    const { data: others } = await listDeptExcludeChild(deptId);
+    // 当前上级可能不在可管理的范围内，仍需显示名称
+    const parentMissing = detail.parentId !== 0 && !others.some((item) => item.deptId === detail.parentId);
+    const parent = { deptId: detail.parentId, deptName: detail.parentName } as DeptVO;
+    setDeptOptions(handleTree<DeptVO>(parentMissing ? [parent, ...others] : others, 'deptId'));
+    await loadDeptUsers(deptId);
+    form.resetFields();
+    form.setFieldsValue(detail as DeptForm);
     setDialogOpen(true);
   };
 
-  const handleDelete = async (deptId?: string | number, deptName?: string) => {
-    if (!deptId) {
-      return;
-    }
-    const confirmed = await modal.confirm(`是否确认删除名称为 "${deptName || deptId}" 的数据项？`);
+  const handleDelete = async (deptId: string | number, deptName: string) => {
+    const confirmed = await modal.confirm(`是否确认删除名称为 "${deptName}" 的数据项？`);
     if (!confirmed) {
       return;
     }
@@ -197,14 +179,14 @@ export default function DeptPage() {
     setSubmitting(true);
     try {
       if (values.deptId) {
-        await updateDept(values);
+        // 最上级的部门不显示上级部门，仍需一并提交
+        await updateDept({ ...values, parentId });
       } else {
         await addDept(values);
       }
       modal.msgSuccess('操作成功');
       setDialogOpen(false);
       loadList(query);
-      loadDeptOptions();
     } finally {
       setSubmitting(false);
     }
@@ -245,7 +227,7 @@ export default function DeptPage() {
                     style={{ width: '100%' }}
                     placeholder="部门状态"
                     value={query.status}
-                    options={(dict.sys_normal_disable || []).map((item) => ({ label: item.label, value: item.value }))}
+                    options={dict.sys_normal_disable.map((item) => ({ label: item.label, value: item.value }))}
                     onChange={(value) => setQuery((prev) => ({ ...prev, status: value as number | undefined }))}
                   />
                 </Form.Item>
@@ -304,7 +286,6 @@ export default function DeptPage() {
           dataSource={list}
           pagination={false}
           expandable={{
-            rowExpandable: (record) => Array.isArray(record.children) && record.children.length > 0,
             expandedRowKeys,
             onExpandedRowsChange: (keys) => setExpandedRowKeys(keys as Array<string | number>)
           }}
@@ -328,17 +309,26 @@ export default function DeptPage() {
             {showParentDept && (
               <Col span={24}>
                 <Form.Item label="上级部门" name="parentId" rules={[{ required: true, message: '上级部门不能为空' }]}>
-                  <TreeSelect treeData={toTreeSelectData(deptOptions)} placeholder="选择上级部门" allowClear treeDefaultExpandAll />
+                  <TreeSelect
+                    treeData={toTreeSelectData(deptOptions)}
+                    placeholder="选择上级部门"
+                    allowClear
+                    treeDefaultExpandAll
+                    onChange={(value: string | number | undefined) => {
+                      // 新部门还没有用户，负责人从上级部门中选择
+                      if (!deptId) loadDeptUsers(value);
+                    }}
+                  />
                 </Form.Item>
               </Col>
             )}
             <Col span={12}>
-              <Form.Item label="部门名称" name="deptName" rules={[{ required: true, message: '部门名称不能为空' }]}>
+              <Form.Item label="部门名称" name="deptName" rules={[{ required: true, message: '部门名称不能为空' }, maxLength('部门名称', 30)]}>
                 <Input />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item label="类别编码" name="deptCategory">
+              <Form.Item label="类别编码" name="deptCategory" rules={[maxLength('类别编码', 100)]}>
                 <Input />
               </Form.Item>
             </Col>
@@ -349,30 +339,22 @@ export default function DeptPage() {
             </Col>
             <Col span={12}>
               <Form.Item label="负责人" name="leader">
-                <Select
-                  allowClear
-                  options={deptUsers.map((item) => ({ label: item.userName, value: item.userId }))}
-                  onOpenChange={(open) => {
-                    if (open) {
-                      loadDeptUsers(isRootParentId(parentId) ? deptId : parentId);
-                    }
-                  }}
-                />
+                <Select allowClear options={deptUsers.map((item) => ({ label: item.userName, value: item.userId }))} />
               </Form.Item>
             </Col>
             <Col span={12}>
               <Form.Item label="联系电话" name="phone" rules={[{ pattern: /^1[3456789][0-9]\d{8}$/, message: '请输入正确的手机号码' }]}>
-                <Input />
+                <Input maxLength={11} />
               </Form.Item>
             </Col>
             <Col span={12}>
               <Form.Item label="邮箱" name="email" rules={[{ type: 'email', message: '请输入正确的邮箱地址' }]}>
-                <Input />
+                <Input maxLength={50} />
               </Form.Item>
             </Col>
             <Col span={12}>
               <Form.Item label="部门状态" name="status">
-                <Radio.Group options={(dict.sys_normal_disable || []).map((item) => ({ label: item.label, value: item.value }))} />
+                <Radio.Group options={dict.sys_normal_disable.map((item) => ({ label: item.label, value: item.value }))} />
               </Form.Item>
             </Col>
           </Row>

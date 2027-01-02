@@ -179,6 +179,7 @@ export default function RegisterPage() {
         >
           <Input
             size="large"
+            maxLength={50}
             autoComplete="email"
             placeholder={t('register.email')}
             prefix={<SvgIcon iconClass="email" size={14} style={authIconStyle} />}

@@ -1,34 +1,23 @@
 import { useEffect } from 'react';
 import { Button, Form, Input, Radio, Space } from 'antd';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { getUserProfile, updateUserProfile } from '@/api/system/user';
-import { assertUserProfileData } from '@/api/system/user/guards';
+import { updateUserProfile } from '@/api/system/user';
 import type { UserVO } from '@/api/system/user/types';
 import { useTagsViewStore } from '@/store/modules/tagsView';
 import modal from '@/utils/modal';
 
 type UserInfoProps = {
-  user?: Partial<UserVO>;
-  onUpdated?: () => void;
+  user: Partial<UserVO>;
+  onUpdated: () => void;
 };
 
 export default function UserInfo({ user, onUpdated }: UserInfoProps) {
   const [form] = Form.useForm<Partial<UserVO>>();
   const location = useLocation();
   const navigate = useNavigate();
-  const delView = useTagsViewStore((state) => state.delView);
+  const closeViews = useTagsViewStore((state) => state.closeViews);
 
-  useEffect(() => {
-    if (user) {
-      form.setFieldsValue(user);
-      return;
-    }
-    const loadProfile = async () => {
-      const response = await getUserProfile();
-      form.setFieldsValue(assertUserProfileData(response.data).user);
-    };
-    loadProfile();
-  }, [form, user]);
+  useEffect(() => form.setFieldsValue(user), [form, user]);
 
   return (
     <Form form={form} layout="vertical">
@@ -70,7 +59,7 @@ export default function UserInfo({ user, onUpdated }: UserInfoProps) {
             const values = await form.validateFields();
             await updateUserProfile(values as never);
             modal.msgSuccess('修改成功');
-            onUpdated?.();
+            onUpdated();
           }}
         >
           保存
@@ -78,7 +67,7 @@ export default function UserInfo({ user, onUpdated }: UserInfoProps) {
         <Button
           danger
           onClick={() => {
-            delView(location.pathname);
+            closeViews((view) => view.path === location.pathname);
             navigate('/index');
           }}
         >
