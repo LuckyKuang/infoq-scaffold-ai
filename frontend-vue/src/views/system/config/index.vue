@@ -37,7 +37,7 @@
       <div class="config-list-panel">
         <div v-loading="loading" class="config-list-scroll">
           <div class="config-group-list">
-            <el-card v-if="filteredItemTotal === 0" shadow="hover">
+            <el-card v-if="!loading && filteredItemTotal === 0" shadow="hover">
               <el-empty description="没有匹配的配置项" />
             </el-card>
 
@@ -275,7 +275,7 @@ const initialFormData: ConfigForm = {
 };
 
 const panel = reactive<ConfigPanel>({ groups: [] });
-const loading = ref(false);
+const loading = ref(true);
 const activeGroupKey = ref('all');
 const savingKeys = reactive<Record<string, boolean>>({});
 const editingKeys = reactive<Record<string, boolean>>({});

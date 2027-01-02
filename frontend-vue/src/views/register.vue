@@ -218,13 +218,12 @@ const handleRegister = () => {
   registerRef.value?.validate(async (valid: boolean) => {
     if (valid) {
       loading.value = true;
-      const [err] = await to(register(registerForm.value));
+      const { email, emailCode, inviteCode, username, password, code, uuid } = registerForm.value;
+      const [err] = await to(register({ email, emailCode, inviteCode, username, password, code, uuid }));
       if (!err) {
-        const username = registerForm.value.username;
         // 用户名由用户输入，以 VNode 文本渲染，避免拼接 HTML；无论点确定还是关闭都进入登录页。
         await to(
           ElMessageBox.alert(h('span', { style: 'color: red' }, t('register.registerSuccess', { username })), '系统提示', {
-            app: undefined,
             type: 'success'
           })
         );
@@ -330,18 +329,15 @@ onBeforeUnmount(() => window.clearInterval(countdownTimer));
   .title {
     margin: 0px auto 30px auto;
     text-align: center;
-    color: #707070;
   }
 
   :deep(.lang-select--style) {
     line-height: 0;
-    color: #7483a3;
   }
 }
 
 .register-form {
   border-radius: 6px;
-  background: #ffffff;
   width: 400px;
   padding: 25px 25px 5px 25px;
 

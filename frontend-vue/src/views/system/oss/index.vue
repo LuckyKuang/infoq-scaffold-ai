@@ -74,7 +74,7 @@
         <el-table-column label="文件名" align="center" prop="fileName" />
         <el-table-column label="原名" align="center" prop="originalName" />
         <el-table-column label="文件后缀" align="center" prop="fileSuffix" />
-        <el-table-column label="文件展示" align="center" prop="url">
+        <el-table-column label="文件展示" align="center" prop="url" min-width="130">
           <template #default="scope">
             <ImagePreview v-if="previewListResource && isImage(scope.row.fileSuffix)" :width="100" :height="100" :src="scope.row.url" />
             <span v-else v-text="scope.row.url" />
@@ -90,10 +90,16 @@
         <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
           <template #default="scope">
             <el-tooltip content="下载" placement="top">
-              <el-button v-hasPermi="['system:oss:download']" link type="primary" icon="Download" @click="handleDownload(scope.row)"></el-button>
+              <el-button
+                v-hasPermi="['system:oss:download']"
+                link
+                type="primary"
+                icon="Download"
+                @click="handleDownload(scope.row as OssVO)"
+              ></el-button>
             </el-tooltip>
             <el-tooltip content="删除" placement="top">
-              <el-button v-hasPermi="['system:oss:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row)"></el-button>
+              <el-button v-hasPermi="['system:oss:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row as OssVO)"></el-button>
             </el-tooltip>
           </template>
         </el-table-column>
@@ -155,7 +161,7 @@ const multiple = ref(true);
 const total = ref(0);
 const type = ref(0);
 const previewListResource = ref(true);
-const dateRangeCreateTime = ref<[DateModelType, DateModelType]>(['', '']);
+const dateRangeCreateTime = ref<[string, string]>(['', '']);
 const pendingUploadFiles = ref<UploadUserFile[]>([]);
 
 const fileUploadTypes = ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'pdf'];
@@ -266,8 +272,9 @@ interface SortableColumn {
 }
 
 /** 表格只保留最后一列的排序方向，渲染表头时恢复其他列的方向，以支持多列同时排序 */
-const handleHeaderClass = ({ column }: { column: SortableColumn }): void => {
+const handleHeaderClass = ({ column }: { column: SortableColumn }) => {
   column.order = column.multiOrder;
+  return '';
 };
 /** 点击表头或排序箭头 */
 const handleSortChange = ({ column, order }: { column: SortableColumn; order: string | null }) => {
@@ -287,7 +294,7 @@ const handleOrderChange = (prop: string, order: string | null) => {
       isAscArr.splice(propIndex, 1); //删除排序
       orderByArr.splice(propIndex, 1); //删除属性
     }
-  } else {
+  } else if (order) {
     //排序里不存在则新增排序
     orderByArr.push(prop);
     isAscArr.push(order);

@@ -32,6 +32,8 @@ export interface MenuVO extends BaseEntity {
   parentName: string;
   parentId: string | number;
   children: MenuVO[];
+  /** 表格用它显示展开图标，由页面计算 */
+  hasChildren?: boolean;
   menuId: string | number;
   menuName: string;
   orderNum: number;

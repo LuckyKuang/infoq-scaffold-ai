@@ -248,15 +248,6 @@ onMounted(() => {
   justify-content: center;
   align-items: center;
   height: 100%;
-  --login-card-bg: #ffffff;
-  --login-card-border: rgb(255 255 255 / 72%);
-  --login-card-shadow: 0 16px 40px rgb(0 0 0 / 14%);
-  --login-card-backdrop: none;
-  --login-title-color: #707070;
-  --login-lang-color: #7483a3;
-  --login-input-bg: var(--el-fill-color-blank);
-  --login-input-border: var(--el-border-color);
-  --login-input-hover-border: var(--el-border-color-hover);
   background-image: url('../assets/images/login-background.jpg');
   background-size: cover;
 }
@@ -267,21 +258,15 @@ onMounted(() => {
   .title {
     margin: 0px auto 30px auto;
     text-align: center;
-    color: var(--login-title-color);
   }
 
   :deep(.lang-select--style) {
     line-height: 0;
-    color: var(--login-lang-color);
   }
 }
 
 .login-form {
   border-radius: 6px;
-  background: var(--login-card-bg);
-  border: 1px solid var(--login-card-border);
-  box-shadow: var(--login-card-shadow);
-  backdrop-filter: var(--login-card-backdrop);
   width: 400px;
   padding: 25px 25px 5px 25px;
   z-index: 1;
@@ -296,19 +281,6 @@ onMounted(() => {
     height: 39px;
     width: 14px;
     margin-left: 0px;
-  }
-
-  :deep(.el-input__wrapper) {
-    background-color: var(--login-input-bg);
-    box-shadow: 0 0 0 1px var(--login-input-border) inset;
-  }
-
-  :deep(.el-input__wrapper:hover) {
-    box-shadow: 0 0 0 1px var(--login-input-hover-border) inset;
-  }
-
-  :deep(.el-input__wrapper.is-focus) {
-    box-shadow: 0 0 0 1px var(--el-color-primary) inset;
   }
 }
 
@@ -382,19 +354,5 @@ onMounted(() => {
 .login-code-img {
   height: 40px;
   padding-left: 12px;
-}
-</style>
-
-<style lang="scss">
-html.dark .login {
-  --login-card-bg: rgb(15 20 27 / 90%);
-  --login-card-border: rgb(255 255 255 / 14%);
-  --login-card-shadow: 0 20px 50px rgb(0 0 0 / 55%);
-  --login-card-backdrop: blur(10px);
-  --login-title-color: var(--el-text-color-primary);
-  --login-lang-color: var(--el-text-color-secondary);
-  --login-input-bg: rgb(255 255 255 / 6%);
-  --login-input-border: rgb(255 255 255 / 18%);
-  --login-input-hover-border: rgb(255 255 255 / 28%);
 }
 </style>

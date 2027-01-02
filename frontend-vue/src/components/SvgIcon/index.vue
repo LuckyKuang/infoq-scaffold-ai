@@ -12,7 +12,9 @@ const props = defineProps({
   className: propTypes.string.def(''),
   color: propTypes.string.def('')
 });
-const iconName = computed(() => `#icon-${props.iconClass}`);
+/** 菜单数据中的名称与图标文件名不同的图标 */
+const aliases: Record<string, string> = { loginInfo: 'logininfor' };
+const iconName = computed(() => `#icon-${aliases[props.iconClass] ?? props.iconClass}`);
 const svgClass = computed(() => {
   if (props.className) {
     return `svg-icon ${props.className}`;

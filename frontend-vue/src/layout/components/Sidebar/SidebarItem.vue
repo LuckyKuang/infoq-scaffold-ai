@@ -1,7 +1,7 @@
 <template>
   <div v-if="!item.hidden">
     <template v-if="single">
-      <app-link v-if="single.meta" :to="resolvePath(single.path, single.query)">
+      <app-link v-if="single.meta" :to="linkTo(single.path, single.query)">
         <el-menu-item :index="resolvePath(single.path)" :class="{ 'submenu-title-noDropdown': !isNest }">
           <svg-icon :icon-class="single.meta.icon || item.meta?.icon" />
           <template #title>
@@ -59,17 +59,22 @@ const single = computed<RouteRecordRaw | undefined>(() => {
   return visible.length === 1 && !visible[0].children ? visible[0] : undefined;
 });
 
-const resolvePath = (routePath: string, routeQuery?: string) => {
+const resolvePath = (routePath: string) => {
   if (isExternal(routePath)) {
     return routePath;
   }
   if (isExternal(props.basePath)) {
     return props.basePath;
   }
-  const path = getNormalPath(props.basePath + '/' + routePath);
-  return routeQuery ? { path, query: parseMenuQuery(routeQuery) } : path;
+  return getNormalPath(props.basePath + '/' + routePath);
+};
+
+/** 菜单链接，带上配置的路由参数；外部网址不带 */
+const linkTo = (routePath: string, routeQuery?: string) => {
+  const path = resolvePath(routePath);
+  return routeQuery && !isExternal(path) ? { path, query: parseMenuQuery(routeQuery) } : path;
 };
 
 /** 文字较长时鼠标悬停显示完整标题 */
-const hasTitle = (title: string): string => (title.length > 5 ? title : '');
+const hasTitle = (title = ''): string => (title.length > 5 ? title : '');
 </script>

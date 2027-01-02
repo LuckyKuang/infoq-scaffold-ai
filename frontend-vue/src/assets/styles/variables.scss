@@ -22,10 +22,6 @@
   // ele
   --brder-color: #e8e8e8;
 
-  // 添加 tag 相关变量
-  --tags-view-active-bg: var(--el-color-primary);
-  --tags-view-active-border-color: var(--el-color-primary);
-
   // 设计令牌：角色语义，与 frontend-react 的 --iq-* 角色对齐、命名各自独立
   // 实心面令牌明暗同值，保证白字 ≥4.5:1；文字/图标令牌随主题切换
   --iq-accent-solid: #1f6fd0;
@@ -122,9 +118,6 @@ html.dark {
     --el-tag-border-color: var(--el-color-primary-light-2);
   }
 
-  // 在深色模式下使用更深的颜色
-  --tags-view-active-bg: var(--el-color-primary-dark-6);
-  --tags-view-active-border-color: var(--el-color-primary-light-2);
   // vxe-table 主题
   --vxe-font-color: #98989e;
   --vxe-primary-color: #2c7ecf;

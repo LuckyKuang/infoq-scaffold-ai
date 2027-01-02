@@ -29,11 +29,17 @@ describe('菜单搜索', () => {
   const choose = (title: string) => pressText('.el-autocomplete-suggestion li', title);
 
   it('按名称查找可以进入的页面，显示完整路径；目录和隐藏的页面不显示', async () => {
-    const screen = await search('管理');
+    const screen = await search(' 管理 ');
     expect(suggestions()).toEqual(['系统管理/角色管理', '系统管理/岗位管理', '系统管理/日志管理/登录日志']);
 
     await type(screen, '分配');
     expect(suggestions()).toEqual([]);
+  });
+
+  it('英文名称不区分大小写', async () => {
+    await search('SERVER', [menu('', '/', 'Layout', '', { meta: null, children: [menu('S', 'server', 'monitor/server/index', 'Server Status')] })]);
+
+    expect(suggestions()).toEqual(['Server Status']);
   });
 
   it('选择后进入该页面并关闭搜索', async () => {
@@ -151,13 +157,14 @@ describe('通知', () => {
     expect(backend.calls('POST /system/message/read-all')).toHaveLength(1);
   });
 
-  it('可以进入消息中心查看全部', async () => {
+  it('可以进入消息中心查看全部，并关闭通知面板', async () => {
     const screen = await openShell();
     await screen.click('通知');
 
     await screen.click('全部消息');
 
     expect(currentPath()).toBe('/message-center');
+    await vi.waitFor(() => expect(document.querySelector('.layout-navbars-breadcrumb-user-news')).toBeNull());
   });
 });
 

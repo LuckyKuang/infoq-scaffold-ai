@@ -16,6 +16,7 @@
     "test:unit:watch": "vitest --config vitest.config.ts",
     "test:unit:coverage": "vitest --config vitest.config.ts --run --coverage",
     "test:mutation": "node tests/tools/run-page-mutations.mjs",
+    "type-check": "vue-tsc --noEmit",
     "lint:eslint": "eslint",
     "lint:eslint:fix": "eslint --fix",
     "prettier": "prettier --write ."
@@ -81,7 +82,8 @@
     "vite-plugin-svg-icons-ng": "^1.10.0",
     "vite-plugin-vue-devtools": "8.2.1",
     "vitest": "5.1.2",
-    "vue-eslint-parser": "10.5.1"
+    "vue-eslint-parser": "10.5.1",
+    "vue-tsc": "3.4.4"
   },
   "engines": {
     "node": "26.15.1",

@@ -132,9 +132,9 @@
 }
 
 /* 当 el-form 的 inline 属性为 true 时 */
-/* 设置 label 的宽度默认为 68px */
+/* 设置 label 的宽度默认为 72px：四个字在 macOS 上略宽于 56px，68px 放不下 */
 .el-form--inline .el-form-item__label {
-  width: 68px;
+  width: 72px;
 }
 
 /* 设置 el-select 的宽度默认为 240px */

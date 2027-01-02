@@ -1,14 +1,14 @@
-import type { PropType as VuePropType, ComponentInternalInstance as ComponentInstance } from 'vue';
+import type { ComponentInternalInstance as ComponentInstance } from 'vue';
 import { LanguageEnum } from '@/enums/LanguageEnum';
 
 declare global {
-  /** vue Instance */
-  declare type ComponentInternalInstance = ComponentInstance;
+  /** 在 setup 中取得的当前组件；此时 proxy 一定存在 */
+  type ComponentInternalInstance = ComponentInstance & { proxy: NonNullable<ComponentInstance['proxy']> };
 
   /**
    * 界面字段隐藏属性
    */
-  declare interface FieldOption {
+  interface FieldOption {
     key: number;
     label: string;
     visible: boolean;
@@ -18,7 +18,7 @@ declare global {
   /**
    * 弹窗属性
    */
-  declare interface DialogOption {
+  interface DialogOption {
     /**
      * 弹窗标题
      */
@@ -29,7 +29,7 @@ declare global {
     visible: boolean;
   }
 
-  declare interface UploadOption {
+  interface UploadOption {
     /** 设置上传的请求头部 */
     headers: Record<string, string>;
 
@@ -40,7 +40,7 @@ declare global {
   /**
    * 导入属性
    */
-  declare interface ImportOption extends UploadOption {
+  interface ImportOption extends UploadOption {
     /** 是否显示弹出层 */
     open: boolean;
     /** 弹出层标题 */
@@ -56,14 +56,14 @@ declare global {
   /**
    * 字典数据  数据配置
    */
-  declare interface DictDataOption {
+  interface DictDataOption {
     label: string;
     value: string;
-    elTagType?: ElTagType;
+    elTagType?: DictTagType;
     elTagClass?: string;
   }
 
-  declare interface BaseEntity {
+  interface BaseEntity {
     createBy?: unknown;
     createDept?: unknown;
     createTime?: string;
@@ -76,7 +76,7 @@ declare global {
    * T : 表单数据
    * D : 查询参数
    */
-  declare interface PageData<T, D> {
+  interface PageData<T, D> {
     form: T;
     queryParams: D;
     rules: ElFormRules;
@@ -84,11 +84,11 @@ declare global {
   /**
    * 分页查询参数
    */
-  declare interface PageQuery {
+  interface PageQuery {
     pageNum: number;
     pageSize: number;
   }
-  declare interface LayoutSetting {
+  interface LayoutSetting {
     /**
      * 是否显示顶部导航
      */
@@ -124,7 +124,7 @@ declare global {
     theme: string;
   }
 
-  declare interface DefaultSettings extends LayoutSetting {
+  interface DefaultSettings extends LayoutSetting {
     /**
      * 网页标题
      */

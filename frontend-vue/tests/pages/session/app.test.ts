@@ -54,6 +54,18 @@ describe('会话与路由守卫', () => {
     expect(backend.last('GET /system/post/list').headers.authorization).toBe(`Bearer ${TOKEN}`);
   });
 
+  it.each([
+    ['dark', true],
+    ['light', false]
+  ])('登录页使用保存的外观：%s', async (saved, dark) => {
+    localStorage.setItem('useDarkKey', saved);
+    serveSession(null);
+
+    await startApp('/login');
+
+    expect(document.documentElement.classList.contains('dark')).toBe(dark);
+  });
+
   it('已有会话时直接恢复并进入动态菜单页面', async () => {
     const screen = await startApp('/system/post');
 

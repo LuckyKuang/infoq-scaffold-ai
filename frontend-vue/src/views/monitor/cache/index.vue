@@ -4,8 +4,7 @@
       <el-col :span="24" class="card-box">
         <el-card shadow="hover">
           <template #header>
-            <Monitor style="width: 1em; height: 1em; vertical-align: middle" />
-            <span style="vertical-align: middle">基本信息</span>
+            <Monitor style="width: 1em; height: 1em; vertical-align: middle" /> <span style="vertical-align: middle">基本信息</span>
           </template>
 
           <div class="el-table el-table--enable-row-hover el-table--medium">
@@ -100,8 +99,7 @@
       <el-col :span="12" class="card-box">
         <el-card shadow="hover">
           <template #header>
-            <PieChart style="width: 1em; height: 1em; vertical-align: middle" />
-            <span style="vertical-align: middle">命令统计</span>
+            <PieChart style="width: 1em; height: 1em; vertical-align: middle" /> <span style="vertical-align: middle">命令统计</span>
           </template>
           <div class="el-table el-table--enable-row-hover el-table--medium">
             <div ref="commandstats" style="height: 420px" />
@@ -151,6 +149,7 @@ const getList = async () => {
   // 请求期间页面已卸载时不再初始化图表，否则会泄漏无人释放的实例。
   if (unmounted) return;
   cache.value = res.data;
+  const usedMemory = res.data.info.used_memory_human;
   const commandstatsIntance = init(commandstats.value, 'macarons');
   charts.push(commandstatsIntance);
   commandstatsIntance.setOption({
@@ -165,6 +164,8 @@ const getList = async () => {
         roseType: 'radius',
         radius: [15, 95],
         center: ['50%', '38%'],
+        // 深色和浅色背景下都能看清
+        label: { color: '#808080' },
         data: res.data.commandStats,
         animationEasing: 'cubicInOut',
         animationDuration: 1000
@@ -175,7 +176,7 @@ const getList = async () => {
   charts.push(usedmemoryInstance);
   usedmemoryInstance.setOption({
     tooltip: {
-      formatter: '{b} <br/>{a} : ' + cache.value.info.used_memory_human
+      formatter: '{b} <br/>{a} : ' + usedMemory
     },
     series: [
       {
@@ -183,12 +184,15 @@ const getList = async () => {
         type: 'gauge',
         min: 0,
         max: 1000,
+        axisLabel: { color: 'inherit' },
+        title: { color: 'inherit' },
         detail: {
-          formatter: cache.value.info.used_memory_human
+          color: 'inherit',
+          formatter: usedMemory
         },
         data: [
           {
-            value: parseFloat(cache.value.info.used_memory_human),
+            value: parseFloat(usedMemory),
             name: '内存消耗'
           }
         ]

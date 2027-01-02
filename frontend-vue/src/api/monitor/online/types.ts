@@ -5,6 +5,7 @@ export interface OnlineQuery extends PageQuery {
 
 export interface OnlineVO extends BaseEntity {
   tokenId: string;
+  deviceType: string;
   deptName: string;
   userName: string;
   ipaddr: string;

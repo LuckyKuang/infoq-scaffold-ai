@@ -2,7 +2,7 @@
   <el-menu :default-active="activeMenu" mode="horizontal" :ellipsis="false" @select="handleSelect">
     <template v-for="(item, index) in topMenus">
       <el-menu-item v-if="index < visibleNumber" :key="index" :style="{ '--theme': theme }" :index="item.path"
-        ><svg-icon v-if="item.meta.icon && item.meta.icon !== '#'" :icon-class="item.meta.icon" /> {{ item.meta.title }}</el-menu-item
+        ><svg-icon v-if="item.meta?.icon && item.meta.icon !== '#'" :icon-class="item.meta.icon" /> {{ item.meta?.title }}</el-menu-item
       >
     </template>
 
@@ -11,7 +11,7 @@
       <template #title>更多菜单</template>
       <template v-for="(item, index) in topMenus">
         <el-menu-item v-if="index >= visibleNumber" :key="index" :index="item.path"
-          ><svg-icon v-if="item.meta.icon && item.meta.icon !== '#'" :icon-class="item.meta.icon" /> {{ item.meta.title }}</el-menu-item
+          ><svg-icon v-if="item.meta?.icon && item.meta.icon !== '#'" :icon-class="item.meta.icon" /> {{ item.meta?.title }}</el-menu-item
         >
       </template>
     </el-sub-menu>
@@ -145,7 +145,7 @@ onMounted(setVisibleNumber);
 .topmenu-container.el-menu--horizontal > .el-menu-item.is-active,
 .el-menu--horizontal > .el-sub-menu.is-active .el-submenu__title {
   border-bottom: 2px solid #{'var(--theme)'} !important;
-  color: #303133;
+  color: var(--el-text-color-primary);
 }
 
 /* sub-menu item */
@@ -162,7 +162,7 @@ onMounted(setVisibleNumber);
 .topmenu-container.el-menu--horizontal > .el-menu-item:not(.is-disabled):focus,
 .topmenu-container.el-menu--horizontal > .el-menu-item:not(.is-disabled):hover,
 .topmenu-container.el-menu--horizontal > .el-submenu .el-submenu__title:hover {
-  background-color: #ffffff !important;
+  background-color: transparent !important;
 }
 
 /* 图标右间距 */

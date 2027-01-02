@@ -279,7 +279,13 @@ describe('缓存监控', () => {
 
     const [commands, memory] = charts().map((chart) => (chart.getOption() as { series: any[] }).series[0]);
     expect(commands).toMatchObject({ type: 'pie', name: '命令', data: commandStats });
-    expect(memory).toMatchObject({ type: 'gauge', detail: { formatter: '123.45M' }, data: [{ value: 123.45, name: '内存消耗' }] });
+    expect(memory).toMatchObject({
+      type: 'gauge',
+      axisLabel: { color: 'inherit' },
+      title: { color: 'inherit' },
+      detail: { color: 'inherit', formatter: '123.45M' },
+      data: [{ value: 123.45, name: '内存消耗' }]
+    });
 
     const resized = charts().map((chart) => vi.spyOn(chart, 'resize'));
     window.dispatchEvent(new Event('resize'));

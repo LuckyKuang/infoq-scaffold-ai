@@ -1,0 +1,55 @@
+/* 登录、注册和找回密码页面的卡片，随深色模式变化 */
+.login,
+.register {
+  --login-card-bg: #ffffff;
+  --login-card-border: rgb(255 255 255 / 72%);
+  --login-card-shadow: 0 16px 40px rgb(0 0 0 / 14%);
+  --login-card-backdrop: none;
+  --login-title-color: #707070;
+  --login-lang-color: #7483a3;
+  --login-input-bg: var(--el-fill-color-blank);
+  --login-input-border: var(--el-border-color);
+  --login-input-hover-border: var(--el-border-color-hover);
+}
+
+html.dark .login,
+html.dark .register {
+  --login-card-bg: rgb(15 20 27 / 90%);
+  --login-card-border: rgb(255 255 255 / 14%);
+  --login-card-shadow: 0 20px 50px rgb(0 0 0 / 55%);
+  --login-card-backdrop: blur(10px);
+  --login-title-color: var(--el-text-color-primary);
+  --login-lang-color: var(--el-text-color-secondary);
+  --login-input-bg: rgb(255 255 255 / 6%);
+  --login-input-border: rgb(255 255 255 / 18%);
+  --login-input-hover-border: rgb(255 255 255 / 28%);
+}
+
+.login-form,
+.register-form {
+  background: var(--login-card-bg);
+  border: 1px solid var(--login-card-border);
+  box-shadow: var(--login-card-shadow);
+  backdrop-filter: var(--login-card-backdrop);
+
+  .title {
+    color: var(--login-title-color);
+  }
+
+  .lang-select--style {
+    color: var(--login-lang-color);
+  }
+
+  .el-input__wrapper {
+    background-color: var(--login-input-bg);
+    box-shadow: 0 0 0 1px var(--login-input-border) inset;
+
+    &:hover {
+      box-shadow: 0 0 0 1px var(--login-input-hover-border) inset;
+    }
+
+    &.is-focus {
+      box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+    }
+  }
+}

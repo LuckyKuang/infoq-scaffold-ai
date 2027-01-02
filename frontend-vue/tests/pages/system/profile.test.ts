@@ -112,7 +112,7 @@ describe('个人中心', () => {
 
       await screen.click('保存');
 
-      expect(backend.last('PUT /system/user/profile').body).toMatchObject({
+      expect(backend.last('PUT /system/user/profile').body).toEqual({
         nickName: '汤米',
         phonenumber: '13900139000',
         email: 'tommy@example.com',

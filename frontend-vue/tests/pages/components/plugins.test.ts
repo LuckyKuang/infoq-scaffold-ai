@@ -2,7 +2,7 @@ import { resolveDirective, withDirectives } from 'vue';
 import download from '@/plugins/download';
 import modal from '@/plugins/modal';
 import { open, TOKEN } from '../../support/app';
-import { backend, fail, httpError, offline, ok, withHeaders } from '../../support/backend';
+import { backend, fail, httpError, offline, withHeaders } from '../../support/backend';
 import { downloads } from '../../support/browser';
 import { loadingClosed, messages, settle } from '../../support/screen';
 

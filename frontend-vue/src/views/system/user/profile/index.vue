@@ -73,7 +73,9 @@
                 <el-table-column label="最近登录" prop="lastLoginTime" min-width="180" />
                 <el-table-column label="操作" width="100">
                   <template #default="scope"
-                    ><el-button link type="danger" icon="Delete" @click="openUnbindDialog(scope.row)">解绑</el-button></template
+                    ><el-button link type="danger" icon="Delete" @click="openUnbindDialog(scope.row as ProfileOauthIdentityVO)"
+                      >解绑</el-button
+                    ></template
                   >
                 </el-table-column>
               </el-table>
@@ -119,6 +121,7 @@ import { ElMessage } from 'element-plus';
 import { getProfileOauthBindAuthorizeUrl, getUserProfile, listProfileOauthIdentities, unbindProfileOauthIdentity } from '@/api/system/user';
 import { getOAuthProviders } from '@/api/login';
 import { getOnline } from '@/api/monitor/online';
+import type { OnlineVO } from '@/api/monitor/online/types';
 import { ProfileOauthIdentityVO, UserVO } from '@/api/system/user/types';
 import { toDeploymentRedirect } from '@/utils/auth-redirect';
 
@@ -128,7 +131,7 @@ interface State {
   roleGroup: string;
   postGroup: string;
   auths: unknown[];
-  devices: Array<Record<string, unknown>>;
+  devices: OnlineVO[];
 }
 const state = ref<State>({
   user: {},
@@ -138,7 +141,7 @@ const state = ref<State>({
   devices: []
 });
 
-const userForm = ref<Record<string, unknown>>({});
+const userForm = ref<Partial<UserVO>>({});
 const identities = ref<ProfileOauthIdentityVO[]>([]);
 const providers = ref<Array<{ providerCode: string; providerName: string }>>([]);
 const bindDialogVisible = ref(false);

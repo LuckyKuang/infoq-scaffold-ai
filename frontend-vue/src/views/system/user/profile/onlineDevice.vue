@@ -18,7 +18,7 @@
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
         <template #default="scope">
           <el-tooltip content="删除" placement="top">
-            <el-button link type="primary" icon="Delete" @click="handldDelOnline(scope.row)"> </el-button>
+            <el-button link type="primary" icon="Delete" @click="handleDelOnline(scope.row as OnlineVO)"> </el-button>
           </el-tooltip>
         </template>
       </el-table-column>
@@ -28,18 +28,18 @@
 
 <script setup name="Online" lang="ts">
 import { delOnline } from '@/api/monitor/online';
+import type { OnlineVO } from '@/api/monitor/online/types';
 import { toDictRefs } from '@/utils/dict';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_device_type } = toDictRefs(proxy!.useDict('sys_device_type') as Record<'sys_device_type', DictDataOption[]>);
 
-const props = defineProps<{
-  devices: Array<Record<string, unknown>>;
+defineProps<{
+  devices: OnlineVO[];
 }>();
-const devices = computed<Array<Record<string, unknown>>>(() => props.devices);
 
 /** 删除按钮操作 */
-const handldDelOnline = async (row: { tokenId: string | number }) => {
+const handleDelOnline = async (row: OnlineVO) => {
   await ElMessageBox.confirm('删除设备后，在该设备登录需要重新进行验证');
   await delOnline(row.tokenId);
   proxy?.$modal.msgSuccess('删除成功');

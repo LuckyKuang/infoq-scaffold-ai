@@ -271,7 +271,7 @@ export function download(url: string, params: Record<string, unknown>, fileName:
         const blob = new Blob([resp]);
         const resText = await blob.text();
         const rspObj = JSON.parse(resText) as ErrorResponsePayload;
-        const errMsg = errorCode[rspObj.code] || rspObj.msg || errorCode['default'];
+        const errMsg = errorCode[String(rspObj.code)] || rspObj.msg || errorCode['default'];
         ElMessage.error(errMsg);
       }
       downloadLoadingInstance?.close();

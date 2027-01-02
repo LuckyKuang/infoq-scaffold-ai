@@ -195,7 +195,8 @@ const handleSubmit = () => {
       return;
     }
     loading.value = true;
-    const [err] = await to(forgotPassword(form.value));
+    const { email, emailCode, newPassword } = form.value;
+    const [err] = await to(forgotPassword({ email, emailCode, newPassword }));
     loading.value = false;
     if (!err) {
       ElMessage.success(t('forgotPassword.success'));
@@ -231,18 +232,15 @@ onBeforeUnmount(() => window.clearInterval(countdownTimer));
   .title {
     margin: 0px auto 30px auto;
     text-align: center;
-    color: #707070;
   }
 
   :deep(.lang-select--style) {
     line-height: 0;
-    color: #7483a3;
   }
 }
 
 .register-form {
   border-radius: 6px;
-  background: #ffffff;
   width: 400px;
   padding: 25px 25px 5px 25px;
 

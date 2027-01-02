@@ -109,7 +109,7 @@ const options = ref<Record<string, unknown>>({
         ['link', 'image', 'video'] // 链接、图片、视频
       ],
       // 图片先上传再插入地址；base64 格式使用编辑器自带的处理
-      handlers: props.type === 'url' ? { image: () => uploadRef.value.click() } : {}
+      handlers: props.type === 'url' ? { image: () => uploadRef.value!.click() } : {}
     }
   },
   placeholder: '请输入内容',
@@ -145,7 +145,7 @@ const handleUploadSuccess = (res: UploadSuccessResponse) => {
     proxy?.$modal.msgError(res.msg || '图片插入失败');
     return;
   }
-  const quill = toRaw(quillEditorRef.value).getQuill();
+  const quill = toRaw(quillEditorRef.value!).getQuill();
   // 在光标位置插入图片，光标移到图片之后
   const { index } = quill.selection.savedRange;
   quill.insertEmbed(index, 'image', res.data.url);
@@ -186,6 +186,35 @@ const handleUploadError = (_err: unknown) => {
 }
 .quill-img {
   display: none;
+}
+/* 边框、图标和提示文字使用主题颜色，深色模式下也能看清 */
+.ql-toolbar.ql-snow,
+.ql-container.ql-snow {
+  border-color: var(--iq-border);
+}
+.ql-editor.ql-blank::before {
+  color: var(--iq-content-muted);
+}
+.ql-snow .ql-picker {
+  color: var(--iq-content-secondary);
+}
+.ql-snow .ql-stroke {
+  stroke: var(--iq-content-secondary);
+}
+.ql-snow .ql-fill,
+.ql-snow .ql-stroke.ql-fill {
+  fill: var(--iq-content-secondary);
+}
+.ql-snow .ql-picker-options,
+.ql-snow .ql-tooltip {
+  border-color: var(--iq-border);
+  background-color: var(--iq-surface);
+  color: var(--iq-content);
+}
+.ql-snow .ql-tooltip input[type='text'] {
+  border-color: var(--iq-border);
+  background-color: var(--iq-surface);
+  color: var(--iq-content);
 }
 .ql-snow .ql-tooltip[data-mode='link']::before {
   content: '请输入链接地址:';

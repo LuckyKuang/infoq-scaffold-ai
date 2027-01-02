@@ -143,6 +143,23 @@ describe('布局设置', () => {
     expect(saved().theme.toLowerCase()).toBe('#ff4500');
   });
 
+  it.each(['', '不是颜色'])('颜色输入框的内容为“%s”时保留原来的主题颜色', async (text) => {
+    const screen = await openSettings();
+    await screen.dialog().press('.el-color-picker__trigger');
+    const input = document.querySelector<HTMLInputElement>('.el-color-picker-panel__footer input')!;
+    const before = input.value;
+    expect(before).toMatch(/^#/);
+
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('change'));
+    await settle();
+    await pressText('[class*="footer__btn"]', '确定');
+    await screen.dialog().click('保存配置');
+
+    expect(saved().theme.toLowerCase()).toBe(before.toLowerCase());
+  });
+
   describe('深色模式', () => {
     const dark = () => document.documentElement.classList.contains('dark');
     afterEach(() => document.documentElement.classList.remove('dark'));
@@ -266,7 +283,7 @@ describe('顶部导航', () => {
   it('进入带路由参数的页面时附加参数', async () => {
     setWidth(10);
     const about = {
-      ...(menus[4] as { children: object[] }),
+      ...menus[4],
       children: [menu('About', 'about', 'monitor/online/index', '关于', { query: '{"id":"1"}' })]
     };
     await openTopNav('/system/post', { menus: [menus[0], about] });

@@ -10,6 +10,7 @@ export const menu = (name: string, path: string, component: string, title: strin
   hidden: false,
   query: '',
   meta: { title, icon: 'system', noCache: false },
+  children: undefined as { meta: object }[] | undefined,
   ...more
 });
 /** 有下级菜单的一级目录。 */
@@ -69,7 +70,7 @@ const fire = async (element: Element, type: string, init: MouseEventInit = {}) =
   await settle();
 };
 const byText = (selector: string, name: string) => {
-  const found = [...document.querySelectorAll(selector)];
+  const found = [...document.querySelectorAll<HTMLElement>(selector)];
   const element = found.find((item) => text(item) === name);
   if (!element) throw new Error(`没有“${name}”，现有：${found.map(text).join('、')}`);
   return element;

@@ -52,14 +52,15 @@
         <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
           <template #default="scope">
             <el-tooltip content="取消授权" placement="top">
-              <el-button v-hasPermi="['system:role:edit']" link type="primary" icon="CircleClose" @click="cancelAuthUser(scope.row)"> </el-button>
+              <el-button v-hasPermi="['system:role:edit']" link type="primary" icon="CircleClose" @click="cancelAuthUser(scope.row as UserVO)">
+              </el-button>
             </el-tooltip>
           </template>
         </el-table-column>
       </el-table>
 
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
-      <select-user ref="selectRef" :role-id="queryParams.roleId" @ok="handleQuery" />
+      <select-user ref="selectRef" :role-id="roleId" @ok="handleQuery" />
     </el-card>
   </div>
 </template>
@@ -69,7 +70,6 @@ import { allocatedUserList, authUserCancel, authUserCancelAll } from '@/api/syst
 import { UserQuery } from '@/api/system/user/types';
 import { UserVO } from '@/api/system/user/types';
 import SelectUser from './selectUser.vue';
-import { RouteLocationNormalized } from 'vue-router';
 import { toDictRefs } from '@/utils/dict';
 
 const route = useRoute();
@@ -86,10 +86,11 @@ const userIds = ref<Array<string | number>>([]);
 const queryFormRef = ref<ElFormInstance>();
 const selectRef = ref<InstanceType<typeof SelectUser>>();
 
+const roleId = route.params.roleId as string;
 const queryParams = reactive<UserQuery>({
   pageNum: 1,
   pageSize: 10,
-  roleId: route.params.roleId as string,
+  roleId,
   userName: undefined,
   phonenumber: undefined
 });
@@ -107,18 +108,7 @@ const getList = async () => {
 };
 // 返回按钮
 const handleClose = () => {
-  const obj: RouteLocationNormalized = {
-    path: '/system/role',
-    fullPath: '',
-    hash: '',
-    matched: [],
-    meta: undefined,
-    name: undefined,
-    params: undefined,
-    query: undefined,
-    redirectedFrom: undefined
-  };
-  proxy?.$tab.closeOpenPage(obj);
+  proxy?.$tab.closeOpenPage('/system/role');
 };
 /** 搜索按钮操作 */
 const handleQuery = () => {

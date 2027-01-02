@@ -1,7 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
   "compilerOptions": {
-    "baseUrl": ".",
     // https://vite.dev/config/build-options.html#build-target
     "target": "ES2020",
     "module": "ESNext",
@@ -21,24 +20,13 @@
     "paths": {
       "@/*": ["./src/*"]
     },
-    "types": ["node", "vite/client", "vitest/globals"],
+    "types": ["node", "vite/client", "vite-plugin-svg-icons-ng/client", "vitest/globals"],
     // 自定义配置
-    "noImplicitAny": false, // 禁用 隐式的any错误
     "removeComments": true, // 移除 ts注释
     "experimentalDecorators": true, // 启用实验性的装饰器支持
-    "strictFunctionTypes": false, // 禁用严格函数类型检查
-    "strictNullChecks": false, // 禁用严格的空值检查
     "allowSyntheticDefaultImports": true, // 允许默认导入
     "forceConsistentCasingInFileNames": true // 强制在文件名中使用一致的大小写
   },
-  "include": [
-    "src/**/*.ts",
-    "src/**/*.vue",
-    "tests/**/*.ts",
-    "vite.config.ts",
-    "vitest.config.ts",
-    "eslint.config.ts",
-    "src/**/*.d.ts"
-  ],
+  "include": ["src/**/*.ts", "src/**/*.vue", "tests/**/*.ts", "vite.config.ts", "vitest.config.ts", "eslint.config.ts", "src/**/*.d.ts"],
   "exclude": ["node_modules", "dist", "src/**/__tests__/*"]
 }

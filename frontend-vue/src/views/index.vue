@@ -105,9 +105,9 @@ const features = [
   border: none;
   background-image: linear-gradient(135deg, #ffffff 0%, #f5f7fb 100%);
 
+  // 装饰图案相对整张卡片定位，超出部分由卡片裁掉，不出现滚动条
   :deep(.el-card__body) {
-    position: relative;
-    z-index: 1;
+    overflow: visible;
   }
 
   .hero-content {

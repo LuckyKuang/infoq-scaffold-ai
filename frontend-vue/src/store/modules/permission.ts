@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia';
 import router, { constantRoutes, dynamicRoutes } from '@/router';
-import store from '@/store';
 import { getRouters } from '@/api/menu';
 import auth from '@/plugins/auth';
 import { RouteRecordRaw } from 'vue-router';
@@ -216,9 +215,9 @@ function duplicateRouteChecker(localRoutes: Route[], routes: Route[]) {
 
   const allRoutes = flatRoutes([...localRoutes, ...routes]);
 
-  const nameList: string[] = [];
+  const nameList: Array<string | undefined> = [];
   allRoutes.forEach((route) => {
-    const name = route.name.toString();
+    const name = route.name?.toString();
     if (name && nameList.includes(name)) {
       const message = `路由名称: [${name}] 重复, 会造成 404`;
       console.error(message);
@@ -229,6 +228,6 @@ function duplicateRouteChecker(localRoutes: Route[], routes: Route[]) {
       });
       return;
     }
-    nameList.push(route.name.toString());
+    nameList.push(name);
   });
 }

@@ -29,7 +29,7 @@
           @row-click="clickRow"
           @selection-change="handleSelectionChange"
         >
-          <el-table-column label="序号" width="55" type="index" align="center">
+          <el-table-column label="序号" width="60" type="index" align="center">
             <template #default="scope">
               <span>{{ (pageNum - 1) * pageSize + scope.$index + 1 }}</span>
             </template>
@@ -58,9 +58,7 @@
 <script setup name="AuthRole" lang="ts">
 import { RoleVO } from '@/api/system/role/types';
 import { getAuthRole, updateAuthRole } from '@/api/system/user';
-import { UserForm } from '@/api/system/user/types';
-import { RouteLocationNormalized } from 'vue-router';
-import { parseTime } from '@/utils/scaffold';
+import { UserVO } from '@/api/system/user/types';
 
 const route = useRoute();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
@@ -71,7 +69,7 @@ const pageNum = ref(1);
 const pageSize = ref(10);
 const roleIds = ref<Array<string | number>>([]);
 const roles = ref<RoleVO[]>([]);
-const form = ref<Partial<UserForm>>({
+const form = ref<Partial<UserVO>>({
   nickName: undefined,
   userName: '',
   userId: undefined
@@ -99,18 +97,7 @@ const checkSelectable = (row: RoleVO): boolean => {
 };
 /** 关闭按钮 */
 const close = () => {
-  const obj: RouteLocationNormalized = {
-    fullPath: '',
-    hash: '',
-    matched: [],
-    meta: undefined,
-    name: undefined,
-    params: undefined,
-    query: undefined,
-    redirectedFrom: undefined,
-    path: '/system/user'
-  };
-  proxy?.$tab.closeOpenPage(obj);
+  proxy?.$tab.closeOpenPage('/system/user');
 };
 /** 提交按钮 */
 const submitForm = async () => {

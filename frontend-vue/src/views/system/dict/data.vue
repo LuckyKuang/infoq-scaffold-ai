@@ -68,10 +68,16 @@
         <el-table-column label="操作" align="center" width="160" class-name="small-padding fixed-width">
           <template #default="scope">
             <el-tooltip content="修改" placement="top">
-              <el-button v-hasPermi="['system:dict:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)"></el-button>
+              <el-button v-hasPermi="['system:dict:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row as DictDataVO)"></el-button>
             </el-tooltip>
             <el-tooltip content="删除" placement="top">
-              <el-button v-hasPermi="['system:dict:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row)"></el-button>
+              <el-button
+                v-hasPermi="['system:dict:remove']"
+                link
+                type="primary"
+                icon="Delete"
+                @click="handleDelete(scope.row as DictDataVO)"
+              ></el-button>
             </el-tooltip>
           </template>
         </el-table-column>
@@ -128,7 +134,6 @@ import { optionselect as getDictOptionselect } from '@/api/system/dict/type';
 import { addData, delData, getData, listData, updateData } from '@/api/system/dict/data';
 import { DictTypeVO } from '@/api/system/dict/type/types';
 import { DictDataForm, DictDataQuery, DictDataVO } from '@/api/system/dict/data/types';
-import { RouteLocationNormalized } from 'vue-router';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const route = useRoute();
@@ -162,6 +167,7 @@ const listClassOptions = ref<Array<{ value: string; label: string }>>([
 ]);
 
 const initFormData: DictDataForm = {
+  dictType: '',
   dictCode: undefined,
   dictLabel: '',
   dictValue: '',
@@ -235,18 +241,7 @@ const handleQuery = () => {
 };
 /** 返回按钮操作 */
 const handleClose = () => {
-  const obj: RouteLocationNormalized = {
-    fullPath: '',
-    hash: '',
-    matched: [],
-    meta: undefined,
-    name: undefined,
-    params: undefined,
-    query: undefined,
-    redirectedFrom: undefined,
-    path: '/system/dict'
-  };
-  proxy?.$tab.closeOpenPage(obj);
+  proxy?.$tab.closeOpenPage('/system/dict');
 };
 /** 重置按钮操作 */
 const resetQuery = () => {

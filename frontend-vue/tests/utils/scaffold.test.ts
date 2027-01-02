@@ -36,7 +36,7 @@ describe('utils/scaffold', () => {
     expect(target.params.beginTime).toBe('2024-01-01 00:00:00');
     expect(target.params.endTime).toBe('2024-01-02 23:59:59');
 
-    const target2 = addDateRange({ params: null }, ['2024-02-01', '2024-02-02'], 'CreateTime');
+    const target2 = addDateRange({ params: null } as object, ['2024-02-01', '2024-02-02'], 'CreateTime');
     expect(target2.params.beginCreateTime).toBe('2024-02-01 00:00:00');
     expect(target2.params.endCreateTime).toBe('2024-02-02 23:59:59');
 
@@ -156,7 +156,7 @@ describe('utils/scaffold', () => {
     ];
     const tree = handleTree<TreeNode>(list);
     expect(tree).toHaveLength(1);
-    expect(tree[0].children[0].id).toBe(2);
+    expect(tree[0].children![0].id).toBe(2);
 
     // 自定义字段；已有的下级保留
     const custom = handleTree(

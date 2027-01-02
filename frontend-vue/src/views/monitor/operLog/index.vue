@@ -114,7 +114,8 @@
         <el-table-column label="操作" fixed="right" align="center" class-name="small-padding fixed-width">
           <template #default="scope">
             <el-tooltip content="详细" placement="top">
-              <el-button v-hasPermi="['monitor:operLog:query']" link type="primary" icon="View" @click="handleView(scope.row)"> </el-button>
+              <el-button v-hasPermi="['monitor:operLog:query']" link type="primary" icon="View" @click="handleView(scope.row as OperLogVO)">
+              </el-button>
             </el-tooltip>
           </template>
         </el-table-column>
@@ -144,7 +145,7 @@ const showSearch = ref(true);
 const ids = ref<Array<number | string>>([]);
 const multiple = ref(true);
 const total = ref(0);
-const dateRange = ref<[DateModelType, DateModelType]>(['', '']);
+const dateRange = ref<[string, string]>(['', '']);
 const defaultSort = ref<{ prop: string; order: 'descending' | 'ascending' }>({ prop: 'operTime', order: 'descending' });
 
 const operLogTableRef = ref<ElTableInstance>();
@@ -191,11 +192,11 @@ const handleSelectionChange = (selection: OperLogVO[]) => {
   multiple.value = !selection.length;
 };
 /** 排序触发事件 */
-const handleSortChange = (column: { prop: string; order: 'descending' | 'ascending' | null }) => {
+const handleSortChange = (column: { prop: string | null; order: 'descending' | 'ascending' | null }) => {
   if (!column.order) {
     return;
   }
-  queryParams.value.orderByColumn = column.prop;
+  queryParams.value.orderByColumn = column.prop!;
   queryParams.value.isAsc = column.order;
   getList();
 };

@@ -2,15 +2,18 @@ import { RouteLocationNormalized } from 'vue-router';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 
-const titled = (view: RouteLocationNormalized) => ({ ...view, title: view.meta.title || 'no-name' });
+/** 打开的标签页；标题取打开时的页面标题 */
+type TagView = RouteLocationNormalized & { title: string };
+
+const titled = (view: RouteLocationNormalized): TagView => ({ ...view, title: view.meta.title || 'no-name' });
 
 export const useTagsViewStore = defineStore('tagsView', () => {
-  const visitedViews = ref<RouteLocationNormalized[]>([]);
+  const visitedViews = ref<TagView[]>([]);
   const cachedViews = ref<string[]>([]);
   const iframeViews = ref<RouteLocationNormalized[]>([]);
 
-  const getVisitedViews = (): RouteLocationNormalized[] => {
-    return visitedViews.value as RouteLocationNormalized[];
+  const getVisitedViews = (): TagView[] => {
+    return visitedViews.value as TagView[];
   };
 
   const addVisitedView = (view: RouteLocationNormalized): void => {

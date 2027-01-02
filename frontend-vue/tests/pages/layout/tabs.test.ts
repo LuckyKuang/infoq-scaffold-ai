@@ -74,9 +74,9 @@ describe('标签页', () => {
   it('只突出显示正在查看的标签页', async () => {
     await openAll();
 
-    const colored = tabs.all().filter((title) => tabs.find(title).style.backgroundColor !== '');
-
-    expect(colored).toEqual(['服务监控']);
+    expect([...document.querySelectorAll('.tags-view-item.active')].map((tag) => tag.textContent)).toEqual(['服务监控']);
+    // 颜色由样式决定；行内背景会与文字同色，看不清标题
+    expect(tabs.all().filter((title) => tabs.find(title).style.backgroundColor !== '')).toEqual([]);
   });
 
   it('开启图标后显示菜单图标，没有图标的页面不显示', async () => {
@@ -363,8 +363,8 @@ describe('标签页', () => {
       ['https://help.example.com', 'https://help.example.com/?id=1&name=%E7%94%B2%26%E4%B9%99'],
       ['https://help.example.com/a?lang=zh', 'https://help.example.com/a?lang=zh&id=1&name=%E7%94%B2%26%E4%B9%99']
     ])('把路由参数附加到 %s', async (link, url) => {
-      const help = { ...(menus[3] as { children: { meta: object }[] }) };
-      help.children = [{ ...help.children[0], meta: { ...help.children[0].meta, link } }];
+      const [page] = menus[3].children!;
+      const help = { ...menus[3], children: [{ ...page, meta: { ...page.meta, link } }] };
 
       await openShell(`/help/example/com?${new URLSearchParams({ id: '1', name: '甲&乙' })}`, { menus: [help] });
 

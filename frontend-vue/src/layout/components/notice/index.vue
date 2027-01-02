@@ -19,7 +19,7 @@
       </template>
       <el-empty v-else :description="'消息为空'"></el-empty>
     </div>
-    <el-button link type="primary" class="all-message-button" @click="router.push('/message-center')">全部消息</el-button>
+    <el-button link type="primary" class="all-message-button" @click="openAll">全部消息</el-button>
   </div>
 </template>
 
@@ -27,6 +27,9 @@
 import type { NoticeItem } from '@/store/modules/notice';
 import { useNoticeStore } from '@/store/modules/notice';
 import router from '@/router';
+
+/** leave：离开当前页面，面板应关闭 */
+const emit = defineEmits<{ leave: [] }>();
 
 const noticeStore = useNoticeStore();
 const state = noticeStore.state;
@@ -38,6 +41,11 @@ const onNewsClick = (messageId: number) => {
 
 const onReadAll = () => {
   void noticeStore.readAll();
+};
+
+const openAll = () => {
+  emit('leave');
+  void router.push('/message-center');
 };
 
 onMounted(() => {

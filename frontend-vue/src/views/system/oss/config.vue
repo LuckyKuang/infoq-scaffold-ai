@@ -68,17 +68,29 @@
               :disabled="!checkPermi(['system:ossConfig:edit'])"
               active-value="0"
               inactive-value="1"
-              @change="handleStatusChange(scope.row)"
+              @change="handleStatusChange(scope.row as OssConfigVO)"
             />
           </template>
         </el-table-column>
         <el-table-column label="操作" fixed="right" align="center" width="150" class-name="small-padding">
           <template #default="scope">
             <el-tooltip content="修改" placement="top">
-              <el-button v-hasPermi="['system:ossConfig:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)"></el-button>
+              <el-button
+                v-hasPermi="['system:ossConfig:edit']"
+                link
+                type="primary"
+                icon="Edit"
+                @click="handleUpdate(scope.row as OssConfigVO)"
+              ></el-button>
             </el-tooltip>
             <el-tooltip content="删除" placement="top">
-              <el-button v-hasPermi="['system:ossConfig:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row)"></el-button>
+              <el-button
+                v-hasPermi="['system:ossConfig:remove']"
+                link
+                type="primary"
+                icon="Delete"
+                @click="handleDelete(scope.row as OssConfigVO)"
+              ></el-button>
             </el-tooltip>
           </template>
         </el-table-column>

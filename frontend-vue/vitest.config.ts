@@ -7,9 +7,8 @@ import IconsResolver from 'unplugin-icons/resolver';
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers';
 import { pageMutants } from './tests/tools/page-mutants.ts';
 import createSetupExtend from './vite/plugins/setup-extend.ts';
-import { sharedResolve, sharedScssPreprocessorOptions } from './vite/shared.ts';
+import { sharedResolve } from './vite/shared.ts';
 
-const css = { preprocessorOptions: { ...sharedScssPreprocessorOptions } };
 const imports = ['vue', 'pinia', '@vueuse/core', 'vue-router'] as const;
 const common = {
   environment: 'jsdom',
@@ -56,7 +55,6 @@ export default defineConfig({
     },
     projects: [
       {
-        css,
         resolve: sharedResolve,
         plugins: [
           vue(),
@@ -74,7 +72,6 @@ export default defineConfig({
         }
       },
       {
-        css,
         resolve: sharedResolve,
         // 与生产构建使用相同的自动导入，页面里用到的组件不需要也不允许在用例中替换
         plugins: [

@@ -69,13 +69,13 @@
         <el-table-column fixed="right" label="操作" width="180">
           <template #default="scope">
             <el-tooltip content="修改" placement="top">
-              <el-button v-hasPermi="['system:menu:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)" />
+              <el-button v-hasPermi="['system:menu:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row as MenuVO)" />
             </el-tooltip>
             <el-tooltip content="新增" placement="top">
-              <el-button v-hasPermi="['system:menu:add']" link type="primary" icon="Plus" @click="handleAdd(scope.row)" />
+              <el-button v-hasPermi="['system:menu:add']" link type="primary" icon="Plus" @click="handleAdd(scope.row as MenuVO)" />
             </el-tooltip>
             <el-tooltip content="删除" placement="top">
-              <el-button v-hasPermi="['system:menu:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row)" />
+              <el-button v-hasPermi="['system:menu:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row as MenuVO)" />
             </el-tooltip>
           </template>
         </el-table-column>
@@ -308,7 +308,7 @@ import { toDictRefs } from '@/utils/dict';
 import { maxLength } from '@/utils/validate';
 
 interface MenuOptionsType {
-  menuId: number;
+  menuId: string | number;
   menuName: string;
   children: MenuOptionsType[] | undefined;
 }
@@ -388,7 +388,7 @@ const getList = async () => {
   loading.value = true;
   const res = await listMenu(queryParams.value).finally(() => (loading.value = false));
 
-  const tempMap = {};
+  const tempMap: Record<string | number, MenuVO[]> = {};
   // 存储 父菜单:子菜单列表
   for (const menu of res.data) {
     const parentId = menu.parentId;
@@ -401,7 +401,7 @@ const getList = async () => {
   const menuIdSet = new Set();
   // 设置有没有子菜单
   for (const menu of res.data) {
-    menu['hasChildren'] = tempMap[menu.menuId]?.length > 0;
+    menu.hasChildren = tempMap[menu.menuId]?.length > 0;
     menuIdSet.add(menu.menuId);
   }
   menuChildrenListMap.value = tempMap;

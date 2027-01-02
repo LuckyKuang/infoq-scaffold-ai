@@ -137,7 +137,7 @@ const compare = async (name: string, item: Element, rule: string): Promise<'miss
   const [kind, ...rest] = rule.split(' ');
   const limit = Number(rest[0]);
   if (item.querySelector('.el-select, .el-radio, .el-checkbox, input[readonly]')) {
-    return ['blank', 'missing'].includes(kind) && !field.value().length && !item.matches('.is-required') ? 'missing' : undefined;
+    return ['blank', 'missing'].includes(kind) && !(field.value() as string).length && !item.matches('.is-required') ? 'missing' : undefined;
   }
   let invalid: string[];
   let valid: string[] = [];

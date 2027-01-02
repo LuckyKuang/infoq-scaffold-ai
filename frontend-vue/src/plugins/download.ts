@@ -76,7 +76,7 @@ export default {
   async printErrMsg(data: Blob | TextReadableBlob) {
     const resText = await data.text();
     const rspObj = JSON.parse(resText) as DownloadErrorPayload;
-    const errMsg = errorCode[rspObj.code] || rspObj.msg || errorCode['default'];
+    const errMsg = errorCode[String(rspObj.code)] || rspObj.msg || errorCode['default'];
     ElMessage.error(errMsg);
   }
 };

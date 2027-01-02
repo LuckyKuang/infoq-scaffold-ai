@@ -5,22 +5,23 @@ export interface DictDataQuery extends PageQuery {
 }
 
 export interface DictDataVO extends BaseEntity {
+  dictType: string;
   dictCode: string;
   dictLabel: string;
   dictValue: string;
   cssClass: string;
-  listClass: ElTagType;
+  listClass: DictTagType;
   dictSort: number;
   remark: string;
 }
 
 export interface DictDataForm {
-  dictType?: string;
+  dictType: string;
   dictCode: string | undefined;
   dictLabel: string;
   dictValue: string;
   cssClass: string;
-  listClass: ElTagType;
+  listClass: DictTagType;
   dictSort: number;
   remark: string;
 }

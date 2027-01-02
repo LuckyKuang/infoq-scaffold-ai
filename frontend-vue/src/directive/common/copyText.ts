@@ -20,7 +20,8 @@ export default {
     }
     el.$copyValue = value as string;
     el.addEventListener('click', () => {
-      if (copyTextToClipboard(el.$copyValue)) el.$copyCallback?.(el.$copyValue);
+      const text = el.$copyValue!;
+      if (copyTextToClipboard(text)) el.$copyCallback?.(text);
       else modal.msgError('复制失败，请手动复制');
     });
   },
@@ -53,7 +54,7 @@ const copyTextToClipboard = (input: string) => {
   const copied = document.execCommand('copy');
   element.remove();
 
-  if (originalRange) {
+  if (selection && originalRange) {
     selection.removeAllRanges();
     selection.addRange(originalRange);
   }

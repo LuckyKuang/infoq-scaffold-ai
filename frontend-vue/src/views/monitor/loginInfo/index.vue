@@ -121,7 +121,7 @@ const single = ref(true);
 const multiple = ref(true);
 const selectName = ref<Array<string>>([]);
 const total = ref(0);
-const dateRange = ref<[DateModelType, DateModelType]>(['', '']);
+const dateRange = ref<[string, string]>(['', '']);
 const defaultSort = ref<{ prop: string; order: 'descending' | 'ascending' }>({ prop: 'loginTime', order: 'descending' });
 
 const queryFormRef = ref<ElFormInstance>();
@@ -168,11 +168,11 @@ const handleSelectionChange = (selection: LoginInfoVO[]) => {
   selectName.value = selection.map((item) => item.userName);
 };
 /** 排序触发事件 */
-const handleSortChange = (column: { prop: string; order: 'descending' | 'ascending' | null }) => {
+const handleSortChange = (column: { prop: string | null; order: 'descending' | 'ascending' | null }) => {
   if (!column.order) {
     return;
   }
-  queryParams.value.orderByColumn = column.prop;
+  queryParams.value.orderByColumn = column.prop!;
   queryParams.value.isAsc = column.order;
   getList();
 };

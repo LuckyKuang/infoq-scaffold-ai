@@ -15,9 +15,16 @@
         <!-- 消息 -->
         <el-tooltip :content="proxy.$t('navbar.message')" effect="dark" placement="bottom">
           <div>
-            <el-popover placement="bottom" trigger="click" transition="el-zoom-in-top" :width="300" :persistent="false">
+            <el-popover
+              v-model:visible="noticeVisible"
+              placement="bottom"
+              trigger="click"
+              transition="el-zoom-in-top"
+              :width="300"
+              :persistent="false"
+            >
               <template #reference>
-                <el-badge :value="newNotice > 0 ? newNotice : ''" :max="99">
+                <el-badge :value="newNotice > 0 ? newNotice : ''" :max="99" :offset="[-8, 0]">
                   <button
                     type="button"
                     class="right-menu-item hover-effect"
@@ -29,7 +36,7 @@
                 </el-badge>
               </template>
               <template #default>
-                <notice></notice>
+                <notice @leave="noticeVisible = false"></notice>
               </template>
             </el-popover>
           </div>
@@ -89,6 +96,7 @@ const appStore = useAppStore();
 const userStore = useUserStore();
 const settingsStore = useSettingsStore();
 const noticeStore = useNoticeStore();
+const noticeVisible = ref(false);
 const newNotice = computed(() => noticeStore.state.unreadCount);
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
@@ -148,7 +156,7 @@ onMounted(() => {
 }
 
 :deep(.el-badge__content.is-fixed) {
-  top: 12px;
+  top: 0;
 }
 
 .flex {

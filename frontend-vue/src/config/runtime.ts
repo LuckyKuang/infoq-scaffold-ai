@@ -29,7 +29,8 @@ const showTitle = (title: string) => {
   document.title = title;
 };
 
-const invalid = (name: string): never => {
+// 声明为 never 类型的变量，编译器才知道调用后不会继续执行
+const invalid: (name: string) => never = (name) => {
   throw new Error(`运行时配置缺失或无效: ${name}`);
 };
 

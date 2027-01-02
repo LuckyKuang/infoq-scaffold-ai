@@ -1,3 +1,6 @@
+/** 深色模式，按保存的选择设置页面外观 */
+export const useDarkMode = () => useDark({ storageKey: 'useDarkKey', valueDark: 'dark', valueLight: 'light' });
+
 // 处理主题样式
 export const handleThemeStyle = (theme: string) => {
   // 主题色来自 localStorage，可能被其他工作区写成缺失或非法值；

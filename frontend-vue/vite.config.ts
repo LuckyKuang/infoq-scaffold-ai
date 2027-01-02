@@ -2,7 +2,7 @@ import { frontendBuildConfig, productionBuildMetadataPlugin } from '../tools/pro
 import { defineConfig, loadEnv } from 'vite';
 import createPlugins from './vite/plugins/index.ts';
 import autoprefixer from 'autoprefixer'; // css自动添加兼容性前缀
-import { sharedResolve, sharedScssPreprocessorOptions } from './vite/shared.ts';
+import { elementPlusStyles, sharedResolve } from './vite/shared.ts';
 
 const vueEcosystemPackages = [
   'vue',
@@ -151,9 +151,6 @@ export default defineConfig(({ mode, command }) => {
       }
     },
     css: {
-      preprocessorOptions: {
-        ...sharedScssPreprocessorOptions
-      },
       postcss: {
         plugins: [
           // 浏览器兼容性
@@ -181,7 +178,7 @@ export default defineConfig(({ mode, command }) => {
         'vue-i18n',
         '@vueup/vue-quill',
         'image-conversion',
-        'element-plus/es/components/**/css'
+        ...elementPlusStyles()
       ]
     },
     build: {

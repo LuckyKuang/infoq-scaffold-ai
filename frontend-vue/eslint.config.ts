@@ -4,6 +4,7 @@ import prettier from 'eslint-plugin-prettier';
 import tseslint from 'typescript-eslint';
 import vueParser from 'vue-eslint-parser';
 import skipFormatting from '@vue/eslint-config-prettier/skip-formatting';
+import type { Linter } from 'eslint';
 
 export default tseslint.config(
   {
@@ -21,7 +22,7 @@ export default tseslint.config(
     }
   },
   pluginVue.configs['flat/essential'],
-  tseslint.configs.recommended.map((config) => ({
+  (tseslint.configs.recommended as Linter.Config[]).map((config) => ({
     ...config,
     ...(config.files?.includes('**/*.ts') ? { files: [...config.files, '**/*.vue'] } : {})
   })),
@@ -53,7 +54,7 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-empty-function': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
       '@typescript-eslint/no-this-alias': 'off',
       // vue
       'vue/multi-word-component-names': 'off',

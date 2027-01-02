@@ -15,7 +15,7 @@
               <span :class="{ unread: !message.readTime }">{{ message.title }}</span>
               <el-tag size="small" :type="levelType(message.messageLevel)">{{ message.messageLevel }}</el-tag>
             </div>
-            <div class="message-body">{{ message.content || '' }}</div>
+            <div class="message-body">{{ messageText(message) }}</div>
             <div class="message-time">{{ message.createTime }}</div>
           </div>
           <div class="message-actions">
@@ -32,17 +32,13 @@
 
 <script setup lang="ts">
 import { useNoticeStore } from '@/store/modules/notice';
+import { messageText } from '@/utils/message';
 
 const noticeStore = useNoticeStore();
 const state = noticeStore.state;
 
-const levelType = (level: string) =>
-  ({
-    info: 'primary',
-    success: 'success',
-    warning: 'warning',
-    error: 'danger'
-  })[level] || 'info';
+const levelTypes: Record<string, ElTagType> = { info: 'primary', success: 'success', warning: 'warning', error: 'danger' };
+const levelType = (level: string) => levelTypes[level] || 'info';
 
 const handleRead = (messageId: number) => {
   void noticeStore.markRead(messageId);

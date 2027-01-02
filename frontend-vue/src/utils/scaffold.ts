@@ -4,7 +4,6 @@ type DictDataItem = { label: DictValue; value: DictValue };
 type DictDataSource = DictDataItem[] | Record<string, DictDataItem>;
 type QueryParams = Record<string, unknown>;
 type MergeableRecord = Record<string, unknown>;
-type TreeNode = Record<string, unknown>;
 
 const isPlainObject = (value: unknown): value is MergeableRecord => {
   if (typeof value !== 'object' || value === null) return false;
@@ -74,13 +73,10 @@ export function parseTime(time?: TimeInput | null, pattern?: string): string | n
  * @param dateRange 开始和结束日期，格式为 YYYY-MM-DD
  * @param propName
  */
-export const addDateRange = <T extends QueryParams & { params?: QueryParams | null }>(
-  params: T,
-  dateRange: unknown[],
-  propName?: string
-): T & { params: QueryParams } => {
-  const search = params;
-  const normalizedParams = typeof search.params === 'object' && search.params !== null && !Array.isArray(search.params) ? search.params : {};
+export const addDateRange = <T extends object>(params: T, dateRange: string[], propName?: string): T & { params: QueryParams } => {
+  const search = params as { params?: unknown };
+  const normalizedParams: QueryParams =
+    typeof search.params === 'object' && search.params !== null && !Array.isArray(search.params) ? (search.params as QueryParams) : {};
   const [begin, end] = Array.isArray(dateRange) ? dateRange : [];
   const beginTime = begin && `${begin} 00:00:00`;
   const endTime = end && `${end} 23:59:59`;
@@ -92,7 +88,7 @@ export const addDateRange = <T extends QueryParams & { params?: QueryParams | nu
     normalizedParams[`end${propName}`] = endTime;
   }
   search.params = normalizedParams;
-  return search as T & { params: QueryParams };
+  return params as T & { params: QueryParams };
 };
 
 // 回显数据字典
@@ -192,29 +188,25 @@ export const mergeRecursive = <T extends MergeableRecord, U extends MergeableRec
  * @param parentId 父节点字段 默认 'parentId'
  * @param children 孩子节点字段 默认 'children'
  */
-export const handleTree = <T extends TreeNode>(data: T[], id?: string, parentId?: string, children?: string): T[] => {
+export const handleTree = <T extends object>(data: T[], id?: string, parentId?: string, children?: string): T[] => {
   const config = {
     id: id || 'id',
     parentId: parentId || 'parentId',
     childrenList: children || 'children'
   };
 
-  const childrenListMap = new Map<unknown, T>();
+  const childrenListMap = new Map<unknown, Record<string, unknown>>();
   const tree: T[] = [];
   for (const item of data) {
-    const node = item as T & TreeNode;
-    const nodeRecord = node as Record<string, unknown>;
-    const nodeId = node[config.id];
-    childrenListMap.set(nodeId, item);
-    if (!Array.isArray(nodeRecord[config.childrenList])) {
-      nodeRecord[config.childrenList] = [];
+    const node = item as Record<string, unknown>;
+    childrenListMap.set(node[config.id], node);
+    if (!Array.isArray(node[config.childrenList])) {
+      node[config.childrenList] = [];
     }
   }
 
   for (const item of data) {
-    const node = item as T & TreeNode;
-    const currentParentId = node[config.parentId];
-    const parentNode = childrenListMap.get(currentParentId) as (T & TreeNode) | undefined;
+    const parentNode = childrenListMap.get((item as Record<string, unknown>)[config.parentId]);
     if (!parentNode) {
       tree.push(item);
     } else {

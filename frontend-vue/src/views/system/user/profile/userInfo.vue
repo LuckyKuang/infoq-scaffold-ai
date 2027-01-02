@@ -24,12 +24,12 @@
 
 <script setup lang="ts">
 import { updateUserProfile } from '@/api/system/user';
-import type { UserForm } from '@/api/system/user/types';
+import type { UserVO } from '@/api/system/user/types';
 
 const props = defineProps<{
-  user: Record<string, unknown>;
+  user: Partial<UserVO>;
 }>();
-const userForm = computed<Record<string, unknown>>(() => props.user);
+const userForm = computed(() => props.user);
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const userRef = ref<ElFormInstance>();
 const rule: ElFormRules = {
@@ -57,7 +57,9 @@ const rules = ref<ElFormRules>(rule);
 const submit = () => {
   userRef.value?.validate(async (valid: boolean) => {
     if (valid) {
-      await updateUserProfile(props.user as UserForm);
+      // 后端只接受可以自行修改的字段
+      const { nickName, phonenumber, email, sex } = props.user;
+      await updateUserProfile({ nickName, phonenumber, email, sex });
       proxy?.$modal.msgSuccess('修改成功');
     }
   });

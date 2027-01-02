@@ -113,8 +113,8 @@ const editCropper = () => {
 const modalOpened = () => {
   visible.value = true;
 };
-/** 覆盖默认上传行为 */
-const requestUpload = () => {};
+/** 选择图片后只在本地裁剪，点“提交”时才上传 */
+const requestUpload = async () => undefined;
 /** 向左旋转 */
 const rotateLeft = () => {
   cropper.value?.rotateLeft();

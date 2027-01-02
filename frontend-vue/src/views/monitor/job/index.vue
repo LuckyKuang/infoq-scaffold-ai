@@ -51,7 +51,7 @@
 
       <el-table v-loading="loading" :data="jobList" border @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="55" align="center" />
-        <el-table-column label="任务ID" align="center" prop="jobId" width="110" />
+        <el-table-column label="任务ID" align="center" prop="jobId" width="120" />
         <el-table-column label="任务名称" align="center" prop="jobName" min-width="160" :show-overflow-tooltip="true" />
         <el-table-column label="任务分组" align="center" prop="jobGroup" width="120">
           <template #default="scope">
@@ -77,13 +77,13 @@
               v-model="scope.row.status"
               active-value="0"
               inactive-value="1"
-              @change="handleStatusChange(scope.row)"
+              @change="handleStatusChange(scope.row as JobVO)"
             />
             <dict-tag v-else :options="sys_job_status" :value="scope.row.status" />
           </template>
         </el-table-column>
         <el-table-column label="备注" align="center" prop="remark" min-width="150" :show-overflow-tooltip="true" />
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="180">
+        <el-table-column label="操作" fixed="right" align="center" class-name="small-padding fixed-width" width="180">
           <template #default="scope">
             <el-tooltip content="执行一次" placement="top">
               <el-button
@@ -92,14 +92,14 @@
                 type="primary"
                 icon="VideoPlay"
                 :disabled="scope.row.status !== '0'"
-                @click="handleRun(scope.row)"
+                @click="handleRun(scope.row as JobVO)"
               ></el-button>
             </el-tooltip>
             <el-tooltip content="修改" placement="top">
-              <el-button v-hasPermi="['monitor:job:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)"></el-button>
+              <el-button v-hasPermi="['monitor:job:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row as JobVO)"></el-button>
             </el-tooltip>
             <el-tooltip content="删除" placement="top">
-              <el-button v-hasPermi="['monitor:job:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row)"></el-button>
+              <el-button v-hasPermi="['monitor:job:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row as JobVO)"></el-button>
             </el-tooltip>
           </template>
         </el-table-column>

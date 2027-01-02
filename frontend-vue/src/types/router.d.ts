@@ -1,6 +1,6 @@
-import { LocationQuery, type RouteMeta as VRouteMeta } from 'vue-router';
+import 'vue-router';
 declare module 'vue-router' {
-  interface RouteMeta extends VRouteMeta {
+  interface RouteMeta {
     link?: string;
     title?: string;
     affix?: boolean;
@@ -17,21 +17,6 @@ declare module 'vue-router' {
     alwaysShow?: boolean;
     query?: string;
     parentPath?: string;
-  }
-
-  interface _RouteLocationBase {
-    children?: _RouteRecordBase[];
-    path?: string;
-    title?: string;
-  }
-
-  interface TagView {
-    fullPath?: string;
-    name?: string;
-    path?: string;
-    title?: string;
-    meta?: RouteMeta;
-    query?: LocationQuery;
   }
 }
 

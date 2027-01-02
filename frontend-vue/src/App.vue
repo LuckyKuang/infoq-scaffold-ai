@@ -23,7 +23,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useSettingsStore } from '@/store/modules/settings';
-import { handleThemeStyle } from '@/utils/theme';
+import { handleThemeStyle, useDarkMode } from '@/utils/theme';
 import { useAppStore } from '@/store/modules/app';
 import { useUserStore } from '@/store/modules/user';
 import { isPublicRoute } from '@/router/public-routes';
@@ -32,6 +32,9 @@ const appStore = useAppStore();
 const userStore = useUserStore();
 const route = useRoute();
 const reloadSession = () => window.location.reload();
+
+// 登录页等没有布局的页面同样使用深色模式
+useDarkMode();
 
 const validSize = computed(() => {
   const size = appStore.size;

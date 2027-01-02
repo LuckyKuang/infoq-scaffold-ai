@@ -17,7 +17,7 @@ router.onError(() => void (navigating = false));
 const animating = () => Boolean(document.querySelector('[class*="-enter-"], [class*="-leave-"]'));
 
 /** 等待页面跳转、请求、渲染、动画和组件内部的零延迟定时器全部完成。 */
-export const settle = async () => {
+export const settle = async (): Promise<void> => {
   await vi.waitUntil(() => !navigating, { timeout: 5000, interval: 2 });
   let previous = '';
   for (let quiet = 0, round = 0; quiet < 3 && round < 60; round++) {

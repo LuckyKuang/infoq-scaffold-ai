@@ -8,7 +8,6 @@
         :class="{ 'active': isActive(tag), 'has-icon': tagsIcon }"
         :to="{ path: tag.path, query: tag.query }"
         class="tags-view-item"
-        :style="activeStyle(tag)"
         @click.middle="!tag.meta.affix && closeTag(tag)"
         @contextmenu.prevent="openMenu(tag, $event)"
       >
@@ -52,14 +51,6 @@ const visitedViews = computed(() => tagsViewStore.getVisitedViews());
 const tagsIcon = computed(() => settingsStore.tagsIcon);
 
 const isActive = (tag: RouteLocationNormalized) => tag.path === route.path;
-const activeStyle = (tag: RouteLocationNormalized) => {
-  if (!isActive(tag)) return {};
-  return {
-    'background-color': 'var(--tags-view-active-bg)',
-    'border-color': 'var(--tags-view-active-border-color)'
-  };
-};
-
 /** 选中的标签页两侧是否有可以关闭的标签页 */
 const closable = computed(() => {
   const index = visitedViews.value.findIndex((tag) => tag.path === selectedTag.value?.path);
@@ -202,7 +193,7 @@ onBeforeUnmount(() => {
       padding: 7px 16px;
       cursor: pointer;
       &:hover {
-        background: #eee;
+        background: var(--el-fill-color-light);
       }
     }
   }

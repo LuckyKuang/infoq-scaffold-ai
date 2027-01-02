@@ -8,7 +8,8 @@
           :fetch-suggestions="menuSearch"
           placeholder="搜索"
           :fit-input-width="true"
-          @select="onHandleSelect"
+          value-key="title"
+          @select="onHandleSelect($event as RouterItem)"
         >
           <template #prefix>
             <svg-icon class-name="search-icon" icon-class="search" />
@@ -68,10 +69,8 @@ const closeSearch = () => {
 };
 // 菜单搜索数据过滤
 const menuSearch = (queryString: string, cb: (options: RouterItem[]) => void) => {
-  const options = state.menuList.filter((item) => {
-    return item.title.indexOf(queryString) > -1;
-  });
-  cb(options);
+  const word = queryString.trim().toLowerCase();
+  cb(state.menuList.filter((item) => item.title.toLowerCase().includes(word)));
 };
 
 // Filter out the routes that can be displayed in the sidebar

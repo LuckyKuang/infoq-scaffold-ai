@@ -105,7 +105,7 @@
         </el-table-column>
         <el-table-column label="备注" align="center" prop="remark" min-width="180" :show-overflow-tooltip="true" />
         <el-table-column label="作废原因" align="center" prop="canceledReason" min-width="180" :show-overflow-tooltip="true" />
-        <el-table-column label="操作" align="center" width="180" class-name="small-padding fixed-width">
+        <el-table-column label="操作" fixed="right" align="center" width="180" class-name="small-padding fixed-width">
           <template #default="scope">
             <el-tooltip content="作废" placement="top">
               <el-button
@@ -113,8 +113,8 @@
                 link
                 type="primary"
                 icon="CircleClose"
-                :disabled="!canCancel(scope.row)"
-                @click="handleOpenCancel(scope.row)"
+                :disabled="!canCancel(scope.row as InviteCodeVO)"
+                @click="handleOpenCancel(scope.row as InviteCodeVO)"
               />
             </el-tooltip>
             <el-tooltip content="删除" placement="top">
@@ -123,8 +123,8 @@
                 link
                 type="primary"
                 icon="Delete"
-                :disabled="!canDelete(scope.row)"
-                @click="handleDelete(scope.row)"
+                :disabled="!canDelete(scope.row as InviteCodeVO)"
+                @click="handleDelete(scope.row as InviteCodeVO)"
               />
             </el-tooltip>
           </template>
@@ -197,7 +197,7 @@ const showSearch = ref(true);
 const single = ref(true);
 const multiple = ref(true);
 const total = ref(0);
-const dateRange = ref<[DateModelType, DateModelType]>(['', '']);
+const dateRange = ref<[string, string]>(['', '']);
 
 const queryFormRef = ref<ElFormInstance>();
 const generateFormRef = ref<ElFormInstance>();

@@ -1,35 +1,37 @@
 import type * as ep from 'element-plus';
 declare global {
-  declare type ElTagType = 'primary' | 'success' | 'info' | 'warning' | 'danger';
-  declare type ElFormInstance = ep.FormInstance;
-  declare type ElTableInstance = ep.TableInstance;
-  declare type ElUploadInstance = ep.UploadInstance;
-  declare type ElScrollbarInstance = ep.ScrollbarInstance;
-  declare type ElInputInstance = ep.InputInstance;
-  declare type ElInputNumberInstance = ep.InputNumberInstance;
-  declare type ElRadioInstance = ep.RadioInstance;
-  declare type ElRadioGroupInstance = ep.RadioGroupInstance;
-  declare type ElRadioButtonInstance = ep.RadioButtonInstance;
-  declare type ElCheckboxInstance = ep.CheckboxInstance;
-  declare type ElSwitchInstance = ep.SwitchInstance;
-  declare type ElCascaderInstance = ep.CascaderInstance;
-  declare type ElColorPickerInstance = ep.ColorPickerInstance;
-  declare type ElRateInstance = ep.RateInstance;
-  declare type ElSliderInstance = ep.SliderInstance;
+  type ElTagType = 'primary' | 'success' | 'info' | 'warning' | 'danger';
+  /** 字典的回显样式：default 和空值显示为普通文字 */
+  type DictTagType = ElTagType | 'default' | '';
+  type ElFormInstance = ep.FormInstance;
+  type ElTableInstance = ep.TableInstance;
+  type ElUploadInstance = ep.UploadInstance;
+  type ElScrollbarInstance = ep.ScrollbarInstance;
+  type ElInputInstance = ep.InputInstance;
+  type ElInputNumberInstance = ep.InputNumberInstance;
+  type ElRadioInstance = ep.RadioInstance;
+  type ElRadioGroupInstance = ep.RadioGroupInstance;
+  type ElRadioButtonInstance = ep.RadioButtonInstance;
+  type ElCheckboxInstance = ep.CheckboxInstance;
+  type ElSwitchInstance = ep.SwitchInstance;
+  type ElCascaderInstance = ep.CascaderInstance;
+  type ElColorPickerInstance = ep.ColorPickerInstance;
+  type ElRateInstance = ep.RateInstance;
+  type ElSliderInstance = ep.SliderInstance;
 
-  declare type ElTreeInstance = InstanceType<typeof ep.ElTree>;
-  declare type ElTreeSelectInstance = InstanceType<typeof ep.ElTreeSelect>;
-  declare type ElSelectInstance = InstanceType<typeof ep.ElSelect>;
-  declare type ElCardInstance = InstanceType<typeof ep.ElCard>;
-  declare type ElDialogInstance = InstanceType<typeof ep.ElDialog>;
-  declare type ElCheckboxGroupInstance = InstanceType<typeof ep.ElCheckboxGroup>;
-  declare type ElDatePickerInstance = InstanceType<typeof ep.ElDatePicker>;
-  declare type ElTimePickerInstance = InstanceType<typeof ep.ElTimePicker>;
-  declare type ElTimeSelectInstance = InstanceType<typeof ep.ElTimeSelect>;
+  type ElTreeInstance = InstanceType<typeof ep.ElTree>;
+  type ElTreeSelectInstance = InstanceType<typeof ep.ElTreeSelect>;
+  type ElSelectInstance = InstanceType<typeof ep.ElSelect>;
+  type ElCardInstance = InstanceType<typeof ep.ElCard>;
+  type ElDialogInstance = InstanceType<typeof ep.ElDialog>;
+  type ElCheckboxGroupInstance = InstanceType<typeof ep.ElCheckboxGroup>;
+  type ElDatePickerInstance = InstanceType<typeof ep.ElDatePicker>;
+  type ElTimePickerInstance = InstanceType<typeof ep.ElTimePicker>;
+  type ElTimeSelectInstance = InstanceType<typeof ep.ElTimeSelect>;
 
-  declare type TransferKey = ep.TransferKey;
-  declare type CheckboxValueType = ep.CheckboxValueType;
-  declare type ElFormRules = ep.FormRules;
-  declare type DateModelType = ep.DateModelType;
-  declare type UploadFile = ep.UploadFile;
+  type TransferKey = ep.TransferKey;
+  type CheckboxValueType = ep.CheckboxValueType;
+  type ElFormRules<T extends Record<string, any> | string = string> = ep.FormRules<T>;
+  type DateModelType = ep.DateModelType;
+  type UploadFile = ep.UploadFile;
 }

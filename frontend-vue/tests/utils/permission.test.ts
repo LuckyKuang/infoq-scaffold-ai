@@ -27,8 +27,8 @@ describe('utils/permission', () => {
 
   it('returns false and logs for invalid args', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(checkPermi(undefined)).toBe(false);
-    expect(checkRole(undefined)).toBe(false);
+    expect(checkPermi(undefined as never)).toBe(false);
+    expect(checkRole(undefined as never)).toBe(false);
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();
   });

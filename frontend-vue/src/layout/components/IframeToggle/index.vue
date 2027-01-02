@@ -4,7 +4,7 @@
     v-show="route.path === item.path"
     :key="item.path"
     :iframe-id="'iframe' + index"
-    :src="iframeUrl(item.meta.link, item.query)"
+    :src="iframeUrl(item.meta.link!, item.query)"
   ></inner-link>
 </template>
 

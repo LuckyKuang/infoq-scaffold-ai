@@ -23,7 +23,7 @@
         :data="onlineList.slice((queryParams.pageNum - 1) * queryParams.pageSize, queryParams.pageNum * queryParams.pageSize)"
         style="width: 100%"
       >
-        <el-table-column label="序号" width="50" type="index" align="center">
+        <el-table-column label="序号" width="60" type="index" align="center">
           <template #default="scope">
             <span>{{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}</span>
           </template>
@@ -49,7 +49,13 @@
         <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
           <template #default="scope">
             <el-tooltip content="强退" placement="top">
-              <el-button v-hasPermi="['monitor:online:forceLogout']" link type="primary" icon="Delete" @click="handleForceLogout(scope.row)">
+              <el-button
+                v-hasPermi="['monitor:online:forceLogout']"
+                link
+                type="primary"
+                icon="Delete"
+                @click="handleForceLogout(scope.row as OnlineVO)"
+              >
               </el-button>
             </el-tooltip>
           </template>

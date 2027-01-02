@@ -124,7 +124,7 @@ export const getUserProfile = (): Promise<ApiResponse<UserInfoVO>> => {
  * 修改用户个人信息
  * @param data 用户信息
  */
-export const updateUserProfile = (data: UserForm) => {
+export const updateUserProfile = (data: Partial<UserVO>) => {
   return request({
     url: '/system/user/profile',
     method: 'put',

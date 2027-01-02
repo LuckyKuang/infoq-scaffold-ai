@@ -115,6 +115,14 @@ describe('左侧菜单', () => {
     expect(sidebar.find('岗位管理').querySelector('use')!.getAttribute('xlink:href')).toBe('#icon-system');
   });
 
+  it('菜单数据中的“登录日志”图标能显示', async () => {
+    await openShell('/index', {
+      menus: [directory('Log', '/log', '日志', [post({ meta: { title: '登录日志', icon: 'loginInfo' } }), post({ path: 'b', name: 'B' })])]
+    });
+
+    expect(sidebar.find('登录日志').querySelector('use')!.getAttribute('xlink:href')).toBe('#icon-logininfor');
+  });
+
   describe('收起和展开', () => {
     it('点击按钮收起，刷新页面后保持', async () => {
       const screen = await openShell();
@@ -206,6 +214,7 @@ describe('面包屑', () => {
     ['/system/log/loginInfo', ['首页>', '系统管理', '日志管理', '登录日志']],
     ['/system/role-auth/user/1', ['首页>', '系统管理', '分配用户']],
     ['/about', ['首页>', '关于']],
+    ['/help/example/com', ['首页>', '帮助']],
     ['/message-center', ['首页>', '消息中心']]
   ])('%s 显示 %j', async (path, levels) => {
     await openShell();

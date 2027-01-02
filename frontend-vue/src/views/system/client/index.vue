@@ -70,17 +70,23 @@
               :disabled="!checkPermi(['system:client:edit'])"
               active-value="0"
               inactive-value="1"
-              @change="handleStatusChange(scope.row)"
+              @change="handleStatusChange(scope.row as ClientVO)"
             />
           </template>
         </el-table-column>
         <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
           <template #default="scope">
             <el-tooltip content="修改" placement="top">
-              <el-button v-hasPermi="['system:client:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)"></el-button>
+              <el-button v-hasPermi="['system:client:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row as ClientVO)"></el-button>
             </el-tooltip>
             <el-tooltip content="删除" placement="top">
-              <el-button v-hasPermi="['system:client:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row)"></el-button>
+              <el-button
+                v-hasPermi="['system:client:remove']"
+                link
+                type="primary"
+                icon="Delete"
+                @click="handleDelete(scope.row as ClientVO)"
+              ></el-button>
             </el-tooltip>
           </template>
         </el-table-column>
@@ -90,7 +96,7 @@
     </el-card>
     <!-- 添加或修改客户端管理对话框 -->
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="500px" append-to-body>
-      <el-form ref="clientFormRef" :model="form" :rules="rules" label-width="100px">
+      <el-form ref="clientFormRef" :model="form" :rules="rules" label-width="160px">
         <el-form-item label="客户端key" prop="clientKey">
           <el-input v-model="form.clientKey" :disabled="form.id != null" placeholder="请输入客户端key" />
         </el-form-item>
@@ -107,7 +113,7 @@
             <el-option v-for="dict in sys_device_type" :key="dict.value" :label="dict.label" :value="dict.value"></el-option>
           </el-select>
         </el-form-item>
-        <el-form-item prop="activeTimeout" label-width="auto">
+        <el-form-item prop="activeTimeout">
           <template #label>
             <span>
               <el-tooltip content="指定时间无操作则过期（单位：秒），默认30分钟（1800秒）" placement="top">
@@ -118,7 +124,7 @@
           </template>
           <el-input v-model="form.activeTimeout" placeholder="请输入Token活跃超时时间" />
         </el-form-item>
-        <el-form-item prop="timeout" label-width="auto">
+        <el-form-item prop="timeout">
           <template #label>
             <span>
               <el-tooltip content="指定时间必定过期（单位：秒），默认七天（604800秒）" placement="top">
