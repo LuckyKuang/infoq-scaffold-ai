@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Card, Col, Empty, Progress, Row, Space, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { CodeOutlined, DashboardOutlined, DatabaseOutlined, DesktopOutlined, HddOutlined } from '@ant-design/icons';
 import { getServer } from '@/api/monitor/server';
-import type { ServerCpu, ServerJvm, ServerMem, ServerMonitorVO, ServerSys, ServerSysFile } from '@/api/monitor/server/types';
+import type { ServerMonitorVO, ServerSysFile } from '@/api/monitor/server/types';
 import modal from '@/utils/modal';
 
 const tableStyle: React.CSSProperties = {
@@ -29,89 +29,51 @@ const valueCellStyle: React.CSSProperties = {
   wordBreak: 'break-all'
 };
 
-const createDefaultCpu = (): ServerCpu => ({
-  cpuNum: 0,
-  used: 0,
-  sys: 0,
-  wait: 0,
-  free: 0
-});
-
-const createDefaultMem = (): ServerMem => ({
-  total: 0,
-  used: 0,
-  free: 0,
-  usage: 0
-});
-
-const createDefaultJvm = (): ServerJvm => ({
-  total: 0,
-  max: 0,
-  used: 0,
-  free: 0,
-  usage: 0,
-  name: '',
-  version: '',
-  startTime: '',
-  runTime: ''
-});
-
-const createDefaultSys = (): ServerSys => ({
-  osName: '',
-  osArch: ''
-});
-
-const createDefaultServer = (): ServerMonitorVO => ({
-  cpu: createDefaultCpu(),
-  mem: createDefaultMem(),
-  jvm: createDefaultJvm(),
-  sys: createDefaultSys(),
+const initialServer: ServerMonitorVO = {
+  cpu: { cpuNum: 0, used: 0, sys: 0, wait: 0, free: 0 },
+  mem: { total: 0, used: 0, free: 0, usage: 0 },
+  jvm: { total: 0, max: 0, used: 0, free: 0, usage: 0, name: '', version: '', startTime: '', runTime: '' },
+  sys: { osName: '', osArch: '' },
   sysFiles: []
-});
-
-const normalizeServer = (value?: Partial<ServerMonitorVO> | null): ServerMonitorVO => {
-  if (!Array.isArray(value?.sysFiles)) {
-    throw new Error('服务监控响应 sysFiles 必须是数组');
-  }
-  const defaults = createDefaultServer();
-  return {
-    ...defaults,
-    ...value,
-    cpu: { ...defaults.cpu, ...(value?.cpu ?? {}) },
-    mem: { ...defaults.mem, ...(value?.mem ?? {}) },
-    jvm: { ...defaults.jvm, ...(value?.jvm ?? {}) },
-    sys: { ...defaults.sys, ...(value?.sys ?? {}) },
-    sysFiles: value.sysFiles.map((item) => ({
-      dirName: item.dirName ?? '',
-      sysTypeName: item.sysTypeName ?? '',
-      typeName: item.typeName ?? '',
-      total: item.total ?? '',
-      free: item.free ?? '',
-      used: item.used ?? '',
-      usage: item.usage ?? 0
-    }))
-  };
 };
 
-const displayText = (value?: string | null) => value || '-';
+const displayText = (value: string) => value || '-';
 
-const formatPercent = (value?: number | null) => `${Number(value ?? 0).toFixed(2)}%`;
+const formatPercent = (value: number) => `${value.toFixed(2)}%`;
 
-const buildProgressStatus = (value?: number | null) => ((value ?? 0) >= 80 ? 'exception' : 'success');
+/** 使用率，达到 80% 时突出显示。 */
+const usage = (value: number) => (
+  <Space orientation="vertical" size={4} style={{ width: '100%' }}>
+    <div style={{ color: value >= 80 ? '#cf1322' : undefined }}>{formatPercent(value)}</div>
+    <Progress percent={value} status={value >= 80 ? 'exception' : 'success'} size="small" />
+  </Space>
+);
+
+const diskColumns: ColumnsType<ServerSysFile> = [
+  { title: '盘符路径', dataIndex: 'dirName', width: 140 },
+  { title: '文件系统', dataIndex: 'sysTypeName', width: 120, render: displayText },
+  { title: '磁盘类型', dataIndex: 'typeName', width: 140, render: displayText },
+  { title: '总大小', dataIndex: 'total', width: 120 },
+  { title: '可用大小', dataIndex: 'free', width: 120 },
+  { title: '已用大小', dataIndex: 'used', width: 120 },
+  { title: '已用百分比', dataIndex: 'usage', width: 180, render: usage }
+];
 
 export default function ServerPage() {
-  const [server, setServer] = useState<ServerMonitorVO>(createDefaultServer);
+  const [server, setServer] = useState<ServerMonitorVO>(initialServer);
   const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
     const loadServer = async () => {
       modal.loading('正在加载服务监控数据，请稍候！');
-      setErrorMessage('');
       try {
-        const response = await getServer();
-        setServer(normalizeServer(response.data));
+        const { data } = await getServer();
+        if (!Array.isArray(data.sysFiles)) {
+          throw new Error('服务监控响应 sysFiles 必须是数组');
+        }
+        setServer(data);
       } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : '加载服务监控数据失败');
+        setErrorMessage((error as Error).message);
       } finally {
         modal.closeLoading();
       }
@@ -120,33 +82,9 @@ export default function ServerPage() {
     loadServer();
   }, []);
 
-  const diskColumns = useMemo<ColumnsType<ServerSysFile>>(
-    () => [
-      { title: '盘符路径', dataIndex: 'dirName', key: 'dirName', width: 140 },
-      { title: '文件系统', dataIndex: 'sysTypeName', key: 'sysTypeName', width: 120 },
-      { title: '磁盘类型', dataIndex: 'typeName', key: 'typeName', width: 140 },
-      { title: '总大小', dataIndex: 'total', key: 'total', width: 120 },
-      { title: '可用大小', dataIndex: 'free', key: 'free', width: 120 },
-      { title: '已用大小', dataIndex: 'used', key: 'used', width: 120 },
-      {
-        title: '已用百分比',
-        dataIndex: 'usage',
-        key: 'usage',
-        width: 180,
-        render: (value: number) => (
-          <Space orientation="vertical" size={4} style={{ width: '100%' }}>
-            <div style={{ color: value >= 80 ? '#cf1322' : undefined }}>{formatPercent(value)}</div>
-            <Progress percent={value || 0} status={buildProgressStatus(value)} size="small" />
-          </Space>
-        )
-      }
-    ],
-    []
-  );
-
   return (
     <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-      {errorMessage ? <Alert type="error" showIcon message={errorMessage} /> : null}
+      {errorMessage ? <Alert type="error" showIcon title={errorMessage} /> : null}
 
       <Row gutter={[12, 12]}>
         <Col xs={24} xl={12}>
@@ -222,18 +160,8 @@ export default function ServerPage() {
                 </tr>
                 <tr>
                   <td style={labelCellStyle}>使用率</td>
-                  <td style={valueCellStyle}>
-                    <Space orientation="vertical" size={4} style={{ width: '100%' }}>
-                      <div style={{ color: server.mem.usage >= 80 ? '#cf1322' : undefined }}>{formatPercent(server.mem.usage)}</div>
-                      <Progress percent={server.mem.usage || 0} status={buildProgressStatus(server.mem.usage)} size="small" />
-                    </Space>
-                  </td>
-                  <td style={valueCellStyle}>
-                    <Space orientation="vertical" size={4} style={{ width: '100%' }}>
-                      <div style={{ color: server.jvm.usage >= 80 ? '#cf1322' : undefined }}>{formatPercent(server.jvm.usage)}</div>
-                      <Progress percent={server.jvm.usage || 0} status={buildProgressStatus(server.jvm.usage)} size="small" />
-                    </Space>
-                  </td>
+                  <td style={valueCellStyle}>{usage(server.mem.usage)}</td>
+                  <td style={valueCellStyle}>{usage(server.jvm.usage)}</td>
                 </tr>
               </tbody>
             </table>
@@ -303,7 +231,7 @@ export default function ServerPage() {
             }
           >
             <Table<ServerSysFile>
-              rowKey={(record) => `${record.dirName}-${record.typeName}`}
+              rowKey="dirName"
               columns={diskColumns}
               dataSource={server.sysFiles}
               pagination={false}

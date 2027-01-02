@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { DeleteOutlined, DownloadOutlined, EyeOutlined, ReloadOutlined, SearchOutlined, WarningOutlined } from '@ant-design/icons';
-import { Button, Card, Col, DatePicker, Form, Input, Row, Select, Space, Table, Tooltip } from 'antd';
+import { Button, Card, Col, Form, Input, Row, Select, Space, Table, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import type { SorterResult, SortOrder } from 'antd/es/table/interface';
-import type { Dayjs } from 'dayjs';
 import useDictOptions from '@/hooks/useDictOptions';
 import { cleanOperLog, delOperLog, list } from '@/api/monitor/operLog';
 import type { OperLogQuery, OperLogVO } from '@/api/monitor/operLog/types';
 import DictTag from '@/components/DictTag';
+import DateRangePicker, { type DateRange } from '@/components/DateRangePicker';
 import Pagination from '@/components/Pagination';
 import RightToolbar from '@/components/RightToolbar';
 import OperInfoDialog from '@/pages/monitor/operLog/oper-info-dialog';
@@ -15,6 +14,7 @@ import modal from '@/utils/modal';
 import auth from '@/utils/permission';
 import { addDateRange } from '@/utils/scaffold';
 import { download } from '@/utils/request';
+import { sortableBy, sortedBy } from '@/utils/table-sort';
 
 const initialQuery: OperLogQuery = {
   pageNum: 1,
@@ -28,48 +28,25 @@ const initialQuery: OperLogQuery = {
   isAsc: 'descending'
 };
 
-const defaultSortColumn = 'operTime';
-
-const toBackendSortOrder = (order?: SortOrder) => {
-  if (order === 'ascend') {
-    return 'ascending';
-  }
-  if (order === 'descend') {
-    return 'descending';
-  }
-  return undefined;
-};
-
-const toAntSortOrder = (value?: string): SortOrder | undefined => {
-  if (value === 'ascending') {
-    return 'ascend';
-  }
-  if (value === 'descending') {
-    return 'descend';
-  }
-  return undefined;
-};
-
-const formatRange = (range: [Dayjs, Dayjs] | null) => (range ? [range[0].format('YYYY-MM-DD HH:mm:ss'), range[1].format('YYYY-MM-DD HH:mm:ss')] : []);
-
 export default function OperLogPage() {
   const [query, setQuery] = useState<OperLogQuery>(initialQuery);
-  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>(null);
+  const [dateRange, setDateRange] = useState<DateRange>(null);
   const [loading, setLoading] = useState(false);
   const [showSearch, setShowSearch] = useState(true);
   const [listData, setListData] = useState<OperLogVO[]>([]);
   const [total, setTotal] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Array<string | number>>([]);
   const [detailOpen, setDetailOpen] = useState(false);
-  const [activeRecord, setActiveRecord] = useState<OperLogVO | null>(null);
+  const [activeRecord, setActiveRecord] = useState<OperLogVO>();
   const dict = useDictOptions('sys_oper_type', 'sys_common_status');
 
-  const loadList = useCallback(async (nextQuery: OperLogQuery, nextRange: [Dayjs, Dayjs] | null) => {
+  const loadList = useCallback(async (nextQuery: OperLogQuery, nextRange: DateRange) => {
     setLoading(true);
     try {
-      const response = await list(addDateRange({ ...nextQuery }, formatRange(nextRange)));
+      const response = await list(addDateRange(nextQuery, nextRange));
       setListData(response.rows);
       setTotal(response.total);
+      setSelectedIds([]);
     } finally {
       setLoading(false);
     }
@@ -95,7 +72,7 @@ export default function OperLogPage() {
       title: '操作类型',
       dataIndex: 'businessType',
       align: 'center',
-      render: (value: number) => <DictTag options={dict.sys_oper_type || []} value={String(value)} />
+      render: (value: number) => <DictTag options={dict.sys_oper_type} value={String(value)} />
     },
     {
       title: '操作人员',
@@ -103,9 +80,7 @@ export default function OperLogPage() {
       width: 110,
       align: 'center',
       ellipsis: true,
-      sorter: true,
-      sortDirections: ['descend', 'ascend'],
-      sortOrder: query.orderByColumn === 'operName' ? toAntSortOrder(query.isAsc) : undefined
+      ...sortableBy('operName', query)
     },
     {
       title: '部门',
@@ -123,25 +98,21 @@ export default function OperLogPage() {
       title: '操作状态',
       dataIndex: 'status',
       align: 'center',
-      render: (value: number) => <DictTag options={dict.sys_common_status || []} value={String(value)} />
+      render: (value: number) => <DictTag options={dict.sys_common_status} value={String(value)} />
     },
     {
       title: '操作日期',
       dataIndex: 'operTime',
       width: 180,
       align: 'center',
-      sorter: true,
-      sortDirections: ['descend', 'ascend'],
-      sortOrder: query.orderByColumn === 'operTime' ? toAntSortOrder(query.isAsc) : undefined
+      ...sortableBy('operTime', query)
     },
     {
       title: '消耗时间',
       dataIndex: 'costTime',
       width: 110,
       align: 'center',
-      sorter: true,
-      sortDirections: ['descend', 'ascend'],
-      sortOrder: query.orderByColumn === 'costTime' ? toAntSortOrder(query.isAsc) : undefined,
+      ...sortableBy('costTime', query),
       render: (value: number) => `${value}毫秒`
     },
     {
@@ -225,7 +196,7 @@ export default function OperLogPage() {
                     style={{ width: '100%' }}
                     placeholder="操作类型"
                     value={query.businessType || undefined}
-                    options={(dict.sys_oper_type || []).map((item) => ({ label: item.label, value: item.value }))}
+                    options={dict.sys_oper_type.map((item) => ({ label: item.label, value: item.value }))}
                     onChange={(value) => setQuery((prev) => ({ ...prev, businessType: value || '' }))}
                   />
                 </Form.Item>
@@ -237,20 +208,14 @@ export default function OperLogPage() {
                     style={{ width: '100%' }}
                     placeholder="操作状态"
                     value={query.status || undefined}
-                    options={(dict.sys_common_status || []).map((item) => ({ label: item.label, value: item.value }))}
+                    options={dict.sys_common_status.map((item) => ({ label: item.label, value: item.value }))}
                     onChange={(value) => setQuery((prev) => ({ ...prev, status: value || '' }))}
                   />
                 </Form.Item>
               </Col>
               <Col xs={24} md={12} xl={6}>
                 <Form.Item label="操作时间" style={{ width: '100%', marginBottom: 12 }}>
-                  <DatePicker.RangePicker
-                    showTime
-                    placeholder={['开始日期', '结束日期']}
-                    style={{ width: '100%' }}
-                    value={dateRange}
-                    onChange={(value) => setDateRange((value as [Dayjs, Dayjs]) || null)}
-                  />
+                  <DateRangePicker value={dateRange} onChange={setDateRange} />
                 </Form.Item>
               </Col>
               <Col xs={24}>
@@ -270,14 +235,9 @@ export default function OperLogPage() {
                     <Button
                       icon={<ReloadOutlined />}
                       onClick={() => {
-                        const resetQuery = {
-                          ...initialQuery,
-                          orderByColumn: defaultSortColumn,
-                          isAsc: 'descending'
-                        };
-                        setQuery(resetQuery);
+                        setQuery(initialQuery);
                         setDateRange(null);
-                        loadList(resetQuery, null);
+                        loadList(initialQuery, null);
                       }}
                     >
                       重置
@@ -305,7 +265,6 @@ export default function OperLogPage() {
                   }
                   await delOperLog(selectedIds);
                   modal.msgSuccess('删除成功');
-                  setSelectedIds([]);
                   loadList(query, dateRange);
                 }}
               >
@@ -333,7 +292,7 @@ export default function OperLogPage() {
               <Button
                 className="btn-plain-warning"
                 icon={<DownloadOutlined />}
-                onClick={() => download('/monitor/operLog/export', addDateRange({ ...query }, formatRange(dateRange)), `operLog_${Date.now()}.xlsx`)}
+                onClick={() => download('/monitor/operLog/export', addDateRange(query, dateRange), `operLog_${Date.now()}.xlsx`)}
               >
                 导出
               </Button>
@@ -352,15 +311,7 @@ export default function OperLogPage() {
           dataSource={listData}
           pagination={false}
           onChange={(_, __, sorter) => {
-            const currentSorter = (Array.isArray(sorter) ? sorter[0] : sorter) as SorterResult<OperLogVO> | undefined;
-            const nextOrderByColumn = currentSorter?.field ? String(currentSorter.field) : defaultSortColumn;
-            const nextIsAsc = toBackendSortOrder(currentSorter?.order) || 'descending';
-            const next = {
-              ...query,
-              pageNum: 1,
-              orderByColumn: nextOrderByColumn,
-              isAsc: nextIsAsc
-            };
+            const next = { ...query, ...sortedBy(sorter) };
             setQuery(next);
             loadList(next, dateRange);
           }}

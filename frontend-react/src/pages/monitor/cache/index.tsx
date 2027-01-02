@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DashboardOutlined, FundOutlined, PieChartOutlined } from '@ant-design/icons';
 import { Card, Col, Row, Space } from 'antd';
 import { getCache } from '@/api/monitor/cache';
@@ -6,16 +6,99 @@ import type { CacheVO } from '@/api/monitor/cache/types';
 import echarts from '@/utils/echarts';
 import modal from '@/utils/modal';
 
-const defaultCache: CacheVO = {
-  commandStats: [],
-  dbSize: 0,
-  info: {}
+type Chart = ReturnType<typeof echarts.init>;
+
+/** 在返回的元素中显示图表，并随它的大小调整。 */
+const useChart = (option?: Parameters<Chart['setOption']>[0]) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!option) return;
+    const element = ref.current!;
+    let chart: Chart | undefined;
+    // 在后台标签页中打开时元素没有大小，等到显示后再画
+    const observer = new ResizeObserver(() => {
+      if (!element.clientWidth) return;
+      if (chart) {
+        chart.resize();
+      } else {
+        chart = echarts.init(element, 'macarons');
+        chart.setOption(option);
+      }
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      chart?.dispose();
+    };
+  }, [option]);
+  return ref;
 };
 
+const commandOption = ({ commandStats }: CacheVO) => ({
+  tooltip: {
+    trigger: 'item',
+    formatter: '{a} <br/>{b} : {c} ({d}%)'
+  },
+  series: [
+    {
+      name: '命令',
+      type: 'pie',
+      roseType: 'radius',
+      radius: [15, 95],
+      center: ['50%', '38%'],
+      data: commandStats,
+      animationEasing: 'cubicInOut',
+      animationDuration: 1000
+    }
+  ]
+});
+
+const memoryOption = ({ info }: CacheVO) => ({
+  tooltip: {
+    formatter: `{b} <br/>{a} : ${info.used_memory_human}`
+  },
+  series: [
+    {
+      name: '峰值',
+      type: 'gauge',
+      min: 0,
+      max: 1000,
+      detail: {
+        formatter: info.used_memory_human
+      },
+      data: [{ value: Number.parseFloat(info.used_memory_human), name: '内存消耗' }]
+    }
+  ]
+});
+
+/** 云服务商提供的 Redis 可能缺少部分信息，缺少时显示“-”。 */
+const shown = (value: string | undefined, format = (text: string) => text) => (value === undefined ? '-' : format(value));
+
+const describe = ({ info, dbSize }: CacheVO) => [
+  [
+    ['Redis版本', shown(info.redis_version)],
+    ['运行模式', shown(info.redis_mode, (mode) => (mode === 'standalone' ? '单机' : '集群'))],
+    ['端口', shown(info.tcp_port)],
+    ['客户端数', shown(info.connected_clients)]
+  ],
+  [
+    ['运行时间(天)', shown(info.uptime_in_days)],
+    ['使用内存', shown(info.used_memory_human)],
+    ['使用CPU', shown(info.used_cpu_user_children, (seconds) => Number.parseFloat(seconds).toFixed(2))],
+    ['内存配置', shown(info.maxmemory_human)]
+  ],
+  [
+    ['AOF是否开启', shown(info.aof_enabled, (enabled) => (enabled === '0' ? '否' : '是'))],
+    ['RDB是否成功', shown(info.rdb_last_bgsave_status)],
+    ['Key数量', dbSize],
+    ['网络入口/出口', `${shown(info.instantaneous_input_kbps)}kps/${shown(info.instantaneous_output_kbps)}kps`]
+  ]
+];
+
 export default function CachePage() {
-  const [cache, setCache] = useState<CacheVO>(defaultCache);
-  const commandChartRef = useRef<HTMLDivElement | null>(null);
-  const memoryChartRef = useRef<HTMLDivElement | null>(null);
+  const [cache, setCache] = useState<CacheVO>();
+  const commandRef = useChart(useMemo(() => cache && commandOption(cache), [cache]));
+  const memoryRef = useChart(useMemo(() => cache && memoryOption(cache), [cache]));
 
   useEffect(() => {
     const loadCache = async () => {
@@ -30,140 +113,6 @@ export default function CachePage() {
 
     loadCache();
   }, []);
-
-  useEffect(() => {
-    const commandChartElement = commandChartRef.current;
-    const memoryChartElement = memoryChartRef.current;
-
-    if (!commandChartElement || !memoryChartElement || (!cache.commandStats.length && !cache.info.used_memory_human)) {
-      return undefined;
-    }
-
-    let commandChartInstance: ReturnType<typeof echarts.init> | undefined;
-    let memoryChartInstance: ReturnType<typeof echarts.init> | undefined;
-    let lastCommandChartSize = { width: 0, height: 0 };
-    let lastMemoryChartSize = { width: 0, height: 0 };
-    const memoryLabel = cache.info.used_memory_human || '0';
-
-    const handleResize = () => {
-      commandChartInstance?.resize();
-      memoryChartInstance?.resize();
-    };
-
-    const readChartSizes = () => ({
-      command: {
-        width: commandChartElement.clientWidth,
-        height: commandChartElement.clientHeight
-      },
-      memory: {
-        width: memoryChartElement.clientWidth,
-        height: memoryChartElement.clientHeight
-      }
-    });
-
-    const hasValidChartSize = (size: { width: number; height: number }) => size.width > 0 && size.height > 0;
-
-    const initializeCharts = () => {
-      const chartSizes = readChartSizes();
-      if (!hasValidChartSize(chartSizes.command) || !hasValidChartSize(chartSizes.memory)) {
-        return;
-      }
-      if (!commandChartInstance) {
-        commandChartInstance = echarts.init(commandChartElement, 'macarons');
-        commandChartInstance.setOption({
-          tooltip: {
-            trigger: 'item',
-            formatter: '{a} <br/>{b} : {c} ({d}%)'
-          },
-          series: [
-            {
-              name: '命令',
-              type: 'pie',
-              roseType: 'radius',
-              radius: [15, 95],
-              center: ['50%', '38%'],
-              data: cache.commandStats,
-              animationEasing: 'cubicInOut',
-              animationDuration: 1000
-            }
-          ]
-        });
-      }
-
-      if (!memoryChartInstance) {
-        memoryChartInstance = echarts.init(memoryChartElement, 'macarons');
-        memoryChartInstance.setOption({
-          tooltip: {
-            formatter: `{b} <br/>{a} : ${memoryLabel}`
-          },
-          series: [
-            {
-              name: '峰值',
-              type: 'gauge',
-              min: 0,
-              max: 1000,
-              detail: {
-                formatter: memoryLabel
-              },
-              data: [
-                {
-                  value: Number.parseFloat(memoryLabel) || 0,
-                  name: '内存消耗'
-                }
-              ]
-            }
-          ]
-        });
-      }
-
-      lastCommandChartSize = chartSizes.command;
-      lastMemoryChartSize = chartSizes.memory;
-    };
-
-    const resizeObserver = new ResizeObserver(() => {
-      const chartSizes = readChartSizes();
-      if (!commandChartInstance || !memoryChartInstance) {
-        initializeCharts();
-        return;
-      }
-
-      const commandSizeChanged =
-        chartSizes.command.width !== lastCommandChartSize.width || chartSizes.command.height !== lastCommandChartSize.height;
-      const memorySizeChanged =
-        chartSizes.memory.width !== lastMemoryChartSize.width || chartSizes.memory.height !== lastMemoryChartSize.height;
-
-      lastCommandChartSize = chartSizes.command;
-      lastMemoryChartSize = chartSizes.memory;
-
-      if (!hasValidChartSize(chartSizes.command) || !hasValidChartSize(chartSizes.memory)) {
-        return;
-      }
-
-      if (commandSizeChanged || memorySizeChanged) {
-        handleResize();
-      }
-    });
-
-    resizeObserver.observe(commandChartElement);
-    resizeObserver.observe(memoryChartElement);
-    initializeCharts();
-
-    return () => {
-      resizeObserver.disconnect();
-      commandChartInstance?.dispose();
-      memoryChartInstance?.dispose();
-    };
-  }, [cache.commandStats, cache.info.used_memory_human]);
-
-  const cpuUsage =
-    cache.info.used_cpu_user_children !== undefined ? Number.parseFloat(cache.info.used_cpu_user_children).toFixed(2) : '-';
-  const redisMode = cache.info.redis_mode === undefined ? '-' : cache.info.redis_mode === 'standalone' ? '单机' : '集群';
-  const aofEnabled =
-    cache.info.aof_enabled === undefined ? '-' : cache.info.aof_enabled === '0' ? '否' : '是';
-  const networkIO =
-    cache.info.instantaneous_input_kbps !== undefined && cache.info.instantaneous_output_kbps !== undefined
-      ? `${cache.info.instantaneous_input_kbps}kps/${cache.info.instantaneous_output_kbps}kps`
-      : '-';
 
   return (
     <div className="cache-monitor-page">
@@ -181,36 +130,17 @@ export default function CachePage() {
             <div className="cache-basic-table">
               <table>
                 <tbody>
-                  <tr>
-                    <td className="label">Redis版本</td>
-                    <td>{cache.info.redis_version || '-'}</td>
-                    <td className="label">运行模式</td>
-                    <td>{redisMode}</td>
-                    <td className="label">端口</td>
-                    <td>{cache.info.tcp_port || '-'}</td>
-                    <td className="label">客户端数</td>
-                    <td>{cache.info.connected_clients || '-'}</td>
-                  </tr>
-                  <tr>
-                    <td className="label">运行时间(天)</td>
-                    <td>{cache.info.uptime_in_days || '-'}</td>
-                    <td className="label">使用内存</td>
-                    <td>{cache.info.used_memory_human || '-'}</td>
-                    <td className="label">使用CPU</td>
-                    <td>{cpuUsage}</td>
-                    <td className="label">内存配置</td>
-                    <td>{cache.info.maxmemory_human || '-'}</td>
-                  </tr>
-                  <tr>
-                    <td className="label">AOF是否开启</td>
-                    <td>{aofEnabled}</td>
-                    <td className="label">RDB是否成功</td>
-                    <td>{cache.info.rdb_last_bgsave_status || '-'}</td>
-                    <td className="label">Key数量</td>
-                    <td>{cache.dbSize}</td>
-                    <td className="label">网络入口/出口</td>
-                    <td>{networkIO}</td>
-                  </tr>
+                  {cache &&
+                    describe(cache).map((cells, index) => (
+                      <tr key={index}>
+                        {cells.flatMap(([label, value]) => [
+                          <td key={label} className="label">
+                            {label}
+                          </td>,
+                          <td key={`${label}-value`}>{value}</td>
+                        ])}
+                      </tr>
+                    ))}
                 </tbody>
               </table>
             </div>
@@ -227,7 +157,7 @@ export default function CachePage() {
               </Space>
             }
           >
-            <div ref={commandChartRef} data-testid="cache-command-chart" style={{ height: 420 }} />
+            <div ref={commandRef} style={{ height: 420 }} />
           </Card>
         </Col>
 
@@ -241,7 +171,7 @@ export default function CachePage() {
               </Space>
             }
           >
-            <div ref={memoryChartRef} data-testid="cache-memory-chart" style={{ height: 420 }} />
+            <div ref={memoryRef} style={{ height: 420 }} />
           </Card>
         </Col>
       </Row>

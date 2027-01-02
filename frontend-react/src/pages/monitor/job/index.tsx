@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { DeleteOutlined, DownloadOutlined, EditOutlined, PlayCircleOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
-import { Button, Card, Col, Form, Input, Radio, Row, Select, Space, Switch, Table } from 'antd';
+import { Button, Card, Col, Form, Input, Radio, Row, Select, Space, Switch, Table, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import useDictOptions from '@/hooks/useDictOptions';
 import { addJob, changeJobStatus, delJob, getJob, listJob, listJobHandlerKeys, runJob, updateJob } from '@/api/monitor/job';
@@ -12,6 +12,7 @@ import CrudModal from '@/components/CrudModal';
 import auth from '@/utils/permission';
 import modal from '@/utils/modal';
 import { download } from '@/utils/request';
+import { maxLength } from '@/utils/validate';
 
 const initialQuery: JobQuery = {
   pageNum: 1,
@@ -55,32 +56,15 @@ export default function JobPage() {
       const response = await listJob(nextQuery);
       setList(response.rows);
       setTotal(response.total);
+      setSelectedIds([]);
     } finally {
       setLoading(false);
     }
   }, []);
 
-  const loadHandlerOptions = useCallback(async () => {
-    try {
-      const response = await listJobHandlerKeys();
-      if (!Array.isArray(response.data)) {
-        throw new Error('任务处理器响应 data 必须是数组');
-      }
-      const nextOptions = response.data;
-      setHandlerOptions(nextOptions);
-      const currentKey = form.getFieldValue('handlerKey');
-      if (!currentKey && nextOptions.length > 0) {
-        form.setFieldValue('handlerKey', nextOptions[0]);
-      }
-    } catch (error) {
-      modal.msgError(error instanceof Error ? error.message : '任务处理器加载失败');
-    }
-  }, [form]);
-
   useEffect(() => {
     loadList(initialQuery);
-    loadHandlerOptions();
-  }, [loadList, loadHandlerOptions]);
+  }, [loadList]);
 
   const handleStatusToggle = async (record: JobVO, checked: boolean) => {
     const nextStatus = checked ? '0' : '1';
@@ -101,7 +85,7 @@ export default function JobPage() {
       title: '任务分组',
       dataIndex: 'jobGroup',
       align: 'center',
-      render: (value: string) => <DictTag options={dict.sys_job_group || []} value={value} />
+      render: (value: string) => <DictTag options={dict.sys_job_group} value={value} />
     },
     { title: '处理器', dataIndex: 'handlerKey', align: 'center' },
     { title: 'Cron表达式', dataIndex: 'cronExpression', align: 'center' },
@@ -109,13 +93,13 @@ export default function JobPage() {
       title: '错过策略',
       dataIndex: 'misfirePolicy',
       align: 'center',
-      render: (value: string) => <DictTag options={dict.sys_job_misfire_policy || []} value={value} />
+      render: (value: string) => <DictTag options={dict.sys_job_misfire_policy} value={value} />
     },
     {
       title: '并发策略',
       dataIndex: 'concurrent',
       align: 'center',
-      render: (value: string) => <DictTag options={dict.sys_job_concurrent || []} value={value} />
+      render: (value: string) => <DictTag options={dict.sys_job_concurrent} value={value} />
     },
     {
       title: '任务状态',
@@ -137,19 +121,25 @@ export default function JobPage() {
       render: (_, record) => (
         <Space size={4}>
           {auth.hasPermiOr(['monitor:job:run']) && (
-            <Button
-              className="table-action-link"
-              type="link"
-              icon={<PlayCircleOutlined />}
-              disabled={record.status !== '0'}
-              onClick={() => handleRun(record.jobId, record.jobName)}
-            />
+            <Tooltip title="执行一次">
+              <Button
+                className="table-action-link"
+                type="link"
+                icon={<PlayCircleOutlined />}
+                disabled={record.status !== '0'}
+                onClick={() => handleRun(record.jobId, record.jobName)}
+              />
+            </Tooltip>
           )}
           {auth.hasPermiOr(['monitor:job:edit']) && (
-            <Button className="table-action-link" type="link" icon={<EditOutlined />} onClick={() => handleEdit(record.jobId)} />
+            <Tooltip title="修改">
+              <Button className="table-action-link" type="link" icon={<EditOutlined />} onClick={() => handleEdit(record.jobId)} />
+            </Tooltip>
           )}
           {auth.hasPermiOr(['monitor:job:remove']) && (
-            <Button className="table-action-link" type="link" icon={<DeleteOutlined />} onClick={() => handleDelete(record.jobId)} />
+            <Tooltip title="删除">
+              <Button className="table-action-link" type="link" icon={<DeleteOutlined />} onClick={() => handleDelete(record.jobId)} />
+            </Tooltip>
           )}
         </Space>
       )
@@ -167,38 +157,31 @@ export default function JobPage() {
     loadList(initialQuery);
   };
 
-  const handleAdd = () => {
-    const nextForm = {
-      ...initialForm,
-      handlerKey: handlerOptions[0] || ''
-    };
-    form.setFieldsValue(nextForm);
+  // 打开表单时才读取处理器，只能查看任务的用户没有读取权限
+  const openForm = async (job?: JobVO) => {
+    const { data: handlers } = await listJobHandlerKeys();
+    if (!Array.isArray(handlers)) {
+      modal.msgError('任务处理器响应 data 必须是数组');
+      return;
+    }
+    setHandlerOptions(handlers);
+    form.resetFields();
+    form.setFieldsValue({ handlerKey: handlers[0], ...job });
     setDialogOpen(true);
   };
 
-  const handleEdit = async (jobId?: string | number) => {
-    if (!jobId) {
-      return;
-    }
+  const handleEdit = async (jobId: string | number) => {
     const response = await getJob(jobId);
-    form.setFieldsValue({ ...initialForm, ...response.data });
-    setDialogOpen(true);
+    await openForm(response.data);
   };
 
-  const handleDelete = async (jobId?: string | number | Array<string | number>) => {
-    const target = jobId || selectedIds;
-    if (!target || (Array.isArray(target) && target.length === 0)) {
-      modal.msgWarning('请选择要删除的任务');
-      return;
-    }
-    const display = Array.isArray(target) ? target.join(',') : target;
-    const confirmed = await modal.confirm(`是否确认删除任务编号为 "${display}" 的数据项？`);
+  const handleDelete = async (target: string | number | Array<string | number>) => {
+    const confirmed = await modal.confirm(`是否确认删除任务编号为 "${target}" 的数据项？`);
     if (!confirmed) {
       return;
     }
     await delJob(target);
     modal.msgSuccess('删除成功');
-    setSelectedIds([]);
     loadList(query);
   };
 
@@ -252,7 +235,7 @@ export default function JobPage() {
                     placeholder="任务分组"
                     style={{ width: '100%' }}
                     value={query.jobGroup || undefined}
-                    options={(dict.sys_job_group || []).map((item) => ({ label: item.label, value: item.value }))}
+                    options={dict.sys_job_group.map((item) => ({ label: item.label, value: item.value }))}
                     onChange={(value) => setQuery((prev) => ({ ...prev, jobGroup: value || '' }))}
                   />
                 </Form.Item>
@@ -264,7 +247,7 @@ export default function JobPage() {
                     placeholder="任务状态"
                     style={{ width: '100%' }}
                     value={query.status || undefined}
-                    options={(dict.sys_job_status || []).map((item) => ({ label: item.label, value: item.value }))}
+                    options={dict.sys_job_status.map((item) => ({ label: item.label, value: item.value }))}
                     onChange={(value) => setQuery((prev) => ({ ...prev, status: value || '' }))}
                   />
                 </Form.Item>
@@ -290,7 +273,7 @@ export default function JobPage() {
         <div className="table-toolbar">
           <Space wrap className="toolbar-buttons">
             {auth.hasPermiOr(['monitor:job:add']) && (
-              <Button className="btn-plain-primary" icon={<PlusOutlined />} onClick={handleAdd}>
+              <Button className="btn-plain-primary" icon={<PlusOutlined />} onClick={() => openForm()}>
                 新增
               </Button>
             )}
@@ -305,7 +288,12 @@ export default function JobPage() {
               </Button>
             )}
             {auth.hasPermiOr(['monitor:job:remove']) && (
-              <Button className="btn-plain-danger" icon={<DeleteOutlined />} onClick={() => handleDelete()} disabled={selectedIds.length === 0}>
+              <Button
+                className="btn-plain-danger"
+                icon={<DeleteOutlined />}
+                onClick={() => handleDelete(selectedIds)}
+                disabled={selectedIds.length === 0}
+              >
                 删除
               </Button>
             )}
@@ -357,11 +345,11 @@ export default function JobPage() {
           <Form.Item name="jobId" hidden>
             <Input />
           </Form.Item>
-          <Form.Item label="任务名称" name="jobName" rules={[{ required: true, message: '任务名称不能为空' }]}>
+          <Form.Item label="任务名称" name="jobName" rules={[{ required: true, message: '任务名称不能为空' }, maxLength('任务名称', 128)]}>
             <Input />
           </Form.Item>
           <Form.Item label="任务分组" name="jobGroup" rules={[{ required: true, message: '任务分组不能为空' }]}>
-            <Select options={(dict.sys_job_group || []).map((item) => ({ label: item.label, value: item.value }))} />
+            <Select options={dict.sys_job_group.map((item) => ({ label: item.label, value: item.value }))} />
           </Form.Item>
           <Form.Item label="处理器标识" name="handlerKey" rules={[{ required: true, message: '处理器标识不能为空' }]}>
             <Select options={handlerOptions.map((item) => ({ label: item, value: item }))} />
@@ -369,19 +357,23 @@ export default function JobPage() {
           <Form.Item label="处理器参数" name="handlerParams" rules={[{ required: true, message: '处理器参数不能为空' }]}>
             <Input.TextArea rows={4} />
           </Form.Item>
-          <Form.Item label="Cron表达式" name="cronExpression" rules={[{ required: true, message: 'Cron表达式不能为空' }]}>
+          <Form.Item
+            label="Cron表达式"
+            name="cronExpression"
+            rules={[{ required: true, message: 'Cron表达式不能为空' }, maxLength('Cron表达式', 255)]}
+          >
             <Input />
           </Form.Item>
           <Form.Item label="错过策略" name="misfirePolicy" rules={[{ required: true, message: '错过策略不能为空' }]}>
-            <Radio.Group options={(dict.sys_job_misfire_policy || []).map((item) => ({ label: item.label, value: item.value }))} />
+            <Radio.Group options={dict.sys_job_misfire_policy.map((item) => ({ label: item.label, value: item.value }))} />
           </Form.Item>
           <Form.Item label="并发策略" name="concurrent" rules={[{ required: true, message: '并发策略不能为空' }]}>
-            <Radio.Group options={(dict.sys_job_concurrent || []).map((item) => ({ label: item.label, value: item.value }))} />
+            <Radio.Group options={dict.sys_job_concurrent.map((item) => ({ label: item.label, value: item.value }))} />
           </Form.Item>
           <Form.Item label="任务状态" name="status" rules={[{ required: true, message: '任务状态不能为空' }]}>
-            <Radio.Group options={(dict.sys_job_status || []).map((item) => ({ label: item.label, value: item.value }))} />
+            <Radio.Group options={dict.sys_job_status.map((item) => ({ label: item.label, value: item.value }))} />
           </Form.Item>
-          <Form.Item label="备注" name="remark">
+          <Form.Item label="备注" name="remark" rules={[maxLength('备注', 500)]}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>

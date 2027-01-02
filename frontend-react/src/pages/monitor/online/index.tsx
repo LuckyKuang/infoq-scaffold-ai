@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, Col, Form, Input, Row, Space, Table, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { DeleteOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
@@ -11,12 +11,6 @@ import modal from '@/utils/modal';
 import auth from '@/utils/permission';
 import { parseTime } from '@/utils/scaffold';
 
-type OnlineRow = OnlineVO & {
-  _rowKey: string;
-  clientKey?: string;
-  deviceType?: string;
-};
-
 const initialQuery: OnlineQuery = {
   pageNum: 1,
   pageSize: 10,
@@ -27,136 +21,120 @@ const initialQuery: OnlineQuery = {
 export default function OnlinePage() {
   const [query, setQuery] = useState<OnlineQuery>(initialQuery);
   const [loading, setLoading] = useState(false);
-  const [listData, setListData] = useState<OnlineRow[]>([]);
-  const [total, setTotal] = useState(0);
+  const [users, setUsers] = useState<OnlineVO[]>([]);
+  // 接口一次返回全部在线用户，在页面上分页
+  const start = (query.pageNum - 1) * query.pageSize;
   const dict = useDictOptions('sys_device_type');
 
-  const loadList = useCallback(
-    async (nextQuery: OnlineQuery) => {
-      setLoading(true);
-      try {
-        const response = await list(nextQuery);
-        setListData(
-          response.rows.map((row, index) => {
-            const fallbackKeyBase =
-              [row.userName, row.ipaddr, row.loginTime].filter((item) => item !== undefined && item !== null && item !== '').join('-') ||
-              'online-row';
-            return {
-              ...row,
-              _rowKey: row.tokenId || `${fallbackKeyBase}-${index}`
-            };
-          })
-        );
-        setTotal(response.total);
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
-  );
+  const loadList = useCallback(async (nextQuery: OnlineQuery) => {
+    setLoading(true);
+    try {
+      const response = await list(nextQuery);
+      setUsers(response.rows);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     loadList(initialQuery);
   }, [loadList]);
 
-  const columns = useMemo<ColumnsType<OnlineRow>>(
-    () => [
-      {
-        title: '序号',
-        key: 'index',
-        width: 50,
-        align: 'center',
-        render: (_, __, index) => (query.pageNum - 1) * query.pageSize + index + 1
-      },
-      {
-        title: '会话编号',
-        dataIndex: 'tokenId',
-        align: 'center',
-        ellipsis: true
-      },
-      {
-        title: '登录名称',
-        dataIndex: 'userName',
-        align: 'center',
-        ellipsis: true
-      },
-      {
-        title: '客户端',
-        dataIndex: 'clientKey',
-        align: 'center',
-        ellipsis: true
-      },
-      {
-        title: '设备类型',
-        dataIndex: 'deviceType',
-        align: 'center',
-        render: (value: string) => <DictTag options={dict.sys_device_type || []} value={value} />
-      },
-      {
-        title: '所属部门',
-        dataIndex: 'deptName',
-        align: 'center',
-        ellipsis: true
-      },
-      {
-        title: '主机',
-        dataIndex: 'ipaddr',
-        align: 'center',
-        ellipsis: true
-      },
-      {
-        title: '登录地点',
-        dataIndex: 'loginLocation',
-        align: 'center',
-        ellipsis: true
-      },
-      {
-        title: '操作系统',
-        dataIndex: 'os',
-        align: 'center',
-        ellipsis: true
-      },
-      {
-        title: '浏览器',
-        dataIndex: 'browser',
-        align: 'center',
-        ellipsis: true
-      },
-      {
-        title: '登录时间',
-        dataIndex: 'loginTime',
-        align: 'center',
-        width: 180,
-        render: (value: string | number) => parseTime(value)
-      },
-      {
-        title: '操作',
-        key: 'action',
-        width: 80,
-        align: 'center',
-        render: (_, record) =>
-          auth.hasPermiOr(['monitor:online:forceLogout']) ? (
-            <Tooltip title="强退">
-              <Button
-                className="table-action-link"
-                type="link"
-                icon={<DeleteOutlined />}
-                onClick={async () => {
-                  const confirmed = await modal.confirm(`是否确认强退名称为 "${record.userName}" 的用户？`);
-                  if (!confirmed) {
-                    return;
-                  }
-                  await forceLogout(record.tokenId);
-                  modal.msgSuccess('删除成功');
-                  loadList(query);
-                }}
-              />
-            </Tooltip>
-          ) : null
-      }
-    ],
-    [dict.sys_device_type, loadList, query]
-  );
+  const columns: ColumnsType<OnlineVO> = [
+    {
+      title: '序号',
+      key: 'index',
+      width: 50,
+      align: 'center',
+      render: (_, __, index) => start + index + 1
+    },
+    {
+      title: '会话编号',
+      dataIndex: 'tokenId',
+      align: 'center',
+      ellipsis: true
+    },
+    {
+      title: '登录名称',
+      dataIndex: 'userName',
+      align: 'center',
+      ellipsis: true
+    },
+    {
+      title: '客户端',
+      dataIndex: 'clientKey',
+      align: 'center',
+      ellipsis: true
+    },
+    {
+      title: '设备类型',
+      dataIndex: 'deviceType',
+      align: 'center',
+      render: (value: string) => <DictTag options={dict.sys_device_type} value={value} />
+    },
+    {
+      title: '所属部门',
+      dataIndex: 'deptName',
+      align: 'center',
+      ellipsis: true
+    },
+    {
+      title: '主机',
+      dataIndex: 'ipaddr',
+      align: 'center',
+      ellipsis: true
+    },
+    {
+      title: '登录地点',
+      dataIndex: 'loginLocation',
+      align: 'center',
+      ellipsis: true
+    },
+    {
+      title: '操作系统',
+      dataIndex: 'os',
+      align: 'center',
+      ellipsis: true
+    },
+    {
+      title: '浏览器',
+      dataIndex: 'browser',
+      align: 'center',
+      ellipsis: true
+    },
+    {
+      title: '登录时间',
+      dataIndex: 'loginTime',
+      align: 'center',
+      width: 180,
+      render: (value: string | number) => parseTime(value)
+    },
+    {
+      title: '操作',
+      key: 'action',
+      width: 80,
+      align: 'center',
+      render: (_, record) =>
+        auth.hasPermiOr(['monitor:online:forceLogout']) ? (
+          <Tooltip title="强退">
+            <Button
+              className="table-action-link"
+              type="link"
+              icon={<DeleteOutlined />}
+              onClick={async () => {
+                const confirmed = await modal.confirm(`是否确认强退名称为 "${record.userName}" 的用户？`);
+                if (!confirmed) {
+                  return;
+                }
+                await forceLogout(record.tokenId);
+                modal.msgSuccess('强退成功');
+                loadList(query);
+              }}
+            />
+          </Tooltip>
+        ) : null
+    }
+  ];
 
   return (
     <Space orientation="vertical" size={12} style={{ width: '100%' }}>
@@ -224,16 +202,19 @@ export default function OnlinePage() {
       </Card>
 
       <Card>
-        <Table<OnlineRow> rowKey="_rowKey" bordered loading={loading} columns={columns} dataSource={listData} pagination={false} />
+        <Table<OnlineVO>
+          rowKey="tokenId"
+          bordered
+          loading={loading}
+          columns={columns}
+          dataSource={users.slice(start, start + query.pageSize)}
+          pagination={false}
+        />
         <Pagination
-          total={total}
+          total={users.length}
           page={query.pageNum}
           limit={query.pageSize}
-          onPageChange={({ page, limit }) => {
-            const next = { ...query, pageNum: page, pageSize: limit };
-            setQuery(next);
-            loadList(next);
-          }}
+          onPageChange={({ page, limit }) => setQuery((prev) => ({ ...prev, pageNum: page, pageSize: limit }))}
         />
       </Card>
     </Space>

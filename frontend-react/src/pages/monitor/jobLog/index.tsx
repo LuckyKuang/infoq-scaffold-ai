@@ -31,7 +31,7 @@ export default function JobLogPage() {
   const [selectedIds, setSelectedIds] = useState<Array<string | number>>([]);
   const dict = useDictOptions('sys_job_group', 'sys_common_status');
   // 执行中只用于任务日志，不属于通用的成功/失败字典
-  const statusOptions: DictDataOption[] = [...(dict.sys_common_status || []), { label: '执行中', value: '2', elTagType: 'info' }];
+  const statusOptions: DictDataOption[] = [...dict.sys_common_status, { label: '执行中', value: '2', elTagType: 'info' }];
 
   const loadList = useCallback(async (nextQuery: JobLogQuery) => {
     setLoading(true);
@@ -39,6 +39,7 @@ export default function JobLogPage() {
       const response = await listJobLog(nextQuery);
       setList(response.rows);
       setTotal(response.total);
+      setSelectedIds([]);
     } finally {
       setLoading(false);
     }
@@ -55,7 +56,7 @@ export default function JobLogPage() {
       title: '任务分组',
       dataIndex: 'jobGroup',
       align: 'center',
-      render: (value: string) => <DictTag options={dict.sys_job_group || []} value={value} />
+      render: (value: string) => <DictTag options={dict.sys_job_group} value={value} />
     },
     { title: '处理器', dataIndex: 'handlerKey', align: 'center' },
     { title: '触发来源', dataIndex: 'triggerSource', align: 'center' },
@@ -83,20 +84,13 @@ export default function JobLogPage() {
     loadList(initialQuery);
   };
 
-  const handleDelete = async (jobLogId?: string | number | Array<string | number>) => {
-    const target = jobLogId || selectedIds;
-    if (!target || (Array.isArray(target) && target.length === 0)) {
-      modal.msgWarning('请选择要删除的任务日志');
-      return;
-    }
-    const display = Array.isArray(target) ? target.join(',') : target;
-    const confirmed = await modal.confirm(`是否确认删除任务日志编号为 "${display}" 的数据项？`);
+  const handleDelete = async () => {
+    const confirmed = await modal.confirm(`是否确认删除任务日志编号为 "${selectedIds.join(',')}" 的数据项？`);
     if (!confirmed) {
       return;
     }
-    await delJobLog(target);
+    await delJobLog(selectedIds);
     modal.msgSuccess('删除成功');
-    setSelectedIds([]);
     loadList(query);
   };
 
@@ -134,7 +128,7 @@ export default function JobLogPage() {
                     placeholder="任务分组"
                     style={{ width: '100%' }}
                     value={query.jobGroup || undefined}
-                    options={(dict.sys_job_group || []).map((item) => ({ label: item.label, value: item.value }))}
+                    options={dict.sys_job_group.map((item) => ({ label: item.label, value: item.value }))}
                     onChange={(value) => setQuery((prev) => ({ ...prev, jobGroup: value || '' }))}
                   />
                 </Form.Item>
@@ -172,7 +166,7 @@ export default function JobLogPage() {
         <div className="table-toolbar">
           <Space wrap className="toolbar-buttons">
             {auth.hasPermiOr(['monitor:jobLog:remove']) && (
-              <Button className="btn-plain-danger" icon={<DeleteOutlined />} onClick={() => handleDelete()} disabled={selectedIds.length === 0}>
+              <Button className="btn-plain-danger" icon={<DeleteOutlined />} onClick={handleDelete} disabled={selectedIds.length === 0}>
                 删除
               </Button>
             )}

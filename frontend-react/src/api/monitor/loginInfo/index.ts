@@ -20,7 +20,7 @@ export function delLoginInfo(infoId: string | number | Array<string | number>) {
 }
 
 // 解锁用户登录状态
-export function unlockLoginInfo(userName: string | Array<string>) {
+export function unlockLoginInfo(userName: string) {
   return request({
     url: '/monitor/loginInfo/unlock/' + userName,
     method: 'get'

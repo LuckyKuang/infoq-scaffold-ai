@@ -1,6 +1,8 @@
 export interface LoginInfoVO {
   infoId: string | number;
   userName: string;
+  clientKey: string;
+  deviceType: string;
   status: string;
   ipaddr: string;
   loginLocation: string;
