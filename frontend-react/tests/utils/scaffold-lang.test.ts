@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { describe, expect, it } from 'vitest';
 import { getLanguage } from '@/lang';
 import { addDateRange, handleTree, parseTime, selectDictLabel, selectDictLabels } from '@/utils/scaffold';
@@ -23,9 +24,13 @@ describe('utils/scaffold-lang', () => {
   it('formats time and date range', () => {
     expect(parseTime(1700000000000)).toContain('-');
 
-    const data = addDateRange({ name: 'x' }, ['2026-01-01', '2026-01-31']);
-    expect(data.params.beginTime).toBe('2026-01-01');
-    expect(data.params.endTime).toBe('2026-01-31');
+    const range: [dayjs.Dayjs, dayjs.Dayjs] = [dayjs('2026-01-01'), dayjs('2026-01-31 23:59:59')];
+    expect(addDateRange({ name: 'x' }, range)).toEqual({
+      name: 'x',
+      params: { beginTime: '2026-01-01 00:00:00', endTime: '2026-01-31 23:59:59' }
+    });
+    expect(addDateRange({}, range, 'CreateTime').params).toHaveProperty('endCreateTime');
+    expect(addDateRange({}, null).params).toEqual({ beginTime: undefined, endTime: undefined });
   });
 
   it('builds tree structure', () => {

@@ -27,6 +27,9 @@ describe('utils/request', () => {
     localStorage.clear();
     sessionStorage.clear();
     isRelogin.show = false;
+    // 提示不需要真正显示，避免用例结束后仍在渲染
+    for (const notify of ['msgError', 'msgWarning', 'notifyError'] as const) vi.spyOn(modal, notify).mockImplementation(() => undefined as never);
+    vi.spyOn(modal, 'confirm').mockResolvedValue(false);
   });
 
   it('handles success response', async () => {

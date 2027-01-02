@@ -1,11 +1,12 @@
 import type { CSSProperties } from 'react';
 import { CheckOutlined } from '@ant-design/icons';
-import { Button, ColorPicker, Divider, Drawer, Switch, Typography, message, theme as antdTheme } from 'antd';
+import { Button, ColorPicker, Divider, Drawer, Switch, Typography, theme as antdTheme } from 'antd';
 import { useTranslation } from 'react-i18next';
 import darkPreview from '@/assets/images/dark.svg';
 import lightPreview from '@/assets/images/light.svg';
 import { SideThemeEnum } from '@/enums/SideThemeEnum';
-import { useSettingsStore } from '@/store/modules/settings';
+import { defaultLayoutSettings, useSettingsStore } from '@/store/modules/settings';
+import modal from '@/utils/modal';
 
 type SettingsDrawerProps = {
   open: boolean;
@@ -16,25 +17,8 @@ const presetColors = ['#1F6FD0', '#ff4500', '#ff8c00', '#ffd700', '#90ee90', '#0
 
 export default function SettingsDrawer({ open, onClose }: SettingsDrawerProps) {
   const { t } = useTranslation();
-  const themeColor = useSettingsStore((state) => state.theme);
-  const sideTheme = useSettingsStore((state) => state.sideTheme);
-  const topNav = useSettingsStore((state) => state.topNav);
-  const tagsView = useSettingsStore((state) => state.tagsView);
-  const tagsIcon = useSettingsStore((state) => state.tagsIcon);
-  const fixedHeader = useSettingsStore((state) => state.fixedHeader);
-  const sidebarLogo = useSettingsStore((state) => state.sidebarLogo);
-  const dynamicTitle = useSettingsStore((state) => state.dynamicTitle);
-  const dark = useSettingsStore((state) => state.dark);
-  const setTheme = useSettingsStore((state) => state.setTheme);
-  const setSideTheme = useSettingsStore((state) => state.setSideTheme);
-  const toggleTopNav = useSettingsStore((state) => state.toggleTopNav);
-  const toggleTagsView = useSettingsStore((state) => state.toggleTagsView);
-  const toggleTagsIcon = useSettingsStore((state) => state.toggleTagsIcon);
-  const toggleFixedHeader = useSettingsStore((state) => state.toggleFixedHeader);
-  const toggleSidebarLogo = useSettingsStore((state) => state.toggleSidebarLogo);
-  const toggleDynamicTitle = useSettingsStore((state) => state.toggleDynamicTitle);
-  const toggleDark = useSettingsStore((state) => state.toggleDark);
-  const resetSettings = useSettingsStore((state) => state.resetSettings);
+  const settings = useSettingsStore();
+  const { update } = settings;
   const {
     token: { colorPrimary, colorBorderSecondary }
   } = antdTheme.useToken();
@@ -70,15 +54,15 @@ export default function SettingsDrawer({ open, onClose }: SettingsDrawerProps) {
 
           <div style={{ display: 'flex', gap: 16, marginTop: 10, marginBottom: 20 }}>
             {previewOptions.map((option) => {
-              const selected = sideTheme === option.value;
+              const selected = settings.sideTheme === option.value;
               return (
                 <div
                   key={option.value}
-                  onClick={() => setSideTheme(option.value)}
+                  onClick={() => update({ sideTheme: option.value })}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault();
-                      setSideTheme(option.value);
+                      update({ sideTheme: option.value });
                     }
                   }}
                   role="button"
@@ -116,7 +100,7 @@ export default function SettingsDrawer({ open, onClose }: SettingsDrawerProps) {
           <div style={rowStyle}>
             <span>{t('settings.themeColor')}</span>
             <ColorPicker
-              value={themeColor}
+              value={settings.theme}
               disabledAlpha
               showText={false}
               format="hex"
@@ -126,13 +110,13 @@ export default function SettingsDrawer({ open, onClose }: SettingsDrawerProps) {
                   colors: presetColors
                 }
               ]}
-              onChange={(value) => setTheme(value.toHexString().toUpperCase())}
+              onChange={(value) => update({ theme: value.toHexString().toUpperCase() })}
             />
           </div>
 
           <div style={rowStyle}>
             <span>{t('settings.darkMode')}</span>
-            <Switch checked={dark} onChange={toggleDark} />
+            <Switch checked={settings.dark} onChange={(dark) => update({ dark })} />
           </div>
 
           <Divider style={{ margin: '16px 0' }} />
@@ -143,27 +127,27 @@ export default function SettingsDrawer({ open, onClose }: SettingsDrawerProps) {
 
           <div style={rowStyle}>
             <span>{t('settings.topNav')}</span>
-            <Switch checked={topNav} onChange={toggleTopNav} />
+            <Switch checked={settings.topNav} onChange={(topNav) => update({ topNav })} />
           </div>
           <div style={rowStyle}>
             <span>{t('settings.tagsView')}</span>
-            <Switch checked={tagsView} onChange={toggleTagsView} />
+            <Switch checked={settings.tagsView} onChange={(tagsView) => update({ tagsView })} />
           </div>
           <div style={rowStyle}>
             <span>{t('settings.tagsIcon')}</span>
-            <Switch checked={tagsIcon} disabled={!tagsView} onChange={toggleTagsIcon} />
+            <Switch checked={settings.tagsIcon} disabled={!settings.tagsView} onChange={(tagsIcon) => update({ tagsIcon })} />
           </div>
           <div style={rowStyle}>
             <span>{t('settings.fixedHeader')}</span>
-            <Switch checked={fixedHeader} onChange={toggleFixedHeader} />
+            <Switch checked={settings.fixedHeader} onChange={(fixedHeader) => update({ fixedHeader })} />
           </div>
           <div style={rowStyle}>
             <span>{t('settings.sidebarLogo')}</span>
-            <Switch checked={sidebarLogo} onChange={toggleSidebarLogo} />
+            <Switch checked={settings.sidebarLogo} onChange={(sidebarLogo) => update({ sidebarLogo })} />
           </div>
           <div style={rowStyle}>
             <span>{t('settings.dynamicTitle')}</span>
-            <Switch checked={dynamicTitle} onChange={toggleDynamicTitle} />
+            <Switch checked={settings.dynamicTitle} onChange={(dynamicTitle) => update({ dynamicTitle })} />
           </div>
         </div>
 
@@ -173,15 +157,15 @@ export default function SettingsDrawer({ open, onClose }: SettingsDrawerProps) {
           <Button
             type="primary"
             onClick={() => {
-              message.success(t('settings.saved'));
+              modal.msgSuccess(t('settings.saved'));
             }}
           >
             {t('settings.save')}
           </Button>
           <Button
             onClick={() => {
-              resetSettings();
-              message.success(t('settings.resetDone'));
+              update(defaultLayoutSettings);
+              modal.msgSuccess(t('settings.resetDone'));
             }}
           >
             {t('settings.reset')}

@@ -67,6 +67,31 @@ describe('api/browser-session narrow protocol', () => {
     expect(requests.filter(({ method }) => method === 'get')).toHaveLength(2);
   });
 
+  it.each([[{ token: '', headerName: 'X-XSRF-TOKEN' }], [{ token: 'csrf-fixture', headerName: 'X-OTHER' }], [null]])(
+    'rejects the CSRF answer %j without sending the operation',
+    async (data) => {
+      reply = () => ({ status: 200, data: { code: 200, data } });
+      await expect(restoreBrowserSession()).rejects.toThrow('浏览器会话 CSRF 响应无效');
+      expect(requests).toHaveLength(1);
+    }
+  );
+
+  it('reports a failed CSRF bootstrap with its status', async () => {
+    reply = () => ({ status: 503, data: { code: 503 } });
+    await expect(restoreBrowserSession()).rejects.toMatchObject({ status: 503, method: 'get', message: '浏览器会话引导失败（503）' });
+  });
+
+  it('does not keep a CSRF token that arrives after the session was invalidated', async () => {
+    const answer = browserSessionRequest.defaults.adapter as (config: InternalAxiosRequestConfig) => Promise<never>;
+    browserSessionRequest.defaults.adapter = async (config) => {
+      if (!requests.length) clearBrowserSessionCsrf();
+      return answer(config);
+    };
+    await restoreBrowserSession();
+    await restoreBrowserSession();
+    expect(requests.filter(({ method }) => method === 'get')).toHaveLength(2);
+  });
+
   it('shares a pending CSRF bootstrap', async () => {
     await Promise.all([bindBrowserSession('one'), bindBrowserSession('two')]);
     expect(requests.filter(({ method }) => method === 'get')).toHaveLength(1);

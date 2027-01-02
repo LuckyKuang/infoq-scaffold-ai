@@ -140,6 +140,7 @@ describe('请求封装', () => {
       [null, '响应体必须是对象'],
       [{ data: 1 }, '缺少状态码 code'],
       [{ code: '200' }, '状态码 code 必须是有限数字'],
+      [{ code: Infinity }, '状态码 code 必须是有限数字'],
       [{ code: 200, total: 1 }, '分页响应 rows 必须是数组'],
       [{ code: 200, rows: [] }, '分页响应 total 必须是有限数字'],
       [{ code: 200, rows: [], total: '1' }, '分页响应 total 必须是有限数字']
@@ -209,6 +210,46 @@ describe('请求封装', () => {
 
       expect(confirmation()).toBe('登录状态已过期，请重新登录');
       await confirm();
+    });
+
+    it('询问期间重新登录后再次失效，不重复询问', async () => {
+      await expire(fail('未登录', 401));
+      await settle();
+      setToken('new-token');
+
+      await expire(fail('未登录', 401));
+      await settle();
+
+      expect(useUserStore.getState().sessionState).toBe('anonymous');
+      expect(document.querySelectorAll('.ant-modal-confirm')).toHaveLength(1);
+      await dismiss();
+    });
+
+    it.each([
+      ['/system/user?name=a b&page=2#top', '/login?redirect=%2Fsystem%2Fuser%3Fname%3Da%2520b%26page%3D2%23top'],
+      ['/login?redirect=%2Fsystem%2Fuser', '/login?redirect=%2Fsystem%2Fuser']
+    ])('在 %s 确认后前往 %s，重新登录后可以回到原来的页面', async (at, target) => {
+      await open(Blank, { at });
+      await expire(fail('未登录', 401));
+      await settle();
+
+      await confirm();
+
+      expect(currentPath()).toBe(target);
+    });
+
+    it('取消询问，或询问期间已重新登录时，留在当前页面', async () => {
+      await expire(fail('未登录', 401));
+      await settle();
+      await dismiss();
+
+      setToken(TOKEN);
+      await expire(fail('未登录', 401));
+      await settle();
+      setToken('new-token');
+      await confirm();
+
+      expect(currentPath()).toBe('/current?tab=1');
     });
 
     it('网关直接返回 401 时同样清除登录状态', async () => {

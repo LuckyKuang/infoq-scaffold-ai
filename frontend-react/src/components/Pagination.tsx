@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Pagination as AntPagination } from 'antd';
 
 export type PaginationPayload = {
@@ -7,28 +8,19 @@ export type PaginationPayload = {
 
 type PaginationProps = {
   total: number;
-  page?: number;
-  limit?: number;
-  pageSizes?: number[];
-  hidden?: boolean;
-  showSizeChanger?: boolean;
-  showQuickJumper?: boolean;
-  onPageChange?: (payload: PaginationPayload) => void;
+  page: number;
+  limit: number;
+  onPageChange: (payload: PaginationPayload) => void;
 };
 
-export default function Pagination({
-  total,
-  page = 1,
-  limit = 20,
-  pageSizes = [10, 20, 30, 50],
-  hidden = false,
-  showSizeChanger = true,
-  showQuickJumper = true,
-  onPageChange
-}: PaginationProps) {
-  if (hidden) {
-    return null;
-  }
+export default function Pagination({ total, page, limit, onPageChange }: PaginationProps) {
+  const lastPage = Math.max(1, Math.ceil(total / limit));
+  // 删除最后一页的全部数据后，回到现有的最后一页
+  useEffect(() => {
+    if (page > lastPage) {
+      onPageChange({ page: lastPage, limit });
+    }
+  }, [page, lastPage, limit, onPageChange]);
 
   return (
     <div className="pagination-container-react">
@@ -36,23 +28,11 @@ export default function Pagination({
         current={page}
         pageSize={limit}
         total={total}
-        showSizeChanger={showSizeChanger}
-        showQuickJumper={showQuickJumper}
-        pageSizeOptions={pageSizes}
-        showTotal={(currentTotal) => `共 ${currentTotal} 条`}
-        onChange={(nextPage, nextSize) => {
-          onPageChange?.({
-            page: nextPage,
-            limit: nextSize
-          });
-        }}
-        onShowSizeChange={(nextPage, nextSize) => {
-          const safePage = nextPage * nextSize > total ? 1 : nextPage;
-          onPageChange?.({
-            page: safePage,
-            limit: nextSize
-          });
-        }}
+        showSizeChanger
+        showQuickJumper
+        pageSizeOptions={[10, 20, 30, 50]}
+        showTotal={(count) => `共 ${count} 条`}
+        onChange={(nextPage, nextSize) => onPageChange({ page: nextPage, limit: nextSize })}
       />
     </div>
   );

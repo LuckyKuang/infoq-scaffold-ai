@@ -1,3 +1,4 @@
+import { usePermissionStore } from '@/store/modules/permission';
 import { useSettingsStore } from '@/store/modules/settings';
 import { useUserStore } from '@/store/modules/user';
 import { CLIENT_ID, currentPath, serveSession, startApp, TOKEN } from '../../support/app';
@@ -61,7 +62,7 @@ describe('会话与路由守卫', () => {
 
   it('开启动态标题后显示页面名称，发送请求不会改回系统名称', async () => {
     await startApp('/system/post');
-    useSettingsStore.getState().toggleDynamicTitle(true);
+    useSettingsStore.getState().update({ dynamicTitle: true });
 
     await mainContent().click('搜索');
 
@@ -201,6 +202,22 @@ describe('会话与路由守卫', () => {
       await otherTab(change(action));
 
       expect(useUserStore.getState()).toMatchObject({ token: '', permissions: [] });
+      expect(currentPath()).toBe(LOGIN);
+    });
+
+    it('菜单返回前已在其他标签页退出时，不再使用返回的菜单', async () => {
+      let finish = (_: unknown) => {};
+      backend.on('GET /system/menu/getRouters', () => new Promise((resolve) => (finish = resolve)));
+      const opening = startApp('/system/post');
+      await vi.waitFor(() => expect(backend.calls('GET /system/menu/getRouters')).toHaveLength(1));
+      serveSession(null);
+
+      void otherTab(change('logout'));
+      finish(ok(menus));
+      await opening;
+      await settle();
+
+      expect(usePermissionStore.getState().menus).toEqual([]);
       expect(currentPath()).toBe(LOGIN);
     });
 

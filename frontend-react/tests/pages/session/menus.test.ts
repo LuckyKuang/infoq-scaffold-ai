@@ -44,10 +44,10 @@ describe('动态菜单与路由', () => {
     expect(currentPath()).toBe('/system/org/inner/post');
   });
 
-  it('访问一级目录时进入首页', async () => {
+  it('访问一级目录时同样进入第一个子菜单', async () => {
     await openWith([directory('System', '/system', '系统管理', [post()])], '/system');
 
-    expect(currentPath()).toBe('/index');
+    expect(currentPath()).toBe('/system/post');
   });
 
   it('前端没有对应页面的菜单显示 404，不影响其他菜单', async () => {
@@ -70,6 +70,14 @@ describe('动态菜单与路由', () => {
     expect(messages()).toEqual(['菜单路由冲突']);
     expect(document.querySelector('.ant-notification')!.textContent).toContain(reason);
     expect(screen.has('新增')).toBe(true);
+  });
+
+  it('没有名称的菜单不算重名', async () => {
+    const children = [menu('', 'post', 'system/post/index', '岗位管理'), menu('', 'role', 'system/role/index', '角色管理')];
+
+    await openWith([directory('System', '/system', '系统管理', children)], '/index');
+
+    expect(messages()).toEqual([]);
   });
 
   it('没有重复时不提示', async () => {

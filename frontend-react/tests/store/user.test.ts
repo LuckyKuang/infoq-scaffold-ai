@@ -143,6 +143,30 @@ describe('store/user browser session lifecycle', () => {
     expect(getToken()).toBe('');
   });
 
+  it('revokes the new login when logout wins while it is being bound', async () => {
+    let finishBind!: () => void;
+    mocks.bind.mockImplementation(() => new Promise<void>((resolve) => (finishBind = resolve)));
+    mocks.login.mockResolvedValue({ data: { access_token: 'late-token' } });
+    const login = useUserStore.getState().login(data);
+    await vi.waitFor(() => expect(mocks.bind).toHaveBeenCalled());
+    await useUserStore.getState().logout();
+    finishBind();
+    await expect(login).rejects.toThrow('登录已被取消');
+    expect(mocks.logout).toHaveBeenCalledWith('late-token');
+    expect(getToken()).toBe('');
+    expect(useUserStore.getState().sessionState).toBe('anonymous');
+  });
+
+  it.each([
+    [{ roles: 'admin', permissions: [] }, '用户角色 必须是字符串数组'],
+    [{ roles: [], permissions: [1] }, '用户权限 必须是字符串数组']
+  ])('rejects malformed authorization data %j', async (authorization, message) => {
+    mocks.getInfo.mockResolvedValue({ data: { user: { userName: 'admin', nickName: 'Admin', userId: 1 }, ...authorization } });
+    await expect(useUserStore.getState().bootstrapSession()).rejects.toThrow(message);
+    expect(useUserStore.getState()).toMatchObject({ sessionState: 'failed', sessionError: message, roles: [], permissions: [] });
+    expect(mocks.initSSE).not.toHaveBeenCalled();
+  });
+
   it.each([0, 403, 503])('keeps status %s visible and allows one explicit retry', async (status) => {
     mocks.restore.mockRejectedValueOnce(new BrowserSessionError(status, `restore-${status}`));
     await expect(useUserStore.getState().bootstrapSession()).rejects.toThrow(`restore-${status}`);
@@ -194,14 +218,13 @@ describe('store/user browser session lifecycle', () => {
 
   it('clears permissions and owned connections even when server logout fails', async () => {
     await useUserStore.getState().bootstrapSession();
-    usePermissionStore.setState({ routeComponentMap: { '/old': {} as never }, routes: [{ path: '/old' }] });
+    usePermissionStore.setState({ pages: { '/old': { path: '/old' } }, menus: [{ path: '/old' }] });
     mocks.remove.mockRejectedValue(new BrowserSessionError(503, 'revoke not confirmed'));
     await expect(useUserStore.getState().logout()).rejects.toThrow('revoke not confirmed');
     expect(getToken()).toBe('');
     expect(mocks.closeSSE).toHaveBeenCalled();
     expect(mocks.closeWebSocket).toHaveBeenCalled();
-    expect(usePermissionStore.getState().routes).toEqual([]);
-    expect(usePermissionStore.getState().routeComponentMap).toEqual({});
+    expect(usePermissionStore.getState()).toMatchObject({ menus: [], pages: {} });
   });
 
   it('does not restore user data after logout wins an in-flight user-info response', async () => {

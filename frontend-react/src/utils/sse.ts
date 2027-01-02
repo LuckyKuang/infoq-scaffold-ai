@@ -2,58 +2,36 @@ import { runtimeConfig } from '@/config/runtime';
 import { getToken } from '@/utils/auth';
 import { useNoticeStore } from '@/store/modules/notice';
 
-let eventSource: EventSource | null = null;
+let eventSource: EventSource | undefined;
 let activeUrl = '';
 
-const isEnabled = () => runtimeConfig.sse;
+/** 实时连接的地址，带当前登录信息。 */
+export const withCredentials = (url: string) => `${url}?Authorization=Bearer ${getToken()}&clientid=${runtimeConfig.clientId}`;
 
-const buildSSEUrl = (baseUrl: string) => {
-  return `${baseUrl}?Authorization=Bearer ${getToken()}&clientid=${runtimeConfig.clientId}`;
+/** 收到新消息的通知后刷新消息列表；心跳等其他内容忽略。 */
+export const handlePush = ({ data }: MessageEvent) => {
+  let type: unknown;
+  try {
+    type = JSON.parse(data)?.type;
+  } catch {
+    // 普通文字不是通知
+  }
+  if (type === 'message') void useNoticeStore.getState().refresh();
 };
 
 export const closeSSE = () => {
   eventSource?.close();
-  eventSource = null;
+  eventSource = undefined;
   activeUrl = '';
 };
 
+/** 建立连接；已有相同的连接时保持不变。断开后由浏览器自动重连。 */
 export const initSSE = (baseUrl: string) => {
-  if (!isEnabled()) {
-    closeSSE();
-    return;
-  }
-
-  const token = getToken();
-  if (!token) {
-    closeSSE();
-    return;
-  }
-
-  const nextUrl = buildSSEUrl(baseUrl);
-  if (activeUrl === nextUrl && eventSource) {
-    return;
-  }
-
+  const url = withCredentials(baseUrl);
+  if (activeUrl === url) return;
   closeSSE();
-
-  eventSource = new EventSource(nextUrl);
-  activeUrl = nextUrl;
-
-  eventSource.onmessage = (evt) => {
-    if (!evt.data) {
-      return;
-    }
-    try {
-      const event = JSON.parse(evt.data) as { type?: string };
-      if (event.type === 'message') {
-        void useNoticeStore.getState().refresh();
-      }
-    } catch {
-      // 只处理结构化消息刷新事件，其他 SSE 载荷不进入个人消息盒子。
-    }
-  };
-
-  eventSource.onerror = () => {
-    // 浏览器会自动重连，保持静默
-  };
+  if (!runtimeConfig.sse || !getToken()) return;
+  activeUrl = url;
+  eventSource = new EventSource(url);
+  eventSource.onmessage = handlePush;
 };

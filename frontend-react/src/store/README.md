@@ -18,10 +18,10 @@
 | 模块 | 当前职责 |
 | --- | --- |
 | `user` | token、用户信息、角色权限、password/OAuth ticket 登录登出、SSE/WebSocket 生命周期、刷新后实时通道恢复、退出失败时的本地会话清理 |
-| `permission` | 动态菜单拉取、路由转换、侧边栏/顶栏/组件映射缓存；TopNav 模式按所选顶级菜单切换侧边栏，关闭 TopNav 时 `resetSidebarRouters` 恢复完整侧边栏 |
-| `app` | 语言、组件尺寸等应用级偏好 |
-| `settings` | 主题、暗色模式等界面设置 |
-| `tagsView` | 已访问标签页与缓存视图 |
+| `permission` | 拉取并转换菜单；`menus` 供侧栏、顶部导航、面包屑和搜索使用，`getPage(address)` 返回该地址对应的页面 |
+| `app` | 语言、组件尺寸、侧栏收起等应用级偏好；保存的内容无法识别时使用默认值 |
+| `settings` | 主题、暗色模式、布局等界面设置，统一通过 `update` 修改 |
+| `tagsView` | 已打开的标签页；每个标签页有版本号，刷新时只重建该页面 |
 | `notice` | 公告/消息相关前端状态 |
 
 ## 4. 依赖方向

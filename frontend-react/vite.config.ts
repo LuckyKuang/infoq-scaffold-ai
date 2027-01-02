@@ -24,6 +24,7 @@ export default defineConfig(({ mode, command }) => {
     'react-i18next'
   ];
   const mediaVendorPackages = ['react-easy-crop'];
+  const editorVendorPackages = ['quill', 'quill-delta', 'parchment'];
   const sharedVendorPackages = ['axios', 'crypto-js', 'dayjs', 'file-saver', 'jsencrypt', 'nprogress', 'zustand'];
   const echartsVendorPackages = ['echarts'];
   const antdChunkGroups = [
@@ -150,6 +151,9 @@ export default defineConfig(({ mode, command }) => {
             }
             if (matchesNodeModulePackage(id, mediaVendorPackages)) {
               return 'vendor-media';
+            }
+            if (matchesNodeModulePackage(id, editorVendorPackages)) {
+              return 'vendor-quill';
             }
             if (matchesNodeModulePackage(id, sharedVendorPackages)) {
               return 'vendor-shared';

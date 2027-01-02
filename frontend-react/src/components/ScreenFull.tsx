@@ -21,9 +21,15 @@ export default function ScreenFull() {
     }
   };
 
+  const title = isFullscreen ? '退出全屏' : '全屏';
   return (
-    <Tooltip title={isFullscreen ? '退出全屏' : '全屏'}>
-      <Button type="text" icon={<SvgIcon iconClass={isFullscreen ? 'exit-fullscreen' : 'fullscreen'} size={18} />} onClick={toggle} />
+    <Tooltip title={title}>
+      <Button
+        type="text"
+        aria-label={title}
+        icon={<SvgIcon iconClass={isFullscreen ? 'exit-fullscreen' : 'fullscreen'} size={18} title={title} />}
+        onClick={toggle}
+      />
     </Tooltip>
   );
 }

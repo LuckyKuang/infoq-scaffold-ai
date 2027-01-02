@@ -16,7 +16,7 @@ interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
 
-declare type ElTagType = 'primary' | 'success' | 'info' | 'warning' | 'danger';
+declare type ElTagType = 'default' | 'primary' | 'success' | 'info' | 'warning' | 'danger';
 
 declare interface DictDataOption {
   label: string;

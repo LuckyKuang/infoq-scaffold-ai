@@ -7,7 +7,8 @@ export default function RedirectPage() {
   const params = useParams();
 
   useEffect(() => {
-    const target = params['*'] || '/index';
+    // 多余的斜杠会被当作外部网址
+    const target = params['*']!.replace(/^\/+/, '') || 'index';
     navigate(`/${target}${location.search}`, { replace: true });
   }, [location.search, navigate, params]);
 

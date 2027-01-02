@@ -1,49 +1,26 @@
 import { AutoComplete, Button, Input, Modal, theme, Tooltip } from 'antd';
 import type { InputRef } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { AppRoute } from '@/types/router';
 import { usePermissionStore } from '@/store/modules/permission';
 import MenuIcon from '@/components/MenuIcon';
 import SvgIcon from '@/components/SvgIcon';
-import { isHttp } from '@/utils/validate';
+import useOpenMenu from '@/hooks/useOpenMenu';
 
-type SearchRoute = {
-  path: string;
-  icon?: string;
-  title: string;
-};
-
-const collectSearchRoutes = (routes: AppRoute[], prefixTitles: string[] = []): SearchRoute[] => {
-  const items: SearchRoute[] = [];
-
-  routes.forEach((route) => {
-    if (route.hidden) {
-      return;
-    }
-
-    const nextTitles = route.meta?.title ? [...prefixTitles, route.meta.title] : [...prefixTitles];
-    if (route.meta?.title && route.redirect !== 'noRedirect') {
-      items.push({
-        path: route.path,
-        icon: route.meta.icon,
-        title: nextTitles.join('/')
-      });
-    }
-
-    if (route.children?.length) {
-      items.push(...collectSearchRoutes(route.children, nextTitles));
-    }
-  });
-
-  return items;
-};
+/** 可以进入的页面，名称包含各级目录。 */
+const collectPages = (menus: AppRoute[], parents: string[] = []): { path: string; icon?: string; title: string }[] =>
+  menus
+    .filter((menu) => !menu.hidden)
+    .flatMap(({ path, meta, children }) => {
+      const titles = [...parents, meta?.title ?? ''];
+      return children?.length ? collectPages(children, titles) : [{ path, icon: meta?.icon, title: titles.join('/') }];
+    });
 
 export default function SearchMenu() {
-  const navigate = useNavigate();
+  const openMenu = useOpenMenu();
   const { t } = useTranslation();
-  const routes = usePermissionStore((state) => state.routes);
+  const menus = usePermissionStore((state) => state.menus);
   const inputRef = useRef<InputRef>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -51,12 +28,10 @@ export default function SearchMenu() {
     token: { colorText }
   } = theme.useToken();
 
-  const menuList = useMemo(() => collectSearchRoutes(routes), [routes]);
   const options = useMemo(
     () =>
-      menuList
+      collectPages(menus)
         .filter((item) => item.title.toLowerCase().includes(query.trim().toLowerCase()))
-        .slice(0, 20)
         .map((item) => ({
           value: item.path,
           label: (
@@ -66,7 +41,7 @@ export default function SearchMenu() {
             </div>
           )
         })),
-    [menuList, query]
+    [menus, query]
   );
 
   useEffect(() => {
@@ -83,12 +58,7 @@ export default function SearchMenu() {
 
   const handleSelect = (path: string) => {
     setOpen(false);
-    setQuery('');
-    if (isHttp(path)) {
-      window.open(path, '_blank', 'noopener,noreferrer');
-      return;
-    }
-    navigate(path);
+    openMenu(path);
   };
 
   return (
@@ -104,13 +74,7 @@ export default function SearchMenu() {
         />
       </Tooltip>
       <Modal open={open} footer={null} onCancel={() => setOpen(false)} closable={false} centered width={620} styles={{ body: { padding: 24 } }}>
-        <AutoComplete
-          value={query}
-          options={options}
-          onSearch={setQuery}
-          onSelect={handleSelect}
-          style={{ width: '100%' }}
-        >
+        <AutoComplete value={query} options={options} onSearch={setQuery} onSelect={handleSelect} style={{ width: '100%' }}>
           <Input
             ref={inputRef}
             size="large"

@@ -10,9 +10,9 @@
 - [`router`](./router/README.md)：固定路由、鉴权守卫、动态页面解析。
 - [`store`](./store/README.md)：用户、权限、标签页、设置与通知状态。
 - [`pages`](./pages/README.md)：登录、首页、系统管理、监控与错误页。
-- `layouts`：主布局、标签页栏、设置抽屉、keep-alive 壳。
-- `components`：通用桥接组件、错误边界、内链等。
-- `hooks`：共享 hooks（当前为 `useDictOptions`；字典增删改与刷新缓存后调用其导出的 `clearDictCache`，请求失败不缓存）。
+- `layouts`：主布局、标签页栏、设置抽屉、页面缓存。
+- `components`：通用组件、错误边界、内嵌网页等；`FileUpload` 与 `ImageUpload` 共用 `OssUpload`，文件规则在 `utils/upload-rules.ts`。
+- `hooks`：共享 hooks（`useDictOptions`：字典增删改与刷新缓存后调用其导出的 `clearDictCache`，请求失败不缓存；`useOpenMenu` 打开菜单，外部网址使用新窗口，其余附带菜单配置的路由参数）。
 - `utils`：请求、鉴权、缓存、加密、SSE、WebSocket 与权限辅助。
 
 ## 3. 子模块职责摘要

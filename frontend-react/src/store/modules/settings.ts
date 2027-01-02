@@ -1,4 +1,3 @@
-import { runtimeConfig } from '@/config/runtime';
 import { create } from 'zustand';
 
 export type LayoutSetting = {
@@ -33,18 +32,17 @@ export const normalizeThemeColor = (theme?: string | null): string => {
   const value = theme.trim();
   const hexMatch = value.match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);
   if (hexMatch) {
-    const normalized = hexMatch[1].length === 3
-      ? hexMatch[1]
-          .split('')
-          .map((char) => char + char)
-          .join('')
-      : hexMatch[1];
+    const normalized =
+      hexMatch[1].length === 3
+        ? hexMatch[1]
+            .split('')
+            .map((char) => char + char)
+            .join('')
+        : hexMatch[1];
     return `#${normalized.toUpperCase()}`;
   }
 
-  const rgbMatch = value.match(
-    /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/i
-  );
+  const rgbMatch = value.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/i);
   if (rgbMatch) {
     const hex = rgbMatch
       .slice(1, 4)
@@ -57,144 +55,31 @@ export const normalizeThemeColor = (theme?: string | null): string => {
   return defaultLayoutSettings.theme;
 };
 
-type SettingsState = {
-  title: string;
-  theme: string;
-  sideTheme: string;
-  showSettings: boolean;
-  topNav: boolean;
-  tagsView: boolean;
-  tagsIcon: boolean;
-  fixedHeader: boolean;
-  sidebarLogo: boolean;
-  dynamicTitle: boolean;
-  animationEnable: boolean;
-  dark: boolean;
-  setTitle: (title: string) => void;
-  setTheme: (theme: string) => void;
-  setSideTheme: (sideTheme: string) => void;
-  toggleTopNav: (enabled: boolean) => void;
-  toggleTagsView: (enabled: boolean) => void;
-  toggleTagsIcon: (enabled: boolean) => void;
-  toggleFixedHeader: (enabled: boolean) => void;
-  toggleSidebarLogo: (enabled: boolean) => void;
-  toggleDynamicTitle: (enabled: boolean) => void;
-  toggleDark: (enabled: boolean) => void;
-  resetSettings: () => void;
-};
-
-const readPersisted = () => {
+/** 用户保存的布局设置；缺失或类型不符的项使用默认值。 */
+export const readLayoutSettings = (): LayoutSetting => {
+  let saved: Partial<LayoutSetting> = {};
   try {
-    return JSON.parse(localStorage.getItem('layout-setting') || '{}') as Partial<LayoutSetting>;
+    saved = JSON.parse(localStorage.getItem('layout-setting') ?? '{}') ?? {};
   } catch {
-    return {};
+    // 内容损坏时全部使用默认值
   }
+  const valid = Object.entries(defaultLayoutSettings).map(([name, initial]) => {
+    const value = saved[name as keyof LayoutSetting];
+    return [name, typeof value === typeof initial ? value : initial];
+  });
+  const settings = Object.fromEntries(valid) as LayoutSetting;
+  return { ...settings, theme: normalizeThemeColor(settings.theme) };
 };
 
-const persist = (state: SettingsState) => {
-  const payload: LayoutSetting = {
-    theme: normalizeThemeColor(state.theme),
-    sideTheme: state.sideTheme,
-    topNav: state.topNav,
-    tagsView: state.tagsView,
-    tagsIcon: state.tagsIcon,
-    fixedHeader: state.fixedHeader,
-    sidebarLogo: state.sidebarLogo,
-    dynamicTitle: state.dynamicTitle,
-    dark: state.dark
-  };
-  localStorage.setItem('layout-setting', JSON.stringify(payload));
+type SettingsState = LayoutSetting & {
+  /** 修改后立即生效并保存。 */
+  update: (changes: Partial<LayoutSetting>) => void;
 };
 
-const persisted = readPersisted();
-const createSettingsState = (current: Partial<SettingsState> = {}) => ({
-  ...current,
-  theme: normalizeThemeColor(persisted.theme),
-  sideTheme: persisted.sideTheme ?? defaultLayoutSettings.sideTheme,
-  topNav: persisted.topNav ?? defaultLayoutSettings.topNav,
-  tagsView: persisted.tagsView ?? defaultLayoutSettings.tagsView,
-  tagsIcon: persisted.tagsIcon ?? defaultLayoutSettings.tagsIcon,
-  fixedHeader: persisted.fixedHeader ?? defaultLayoutSettings.fixedHeader,
-  sidebarLogo: persisted.sidebarLogo ?? defaultLayoutSettings.sidebarLogo,
-  dynamicTitle: persisted.dynamicTitle ?? defaultLayoutSettings.dynamicTitle,
-  dark: persisted.dark ?? defaultLayoutSettings.dark
-});
-
-export const useSettingsStore = create<SettingsState>((set) => ({
-  title: runtimeConfig.title,
-  theme: createSettingsState().theme,
-  sideTheme: createSettingsState().sideTheme,
-  showSettings: true,
-  topNav: createSettingsState().topNav,
-  tagsView: createSettingsState().tagsView,
-  tagsIcon: createSettingsState().tagsIcon,
-  fixedHeader: createSettingsState().fixedHeader,
-  sidebarLogo: createSettingsState().sidebarLogo,
-  dynamicTitle: createSettingsState().dynamicTitle,
-  animationEnable: false,
-  dark: createSettingsState().dark,
-  setTitle: (title) => set({ title }),
-  setTheme: (theme) =>
-    set((state) => {
-      const next = { ...state, theme: normalizeThemeColor(theme) };
-      persist(next);
-      return next;
-    }),
-  setSideTheme: (sideTheme) =>
-    set((state) => {
-      const next = { ...state, sideTheme };
-      persist(next);
-      return next;
-    }),
-  toggleTopNav: (enabled) =>
-    set((state) => {
-      const next = { ...state, topNav: enabled };
-      persist(next);
-      return next;
-    }),
-  toggleTagsView: (enabled) =>
-    set((state) => {
-      const next = { ...state, tagsView: enabled };
-      persist(next);
-      return next;
-    }),
-  toggleTagsIcon: (enabled) =>
-    set((state) => {
-      const next = { ...state, tagsIcon: enabled };
-      persist(next);
-      return next;
-    }),
-  toggleFixedHeader: (enabled) =>
-    set((state) => {
-      const next = { ...state, fixedHeader: enabled };
-      persist(next);
-      return next;
-    }),
-  toggleSidebarLogo: (enabled) =>
-    set((state) => {
-      const next = { ...state, sidebarLogo: enabled };
-      persist(next);
-      return next;
-    }),
-  toggleDynamicTitle: (enabled) =>
-    set((state) => {
-      const next = { ...state, dynamicTitle: enabled };
-      persist(next);
-      return next;
-    }),
-  toggleDark: (enabled) =>
-    set((state) => {
-      const next = { ...state, dark: enabled };
-      persist(next);
-      return next;
-    }),
-  resetSettings: () =>
-    set((state) => {
-      const next = {
-        ...state,
-        ...defaultLayoutSettings
-      };
-      persist(next);
-      return next;
-    })
+export const useSettingsStore = create<SettingsState>((set, get) => ({
+  ...readLayoutSettings(),
+  update: (changes) => {
+    set(changes);
+    localStorage.setItem('layout-setting', JSON.stringify(get()));
+  }
 }));

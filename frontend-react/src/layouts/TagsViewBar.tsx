@@ -1,8 +1,6 @@
-import { Tabs, theme } from 'antd';
-import type { TabsProps } from 'antd';
+import { Dropdown, Tabs, theme } from 'antd';
+import type { MenuProps } from 'antd';
 import { CloseCircleOutlined, CloseOutlined, LeftOutlined, ReloadOutlined, RightOutlined } from '@ant-design/icons';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { MouseEvent as ReactMouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import SvgIcon from '@/components/SvgIcon';
 import { useSettingsStore } from '@/store/modules/settings';
@@ -16,117 +14,55 @@ type TagsViewBarProps = {
 export default function TagsViewBar({ activePath }: TagsViewBarProps) {
   const navigate = useNavigate();
   const visitedViews = useTagsViewStore((state) => state.visitedViews);
+  const closeViews = useTagsViewStore((state) => state.closeViews);
+  const refreshView = useTagsViewStore((state) => state.refreshView);
   const tagsIcon = useSettingsStore((state) => state.tagsIcon);
-  const delCachedView = useTagsViewStore((state) => state.delCachedView);
-  const delView = useTagsViewStore((state) => state.delView);
-  const delLeftViews = useTagsViewStore((state) => state.delLeftViews);
-  const delRightViews = useTagsViewStore((state) => state.delRightViews);
-  const delOthersViews = useTagsViewStore((state) => state.delOthersViews);
-  const delAllViews = useTagsViewStore((state) => state.delAllViews);
-  const [menuVisible, setMenuVisible] = useState(false);
-  const [selectedPath, setSelectedPath] = useState<string>('');
-  const [menuPosition, setMenuPosition] = useState({ left: 0, top: 0 });
   const {
     token: { colorBgContainer, colorBorderSecondary }
   } = theme.useToken();
 
-  const selectedView = useMemo(() => visitedViews.find((item) => item.path === selectedPath), [selectedPath, visitedViews]);
-  const selectedIndex = useMemo(
-    () => visitedViews.findIndex((item) => item.path === selectedView?.path),
-    [selectedView?.path, visitedViews]
-  );
-
-  useEffect(() => {
-    if (!menuVisible) {
-      return;
-    }
-    const closeMenu = () => {
-      setMenuVisible(false);
-    };
-    document.body.addEventListener('click', closeMenu);
-    window.addEventListener('resize', closeMenu);
-    window.addEventListener('scroll', closeMenu, true);
-    return () => {
-      document.body.removeEventListener('click', closeMenu);
-      window.removeEventListener('resize', closeMenu);
-      window.removeEventListener('scroll', closeMenu, true);
-    };
-  }, [menuVisible]);
-
-  const navigateToLatest = () => {
-    const latest = useTagsViewStore.getState().visitedViews.slice(-1)[0];
-    navigate(latest?.path || '/index');
+  /** 回到标签页最后访问的地址。 */
+  const open = (view: TagView) => {
+    if (view.path !== activePath) navigate(view.fullPath);
   };
 
-  const handleRefresh = (view: TagView) => {
-    delCachedView(view.path);
-    const fullPath = view.fullPath || view.path;
-    const target = fullPath.startsWith('/') ? fullPath : `/${fullPath}`;
-    navigate(`/redirect${target}`);
+  /** 关闭符合条件的标签页；正在查看的页面被关闭时转到 next，默认是最后一个。 */
+  const close = (matches: (view: TagView, index: number) => boolean, next?: TagView) => {
+    const closed = closeViews(matches);
+    if (closed.some((view) => view.path === activePath)) open(next ?? useTagsViewStore.getState().visitedViews.at(-1)!);
   };
+  const closeOne = (path: string) => close((view) => view.path === path);
 
-  const handleCloseCurrent = (view: TagView) => {
-    if (view.affix) {
-      return;
-    }
-    delView(view.path);
-    if (view.path === activePath) {
-      navigateToLatest();
-    }
+  const menuItems = (view: TagView, index: number) => {
+    const isLeft = (_view: TagView, other: number) => other < index;
+    const isRight = (_view: TagView, other: number) => other > index;
+    const canClose = (matches: typeof isLeft) => visitedViews.some((other, position) => !other.affix && matches(other, position));
+    const items: (false | NonNullable<MenuProps['items']>[number])[] = [
+      {
+        key: 'refresh',
+        icon: <ReloadOutlined />,
+        label: '刷新页面',
+        onClick: () => {
+          refreshView(view.path);
+          open(view);
+        }
+      },
+      !view.affix && { key: 'current', icon: <CloseOutlined />, label: '关闭当前', onClick: () => closeOne(view.path) },
+      {
+        key: 'others',
+        icon: <CloseCircleOutlined />,
+        label: '关闭其他',
+        onClick: () => {
+          closeViews((other) => other.path !== view.path);
+          open(view);
+        }
+      },
+      canClose(isLeft) && { key: 'left', icon: <LeftOutlined />, label: '关闭左侧', onClick: () => close(isLeft, view) },
+      canClose(isRight) && { key: 'right', icon: <RightOutlined />, label: '关闭右侧', onClick: () => close(isRight, view) },
+      { key: 'all', icon: <CloseCircleOutlined />, label: '全部关闭', onClick: () => close(() => true) }
+    ];
+    return items.filter((item) => item !== false);
   };
-
-  const handleCloseOthers = (view: TagView) => {
-    delOthersViews(view.path);
-    navigate(view.path);
-  };
-
-  const handleCloseLeft = (view: TagView) => {
-    delLeftViews(view.path);
-    const hasCurrent = useTagsViewStore.getState().visitedViews.some((item) => item.path === activePath);
-    if (!hasCurrent) {
-      navigate(view.path);
-    }
-  };
-
-  const handleCloseRight = (view: TagView) => {
-    delRightViews(view.path);
-    const hasCurrent = useTagsViewStore.getState().visitedViews.some((item) => item.path === activePath);
-    if (!hasCurrent) {
-      navigateToLatest();
-    }
-  };
-
-  const handleCloseAll = () => {
-    delAllViews();
-    navigateToLatest();
-  };
-
-  const openMenu = useCallback((view: TagView, event: ReactMouseEvent<HTMLSpanElement>) => {
-    event.preventDefault();
-    const menuMinWidth = 120;
-    const maxLeft = Math.max(window.innerWidth - menuMinWidth - 12, 0);
-    setMenuPosition({
-      left: Math.min(event.clientX, maxLeft),
-      top: event.clientY
-    });
-    setSelectedPath(view.path);
-    setMenuVisible(true);
-  }, []);
-
-  const items = useMemo<TabsProps['items']>(
-    () =>
-      visitedViews.map((view) => ({
-        key: view.path,
-        label: (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onContextMenu={(event) => openMenu(view, event)}>
-            {tagsIcon && view.icon ? <SvgIcon iconClass={view.icon} size={14} title={view.title || view.name} /> : null}
-            <span>{view.title || view.name}</span>
-          </span>
-        ),
-        closable: !view.affix
-      })),
-    [openMenu, tagsIcon, visitedViews]
-  );
 
   return (
     <div
@@ -145,110 +81,26 @@ export default function TagsViewBar({ activePath }: TagsViewBarProps) {
         style={{ flex: 1, minWidth: 0 }}
         type="editable-card"
         hideAdd
-        items={items}
+        items={visitedViews.map((view, index) => ({
+          key: view.path,
+          label: (
+            <Dropdown
+              trigger={['contextMenu']}
+              // 菜单属于标签页，不阻止时点击菜单还会切换到该标签页
+              menu={{ items: menuItems(view, index), onClick: ({ domEvent }) => domEvent.stopPropagation() }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                {tagsIcon && <SvgIcon iconClass={view.icon} size={14} title={view.title} />}
+                <span>{view.title}</span>
+              </span>
+            </Dropdown>
+          ),
+          closable: !view.affix
+        }))}
         activeKey={activePath}
-        onChange={(key) => {
-          navigate(key);
-        }}
-        onEdit={(targetKey, action) => {
-          if (action !== 'remove') {
-            return;
-          }
-          const key = String(targetKey);
-          delView(key);
-          if (key === activePath) {
-            navigateToLatest();
-          }
-        }}
+        onChange={(path) => open(visitedViews.find((view) => view.path === path)!)}
+        onEdit={(path) => closeOne(String(path))}
       />
-      {menuVisible && selectedView ? (
-        <ul
-          className="tags-view-contextmenu"
-          style={{
-            left: `${menuPosition.left}px`,
-            top: `${menuPosition.top}px`
-          }}
-          onClick={(event) => {
-            event.stopPropagation();
-          }}
-          onContextMenu={(event) => {
-            event.preventDefault();
-          }}
-        >
-          <li
-            onClick={() => {
-              handleRefresh(selectedView);
-              setMenuVisible(false);
-            }}
-          >
-            <span className="tags-view-contextmenu-item">
-              <ReloadOutlined />
-              <span>刷新页面</span>
-            </span>
-          </li>
-          {!selectedView.affix ? (
-            <li
-              onClick={() => {
-                handleCloseCurrent(selectedView);
-                setMenuVisible(false);
-              }}
-            >
-              <span className="tags-view-contextmenu-item">
-                <CloseOutlined />
-                <span>关闭当前</span>
-              </span>
-            </li>
-          ) : null}
-          <li
-            onClick={() => {
-              handleCloseOthers(selectedView);
-              setMenuVisible(false);
-            }}
-          >
-            <span className="tags-view-contextmenu-item">
-              <CloseCircleOutlined />
-              <span>关闭其他</span>
-            </span>
-          </li>
-          {selectedIndex > 0 ? (
-            <li
-              onClick={() => {
-                handleCloseLeft(selectedView);
-                setMenuVisible(false);
-              }}
-            >
-              <span className="tags-view-contextmenu-item">
-                <LeftOutlined />
-                <span>关闭左侧</span>
-              </span>
-            </li>
-          ) : null}
-          {selectedIndex >= 0 && selectedIndex < visitedViews.length - 1 ? (
-            <li
-              onClick={() => {
-                handleCloseRight(selectedView);
-                setMenuVisible(false);
-              }}
-            >
-              <span className="tags-view-contextmenu-item">
-                <RightOutlined />
-                <span>关闭右侧</span>
-              </span>
-            </li>
-          ) : null}
-          <li
-            onClick={() => {
-              handleCloseAll();
-              setMenuVisible(false);
-            }}
-          >
-            <span className="tags-view-contextmenu-item">
-              <CloseCircleOutlined />
-              <span>全部关闭</span>
-            </span>
-          </li>
-        </ul>
-      ) : null}
     </div>
   );
 }

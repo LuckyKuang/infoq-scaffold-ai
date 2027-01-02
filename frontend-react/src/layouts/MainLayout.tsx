@@ -1,17 +1,17 @@
 import { runtimeConfig } from '@/config/runtime';
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Avatar, Breadcrumb, Button, Dropdown, Layout, Menu, theme } from 'antd';
 import { CaretDownOutlined, MenuFoldOutlined, MenuUnfoldOutlined, UserOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { AppRoute } from '@/types/router';
-import type { RouteComponentMapItem } from '@/router/route-transform';
+import { findMenuChain, resolveAddress } from '@/router/route-transform';
 import { useAppStore } from '@/store/modules/app';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useSettingsStore } from '@/store/modules/settings';
-import type { TagView } from '@/store/modules/tagsView';
 import { useTagsViewStore } from '@/store/modules/tagsView';
 import { useUserStore } from '@/store/modules/user';
+import useOpenMenu from '@/hooks/useOpenMenu';
 import InfoQGit from '@/components/InfoQGit';
 import NoticeBell from '@/components/NoticeBell';
 import LangSelect from '@/components/LangSelect';
@@ -24,259 +24,112 @@ import TagsViewBar from '@/layouts/TagsViewBar';
 import KeepAliveView from '@/layouts/KeepAliveView';
 import MenuIcon from '@/components/MenuIcon';
 import logo from '@/assets/logo/logo.png';
-import modal from '@/utils/modal';
 
 const { Header, Sider, Content } = Layout;
 
-const toMenuItems = (routes: AppRoute[]) => {
-  return (
-    routes
-      .filter((route) => !route.hidden)
-      // 地址重复的菜单已提示管理员修正，只显示第一个
-      .filter((route, index, all) => all.findIndex((item) => item.path === route.path) === index)
-      .map((route) => {
-        const children = route.children ? toMenuItems(route.children) : undefined;
-        return {
-          key: route.path,
-          label: route.meta?.title || route.name || route.path,
-          icon: <MenuIcon iconClass={route.meta?.icon} />,
-          children: children && children.length > 0 ? children : undefined
-        };
-      })
-  );
-};
+const HOME_PATH = '/index';
+/** 窄于该宽度时，侧栏默认收起，展开后浮在内容上方。 */
+const DESKTOP_WIDTH = 992;
 
-const normalizePath = (path: string) => path.replace(/\/+/g, '/').replace(/\/$/, '') || '/';
+/** 可以显示的菜单；地址重复的已提示管理员修正，只显示第一个。 */
+const visibleMenus = (menus: AppRoute[]) =>
+  menus.filter((menu, index) => !menu.hidden && menus.findIndex((item) => item.path === menu.path) === index);
 
-const collectAffixTags = (routes: AppRoute[]): TagView[] => {
-  const tags: TagView[] = [];
-  const walk = (items: AppRoute[]) => {
-    items.forEach((route) => {
-      const path = normalizePath(route.path);
-      if (route.meta?.affix) {
-        tags.push({
-          fullPath: path,
-          name: String(route.name || path),
-          path,
-          title: route.meta?.title || String(route.name || path),
-          icon: route.meta?.icon,
-          noCache: route.meta?.noCache,
-          affix: true
-        });
-      }
-      if (route.children && route.children.length > 0) {
-        walk(route.children);
-      }
-    });
-  };
-  walk(routes);
-  return tags;
-};
+type MenuItem = { key: string; label?: string; icon: ReactNode; children?: MenuItem[] };
 
-const findBreadcrumbRouteChain = (routes: AppRoute[], targetPath: string, parents: AppRoute[] = []): AppRoute[] => {
-  const normalizedTargetPath = normalizePath(targetPath);
-
-  for (const route of routes) {
-    const normalizedRoutePath = normalizePath(route.path);
-    const chain = [...parents, route];
-
-    if (normalizedRoutePath === normalizedTargetPath) {
-      return chain;
-    }
-
-    if (route.children && route.children.length > 0) {
-      const childChain = findBreadcrumbRouteChain(route.children, normalizedTargetPath, chain);
-      if (childChain.length > 0) {
-        return childChain;
-      }
-    }
-  }
-
-  return [];
-};
-
-const buildBreadcrumbItems = (routes: AppRoute[], pathname: string, currentRoute?: RouteComponentMapItem) => {
-  const activeMenuPath = currentRoute?.meta?.activeMenu;
-  const lookupPath = normalizePath(activeMenuPath || pathname);
-  const matchedRoutes = findBreadcrumbRouteChain(routes, lookupPath).filter((route) => route.meta?.title && route.meta?.breadcrumb !== false);
-
-  const items = matchedRoutes.map((route) => ({
-    title: route.meta?.title || route.name || route.path
-  }));
-
-  if (lookupPath === '/index') {
-    return items.length > 0 ? items : [{ title: '首页' }];
-  }
-
-  if (items.length === 0 || items[0].title !== '首页') {
-    items.unshift({ title: '首页' });
-  }
-
-  const currentTitle = currentRoute?.meta?.title;
-  if (currentTitle && currentTitle !== items[items.length - 1]?.title && currentRoute?.meta?.breadcrumb !== false) {
-    items.push({ title: currentTitle });
-  }
-
-  return items;
-};
+const toMenuItems = (menus: AppRoute[]): MenuItem[] =>
+  visibleMenus(menus).map(({ path, meta, children = [] }) => {
+    const items = toMenuItems(children);
+    return { key: path, label: meta?.title, icon: <MenuIcon iconClass={meta?.icon} />, children: items.length ? items : undefined };
+  });
 
 export default function MainLayout() {
   const navigate = useNavigate();
-  const location = useLocation();
+  const openMenu = useOpenMenu();
+  const { pathname, search, key: visit } = useLocation();
   const { t } = useTranslation();
 
   const sidebarOpened = useAppStore((state) => state.sidebarOpened);
-  const sidebarHide = useAppStore((state) => state.sidebarHide);
-  const device = useAppStore((state) => state.device);
+  const isMobile = useAppStore((state) => state.device === 'mobile');
   const toggleSideBar = useAppStore((state) => state.toggleSideBar);
-  const closeSideBar = useAppStore((state) => state.closeSideBar);
 
-  const allRoutes = usePermissionStore((state) => state.routes);
-  const sideBarRoutes = usePermissionStore((state) => state.sidebarRouters);
-  const routeComponentMap = usePermissionStore((state) => state.routeComponentMap);
-  const getRouteByPath = usePermissionStore((state) => state.getRouteByPath);
-  const addTagView = useTagsViewStore((state) => state.addView);
+  const menus = usePermissionStore((state) => state.menus);
+  const home = usePermissionStore((state) => state.pages[HOME_PATH]);
+  const page = usePermissionStore((state) => state.getPage(pathname));
+  const addView = useTagsViewStore((state) => state.addView);
   const avatar = useUserStore((state) => state.avatar);
   const logout = useUserStore((state) => state.logout);
 
-  const title = useSettingsStore((state) => state.title);
-  const topNav = useSettingsStore((state) => state.topNav);
-  const tagsView = useSettingsStore((state) => state.tagsView);
-  const fixedHeader = useSettingsStore((state) => state.fixedHeader);
-  const sideTheme = useSettingsStore((state) => state.sideTheme);
-  const dark = useSettingsStore((state) => state.dark);
-  const themeColor = useSettingsStore((state) => state.theme);
-  const showSettings = useSettingsStore((state) => state.showSettings);
-  const sidebarLogo = useSettingsStore((state) => state.sidebarLogo);
-  const dynamicTitle = useSettingsStore((state) => state.dynamicTitle);
+  const { topNav, tagsView, fixedHeader, sideTheme, dark, theme: themeColor, sidebarLogo, dynamicTitle } = useSettingsStore();
 
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [openKeys, setOpenKeys] = useState<string[]>([]);
-  const currentRoute = useMemo(
-    () => routeComponentMap[location.pathname] || getRouteByPath(location.pathname),
-    [getRouteByPath, location.pathname, routeComponentMap]
-  );
+  const activePath = resolveAddress(pathname);
 
   const {
     token: { colorBgContainer, colorBgLayout, colorBorderSecondary, colorText, colorTextLightSolid, colorTextSecondary }
   } = theme.useToken();
 
-  const items = useMemo(() => toMenuItems(sideBarRoutes), [sideBarRoutes]);
-  const selectedMenuKey = useMemo(
-    () => normalizePath(currentRoute?.meta?.activeMenu || location.pathname),
-    [currentRoute?.meta?.activeMenu, location.pathname]
-  );
-  const activeMenuChain = useMemo(() => findBreadcrumbRouteChain(sideBarRoutes, selectedMenuKey), [selectedMenuKey, sideBarRoutes]);
-  const breadcrumbItems = useMemo(
-    () => buildBreadcrumbItems(sideBarRoutes, location.pathname, currentRoute),
-    [sideBarRoutes, currentRoute, location.pathname]
-  );
+  // 详情页突出显示它所属的菜单
+  const menuPath = page?.meta?.activeMenu ?? page?.path ?? '';
+  const chain = useMemo(() => findMenuChain(menus, menuPath), [menus, menuPath]);
+  const crumbs = [...new Set([home, ...chain, page])].filter((item) => item !== undefined);
 
-  // 仅在挂载与窗口 resize 时同步设备类型；不能依赖 sidebarOpened，否则桌面端手动收起侧边栏会被立即还原
+  // 顶部导航中选择的目录只切换侧栏，进入其他页面后重新跟随当前页面
+  const [selected, setSelected] = useState<{ top: string; visit: string }>();
+  const topPath = selected?.visit === visit ? selected.top : chain[0]?.path;
+  const items = useMemo(() => toMenuItems(topNav ? (menus.find((menu) => menu.path === topPath)?.children ?? []) : menus), [menus, topNav, topPath]);
+  const hideSidebar = items.length === 0;
+
+  const [openKeys, setOpenKeys] = useState<string[]>([]);
+  useEffect(() => {
+    setOpenKeys(chain.slice(0, -1).map((menu) => menu.path));
+  }, [chain]);
+
+  // 只在跨过宽度界限时切换，不影响用户手动展开或收起
   useEffect(() => {
     const checkDevice = () => {
-      const mobile = window.innerWidth < 992;
-      const { device: previousDevice, toggleDevice, closeSideBar, openSideBar } = useAppStore.getState();
-      toggleDevice(mobile ? 'mobile' : 'desktop');
-      if (mobile) {
-        closeSideBar();
-      } else if (previousDevice === 'mobile') {
-        // 仅从移动端回到桌面端时恢复展开，保留桌面端用户自己的折叠选择
-        openSideBar();
-      }
+      const current = window.innerWidth < DESKTOP_WIDTH ? 'mobile' : 'desktop';
+      const { device, setDevice } = useAppStore.getState();
+      if (current !== device) setDevice(current);
     };
-
     checkDevice();
     window.addEventListener('resize', checkDevice);
-    return () => {
-      window.removeEventListener('resize', checkDevice);
-    };
+    return () => window.removeEventListener('resize', checkDevice);
   }, []);
 
+  const title = page?.meta?.title;
   useEffect(() => {
-    const routeTitle = currentRoute?.meta?.title;
-    document.title = dynamicTitle && routeTitle ? `${routeTitle} - ${title}` : title;
-  }, [currentRoute?.meta?.title, dynamicTitle, title]);
+    document.title = dynamicTitle && title ? `${title} - ${runtimeConfig.title}` : runtimeConfig.title;
+  }, [title, dynamicTitle]);
 
   useEffect(() => {
-    setOpenKeys(activeMenuChain.slice(0, -1).map((route) => normalizePath(route.path)));
-  }, [activeMenuChain]);
+    addView({ path: HOME_PATH, fullPath: HOME_PATH, title: home.meta!.title!, icon: home.meta!.icon, affix: true });
+  }, [addView, home]);
 
   useEffect(() => {
-    collectAffixTags(allRoutes).forEach((tag) => {
-      addTagView(tag);
-    });
-  }, [addTagView, allRoutes]);
+    // 目录会自动进入其中的页面，菜单中没有的地址显示 404，都不需要标签页
+    if (!page || page.children?.length) return;
+    addView({ path: activePath, fullPath: activePath + search, title: page.meta!.title!, icon: page.meta!.icon });
+  }, [addView, page, activePath, search]);
 
-  useEffect(() => {
-    if (!currentRoute) {
-      return;
-    }
-    const path = normalizePath(location.pathname);
-    const title = currentRoute.meta?.title || (currentRoute.name ? String(currentRoute.name) : '');
-    if (!title) {
-      return;
-    }
-    addTagView({
-      fullPath: `${path}${location.search}`,
-      name: String(currentRoute.name || currentRoute.component || path),
-      path,
-      title,
-      icon: currentRoute.meta?.icon,
-      noCache: currentRoute.meta?.noCache,
-      affix: currentRoute.meta?.affix
-    });
-  }, [
-    addTagView,
-    currentRoute,
-    currentRoute?.component,
-    currentRoute?.meta?.affix,
-    currentRoute?.meta?.icon,
-    currentRoute?.meta?.noCache,
-    currentRoute?.meta?.title,
-    currentRoute?.name,
-    location.pathname,
-    location.search
-  ]);
-
-  const hideSidebar = sidebarHide;
-  const siderWidth = device === 'mobile' ? 0 : 216;
   const effectiveSideTheme = dark ? 'theme-dark' : sideTheme;
   const menuTheme = effectiveSideTheme === 'theme-light' ? 'light' : 'dark';
-  const sidebarTextColor = menuTheme === 'dark' ? colorTextLightSolid : colorText;
-  const layoutClassName = [
-    'layout-shell',
-    effectiveSideTheme,
-    sidebarOpened ? 'openSidebar' : 'hideSidebar',
-    hideSidebar ? 'sidebarHide' : '',
-    device
-  ]
-    .filter(Boolean)
-    .join(' ');
-  const userMenuItems = useMemo(
-    () => [
-      {
-        key: 'profile',
-        label: t('navbar.personalCenter')
-      },
-      ...(showSettings
-        ? [
-            {
-              key: 'layout',
-              label: t('navbar.layoutSetting')
-            }
-          ]
-        : []),
-      {
-        type: 'divider' as const
-      },
-      {
-        key: 'logout',
-        label: t('common.logout')
-      }
-    ],
-    [showSettings, t]
+  const layoutClassName = ['layout-shell', effectiveSideTheme, sidebarOpened ? 'openSidebar' : 'hideSidebar', isMobile ? 'mobile' : 'desktop'].join(
+    ' '
   );
+
+  const handleUserMenu = async (key: string) => {
+    if (key === 'profile') navigate('/user/profile');
+    if (key === 'layout') setSettingsOpen(true);
+    if (key === 'logout') {
+      try {
+        await logout();
+        navigate('/login');
+      } catch {
+        // 退出没有完成时，由路由守卫说明原因并提供重试
+      }
+    }
+  };
 
   return (
     <Layout
@@ -288,39 +141,38 @@ export default function MainLayout() {
         ['--menu-bg' as string]: dark ? colorBgContainer : undefined
       }}
     >
+      {isMobile && sidebarOpened && <div className="layout-sider-mask" onClick={toggleSideBar} />}
       {!hideSidebar && (
         <Sider
           className="layout-sider"
           trigger={null}
           collapsible
           collapsed={!sidebarOpened}
-          width={siderWidth}
-          collapsedWidth={device === 'mobile' ? 0 : 56}
+          width={216}
+          collapsedWidth={isMobile ? 0 : 56}
           theme={menuTheme}
         >
-          {sidebarLogo ? (
+          {sidebarLogo && (
             <div className={`sidebar-logo-container ${sidebarOpened ? 'expand' : 'collapse'}`}>
               <img src={logo} alt="logo" className="sidebar-logo" />
               {sidebarOpened && (
-                <span className="sidebar-title" style={{ color: sidebarTextColor }}>
-                  {runtimeConfig.logoTitle || title}
+                <span className="sidebar-title" style={{ color: menuTheme === 'dark' ? colorTextLightSolid : colorText }}>
+                  {runtimeConfig.logoTitle || runtimeConfig.title}
                 </span>
               )}
             </div>
-          ) : null}
+          )}
           <Menu
             className="sidebar-menu"
             theme={menuTheme}
             mode="inline"
-            selectedKeys={[selectedMenuKey]}
+            selectedKeys={[menuPath]}
             openKeys={openKeys}
             items={items}
-            onOpenChange={(keys) => setOpenKeys(keys as string[])}
-            onClick={(evt) => {
-              navigate(evt.key);
-              if (device === 'mobile') {
-                closeSideBar();
-              }
+            onOpenChange={setOpenKeys}
+            onClick={({ key }) => {
+              openMenu(key);
+              if (isMobile) toggleSideBar();
             }}
           />
         </Sider>
@@ -344,11 +196,21 @@ export default function MainLayout() {
                 onClick={toggleSideBar}
               />
             )}
-            <Breadcrumb data-testid="main-breadcrumb" items={breadcrumbItems} />
-            {topNav && <TopNav />}
+            <Breadcrumb data-testid="main-breadcrumb" items={crumbs.map((item) => ({ title: item.meta?.title }))} />
+            {topNav && (
+              <TopNav
+                menus={visibleMenus(menus)}
+                activePath={topPath}
+                onSelect={(path) => {
+                  // 有下级菜单的目录显示在侧栏，其余直接打开
+                  if (menus.find((menu) => menu.path === path)!.children?.length) setSelected({ top: path, visit });
+                  else openMenu(path);
+                }}
+              />
+            )}
           </div>
           <div className="layout-right-menu">
-            {device !== 'mobile' && (
+            {!isMobile && (
               <>
                 <SearchMenu />
                 <NoticeBell />
@@ -361,25 +223,13 @@ export default function MainLayout() {
             <Dropdown
               trigger={['click']}
               menu={{
-                items: userMenuItems,
-                onClick: async ({ key }) => {
-                  if (key === 'profile') {
-                    navigate('/user/profile');
-                    return;
-                  }
-                  if (key === 'layout') {
-                    setSettingsOpen(true);
-                    return;
-                  }
-                  if (key === 'logout') {
-                    try {
-                      await logout();
-                      navigate('/login');
-                    } catch (error) {
-                      modal.msgError(error);
-                    }
-                  }
-                }
+                items: [
+                  { key: 'profile', label: t('navbar.personalCenter') },
+                  { key: 'layout', label: t('navbar.layoutSetting') },
+                  { type: 'divider' },
+                  { key: 'logout', label: t('common.logout') }
+                ],
+                onClick: ({ key }) => void handleUserMenu(key)
               }}
             >
               <button type="button" className="avatar-container" aria-label="打开用户菜单" aria-haspopup="menu">
@@ -392,10 +242,10 @@ export default function MainLayout() {
           </div>
         </Header>
 
-        {tagsView && <TagsViewBar activePath={location.pathname} />}
+        {tagsView && <TagsViewBar activePath={activePath} />}
 
         <Content className="layout-content">
-          <KeepAliveView activePath={location.pathname} noCache={currentRoute?.meta?.noCache} />
+          <KeepAliveView activePath={activePath} noCache={page?.meta?.noCache} />
         </Content>
       </Layout>
 

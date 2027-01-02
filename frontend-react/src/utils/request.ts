@@ -32,10 +32,10 @@ const readPayloadCode = (payload: unknown) => {
     throw new Error('响应契约错误：缺少状态码 code');
   }
   const { code } = record;
-  if (typeof code !== 'number' || !Number.isFinite(code)) {
+  if (!Number.isFinite(code)) {
     throw new Error('响应契约错误：状态码 code 必须是有限数字');
   }
-  return code;
+  return code as number;
 };
 
 const validatePaginationPayload = (payload: unknown) => {
@@ -48,7 +48,7 @@ const validatePaginationPayload = (payload: unknown) => {
   if (!Array.isArray(record.rows)) {
     throw new Error('响应契约错误：分页响应 rows 必须是数组');
   }
-  if (typeof record.total !== 'number' || !Number.isFinite(record.total)) {
+  if (!Number.isFinite(record.total)) {
     throw new Error('响应契约错误：分页响应 total 必须是有限数字');
   }
 };
@@ -92,54 +92,51 @@ let lastSubmit: { url?: string; data: unknown; time: number } | null = null;
 // 旧版本曾把最近一次请求体写入 sessionStorage，启动时清除残留
 cache.session.remove('sessionObj');
 
-service.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    config.headers['Content-Language'] = getLanguage();
+service.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+  config.headers['Content-Language'] = getLanguage();
 
-    const isToken = config.headers?.isToken === false;
-    const isRepeatSubmit = config.headers?.repeatSubmit === false;
-    const isEncrypt = String(config.headers?.isEncrypt) === 'true';
+  const isToken = config.headers?.isToken === false;
+  const isRepeatSubmit = config.headers?.repeatSubmit === false;
+  const isEncrypt = String(config.headers?.isEncrypt) === 'true';
 
-    if (getToken() && !isToken) {
-      config.headers.Authorization = `Bearer ${getToken()}`;
+  if (getToken() && !isToken) {
+    config.headers.Authorization = `Bearer ${getToken()}`;
+  }
+  config.headers.clientid = runtimeConfig.clientId;
+
+  if (config.method === 'get' && config.params) {
+    let url = `${config.url}?${tansParams(config.params)}`;
+    url = url.slice(0, -1);
+    config.params = {};
+    config.url = url;
+  }
+
+  // 请求体可能含密码等敏感字段，最近一次提交只保存在模块内存；FormData 无法按内容判重，直接跳过
+  if (!isRepeatSubmit && (config.method === 'post' || config.method === 'put') && !(config.data instanceof FormData)) {
+    const requestObj = {
+      url: config.url,
+      data: typeof config.data === 'object' ? JSON.stringify(config.data) : config.data,
+      time: Date.now()
+    };
+    const interval = 500;
+    if (lastSubmit && lastSubmit.data === requestObj.data && requestObj.time - lastSubmit.time < interval && lastSubmit.url === requestObj.url) {
+      return Promise.reject(new Error('数据正在处理，请勿重复提交'));
     }
-    config.headers.clientid = runtimeConfig.clientId;
+    lastSubmit = requestObj;
+  }
 
-    if (config.method === 'get' && config.params) {
-      let url = `${config.url}?${tansParams(config.params)}`;
-      url = url.slice(0, -1);
-      config.params = {};
-      config.url = url;
-    }
+  if (runtimeConfig.encrypt && isEncrypt && (config.method === 'post' || config.method === 'put')) {
+    const aesKey = generateAesKey();
+    config.headers[encryptHeader] = encrypt(encryptBase64(aesKey));
+    config.data = typeof config.data === 'object' ? encryptWithAes(JSON.stringify(config.data), aesKey) : encryptWithAes(config.data, aesKey);
+  }
 
-    // 请求体可能含密码等敏感字段，最近一次提交只保存在模块内存；FormData 无法按内容判重，直接跳过
-    if (!isRepeatSubmit && (config.method === 'post' || config.method === 'put') && !(config.data instanceof FormData)) {
-      const requestObj = {
-        url: config.url,
-        data: typeof config.data === 'object' ? JSON.stringify(config.data) : config.data,
-        time: Date.now()
-      };
-      const interval = 500;
-      if (lastSubmit && lastSubmit.data === requestObj.data && requestObj.time - lastSubmit.time < interval && lastSubmit.url === requestObj.url) {
-        return Promise.reject(new Error('数据正在处理，请勿重复提交'));
-      }
-      lastSubmit = requestObj;
-    }
+  if (config.data instanceof FormData) {
+    delete config.headers['Content-Type'];
+  }
 
-    if (runtimeConfig.encrypt && isEncrypt && (config.method === 'post' || config.method === 'put')) {
-      const aesKey = generateAesKey();
-      config.headers[encryptHeader] = encrypt(encryptBase64(aesKey));
-      config.data = typeof config.data === 'object' ? encryptWithAes(JSON.stringify(config.data), aesKey) : encryptWithAes(config.data, aesKey);
-    }
-
-    if (config.data instanceof FormData) {
-      delete config.headers['Content-Type'];
-    }
-
-    return config;
-  },
-  (error: unknown) => Promise.reject(error)
-);
+  return config;
+});
 
 service.interceptors.response.use(
   (res: AxiosResponse) => {
@@ -182,12 +179,9 @@ service.interceptors.response.use(
       if (!isRelogin.show) {
         isRelogin.show = true;
         modal.confirm('登录状态已过期，请重新登录').then((ok) => {
-          if (!ok) {
-            isRelogin.show = false;
-            return;
-          }
           isRelogin.show = false;
-          if (!getToken()) {
+          // 询问期间可能已经重新登录
+          if (ok && !getToken()) {
             // 已在登录页时沿用其自带的 redirect；否则 redirect 携带原始 fullPath，由 encodeURIComponent 编码一次
             navigateTo(currentPath.split(/[?#]/, 1)[0] === '/login' ? currentPath : `/login?redirect=${encodeURIComponent(currentPath)}`);
           }
@@ -219,7 +213,7 @@ service.interceptors.response.use(
     ) {
       useUserStore.getState().invalidateSession();
     }
-    let messageText = error.message || '请求失败';
+    let messageText = error.message;
     if (messageText === 'Network Error') {
       messageText = '后端接口连接异常';
     } else if (messageText.includes('timeout')) {
@@ -232,7 +226,7 @@ service.interceptors.response.use(
   }
 );
 
-export function download(url: string, params: Record<string, unknown>, fileName: string, method: 'get' | 'post' = 'post') {
+export function download(url: string, params: object, fileName: string, method: 'get' | 'post' = 'post') {
   const blobRequest =
     method === 'get'
       ? request.get<Blob>(url, { params, responseType: 'blob' })

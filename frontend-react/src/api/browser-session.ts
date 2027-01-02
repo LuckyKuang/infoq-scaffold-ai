@@ -16,7 +16,7 @@ export class BrowserSessionError extends Error {
 // 此实例不经过业务请求的 Bearer、重复提交缓存或 401 重登拦截器。
 const browserSessionRequest = axios.create({ baseURL: runtimeConfig.apiBase, timeout: 15000, withXSRFToken: false });
 let csrfToken = '';
-let csrfRequest: Promise<string> | undefined;
+let csrfVersion = 0;
 let sessionOperation: Promise<void> = Promise.resolve();
 
 // 响应会修改同名 cookie；版本检查只能挡内存回填，不能阻止旧 Set-Cookie 覆盖新绑定。
@@ -59,25 +59,19 @@ async function callSession(method: 'get' | 'post' | 'put' | 'delete', suffix = '
 
 export function clearBrowserSessionCsrf() {
   csrfToken = '';
-  csrfRequest = undefined;
+  csrfVersion += 1;
 }
 
-function getBrowserSessionCsrf(): Promise<string> {
-  if (csrfToken) return Promise.resolve(csrfToken);
-  if (csrfRequest) return csrfRequest;
-  const pending = callSession('get', '/csrf')
-    .then((data) => {
-      if (typeof data?.token !== 'string' || !data.token || data.headerName !== 'X-XSRF-TOKEN') {
-        throw new BrowserSessionError(0, '浏览器会话 CSRF 响应无效');
-      }
-      if (csrfRequest === pending) csrfToken = data.token;
-      return data.token as string;
-    })
-    .finally(() => {
-      if (csrfRequest === pending) csrfRequest = undefined;
-    });
-  csrfRequest = pending;
-  return pending;
+async function getBrowserSessionCsrf(): Promise<string> {
+  if (csrfToken) return csrfToken;
+  const version = csrfVersion;
+  const data = await callSession('get', '/csrf');
+  if (typeof data?.token !== 'string' || !data.token || data.headerName !== 'X-XSRF-TOKEN') {
+    throw new BrowserSessionError(0, '浏览器会话 CSRF 响应无效');
+  }
+  // 等待期间会话已失效时，只用于当前操作，不留给下一个会话
+  if (version === csrfVersion) csrfToken = data.token;
+  return data.token;
 }
 
 export function bindBrowserSession(token: string) {

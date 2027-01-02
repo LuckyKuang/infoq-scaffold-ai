@@ -7,8 +7,7 @@ import { isWhiteListRoute } from '@/router/public-routes';
 import { useUserStore } from '@/store/modules/user';
 import * as browserApi from '@/api/browser-session';
 import { removeToken } from '@/utils/auth';
-import { filterDynamicRoutes, usePermissionStore } from '@/store/modules/permission';
-import type { AppRoute } from '@/types/router';
+import { usePermissionStore } from '@/store/modules/permission';
 
 const initialBootstrap = useUserStore.getState().bootstrapSession;
 const renderGuard = (base = '/', path = 'system/user') =>
@@ -69,7 +68,7 @@ describe('router/auth-permission', () => {
     removeToken();
     const restore = vi.spyOn(browserApi, 'restoreBrowserSession').mockResolvedValue({ access_token: 'restored' });
     const getInfo = vi.fn(async () => undefined);
-    const routes = vi.fn(async () => []);
+    const routes = vi.fn(async () => undefined);
     const realtime = vi.fn();
     useUserStore.setState({ bootstrapSession: initialBootstrap, sessionState: 'unknown', getInfo, initializeRealtimeChannels: realtime });
     usePermissionStore.setState({ generateRoutes: routes });
@@ -133,16 +132,6 @@ describe('router/auth-permission', () => {
     renderGuard('/', 'oauth/callback?loginTicket=ticket');
     expect(screen.getByText('Protected')).toBeInTheDocument();
     expect(bootstrap).not.toHaveBeenCalled();
-  });
-
-  it('filters dynamic routes by permissions and roles', () => {
-    useUserStore.setState({ permissions: ['system:user:list'], roles: ['admin'] });
-    const routes: AppRoute[] = [
-      { path: '/a', permissions: ['system:user:list'] },
-      { path: '/b', roles: ['admin'] },
-      { path: '/c', permissions: ['system:user:remove'] }
-    ];
-    expect(filterDynamicRoutes(routes).map(({ path }) => path)).toEqual(['/a', '/b']);
   });
 
   it('keeps authentication public paths explicit', () => {

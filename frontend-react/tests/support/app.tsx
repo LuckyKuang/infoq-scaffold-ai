@@ -4,14 +4,15 @@ import { createRoot, type Root } from 'react-dom/client';
 import { BrowserRouter, type NavigateFunction, Route, Routes, useNavigate } from 'react-router-dom';
 import type { StoreApi } from 'zustand';
 import App from '@/App';
+import { RouterEffects } from '@/router/AppRouter';
 import RootProviders from '@/RootProviders';
 import { clearBrowserSessionCsrf } from '@/api/browser-session';
-import { clearDictCache } from '@/hooks/useDictOptions';
-import i18n from '@/lang';
-import { useAppStore } from '@/store/modules/app';
+import useDictOptions, { clearDictCache } from '@/hooks/useDictOptions';
+import i18n, { getLanguage } from '@/lang';
+import { readPreferences, useAppStore } from '@/store/modules/app';
 import { useNoticeStore } from '@/store/modules/notice';
 import { usePermissionStore } from '@/store/modules/permission';
-import { useSettingsStore } from '@/store/modules/settings';
+import { readLayoutSettings, useSettingsStore } from '@/store/modules/settings';
 import { useTagsViewStore } from '@/store/modules/tagsView';
 import { useUserStore } from '@/store/modules/user';
 import { setToken } from '@/utils/auth';
@@ -93,6 +94,7 @@ export const open = async (Page: ComponentType<any>, options: OpenOptions = {}):
   window.history.replaceState(null, '', at);
   return show(
     <BrowserRouter>
+      <RouterEffects />
       <Navigator />
       <Routes>
         <Route path={route ?? at.split(/[?#]/)[0]} element={<Page {...options.props} />} />
@@ -132,6 +134,10 @@ export const serveSession = (session: Session | null = {}) => {
 /** 从指定地址打开整个应用，经过真实的路由守卫和会话恢复。 */
 export const startApp = async (at: string): Promise<Screen> => {
   await closeApp();
+  // 与刷新浏览器一致，重新读取保存的语言、尺寸、侧栏和布局设置
+  useAppStore.setState(readPreferences());
+  useSettingsStore.setState(readLayoutSettings());
+  await i18n.changeLanguage(getLanguage());
   window.history.replaceState(null, '', at);
   return show(<App />);
 };
@@ -151,6 +157,22 @@ export const closeApp = async () => {
   clearBrowserSessionCsrf();
   clearDictCache();
   if (i18n.language !== 'zh_CN') await i18n.changeLanguage('zh_CN');
+};
+
+function DictionaryReader({ type }: { type: string }) {
+  useDictOptions(type);
+  return null;
+}
+
+/** 像其他页面那样使用一个字典，返回它是否需要重新读取。 */
+export const readDictionary = async (type: string) => {
+  const requests = () => backend.calls(`GET /system/dict/data/type/${type}`).length;
+  const before = requests();
+  const reader = createRoot(document.createElement('div'));
+  reader.render(<DictionaryReader type={type} />);
+  await settle();
+  reader.unmount();
+  return requests() > before ? '重新读取' : '使用缓存';
 };
 
 /** 当前地址，包含查询参数。 */

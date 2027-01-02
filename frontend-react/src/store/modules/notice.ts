@@ -18,6 +18,8 @@ type NoticeState = {
 };
 
 const DEFAULT_PAGE_SIZE = 10;
+// 每次清空后递增，使清空前发出的请求失效
+let generation = 0;
 
 export const useNoticeStore = create<NoticeState>((set, get) => ({
   notices: [],
@@ -26,12 +28,13 @@ export const useNoticeStore = create<NoticeState>((set, get) => ({
   pageSize: DEFAULT_PAGE_SIZE,
   refresh: async (requestedPageSize) => {
     const pageSize = requestedPageSize ?? get().pageSize;
+    const current = generation;
     set({ loading: true, pageSize });
     try {
       const [listResponse, unreadResponse] = await Promise.all([listMessages({ pageNum: 1, pageSize }), getUnreadMessageCount()]);
-      set({ notices: listResponse.rows, unreadCount: unreadResponse.data });
+      if (current === generation) set({ notices: listResponse.rows, unreadCount: unreadResponse.data });
     } finally {
-      set({ loading: false });
+      if (current === generation) set({ loading: false });
     }
   },
   markRead: async (messageId) => {
@@ -46,5 +49,8 @@ export const useNoticeStore = create<NoticeState>((set, get) => ({
     await deleteMessages(messageIds);
     await get().refresh();
   },
-  clearNotices: () => set({ notices: [], unreadCount: 0, loading: false, pageSize: DEFAULT_PAGE_SIZE })
+  clearNotices: () => {
+    generation++;
+    set({ notices: [], unreadCount: 0, loading: false, pageSize: DEFAULT_PAGE_SIZE });
+  }
 }));

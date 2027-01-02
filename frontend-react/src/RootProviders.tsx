@@ -2,6 +2,8 @@ import { type ReactNode, useEffect, useMemo } from 'react';
 import { App as AntdApp, ConfigProvider, theme } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import enUS from 'antd/locale/en_US';
+// 日期控件的星期和月份名称
+import 'dayjs/locale/zh-cn';
 import AntdAppBridge from '@/components/AntdAppBridge';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { useAppStore } from '@/store/modules/app';

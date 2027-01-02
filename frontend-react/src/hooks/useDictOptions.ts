@@ -23,7 +23,8 @@ const mapDictDataToOption = (item: DictDataVO): DictDataOption => ({
   elTagClass: item.cssClass || undefined
 });
 
-export default function useDictOptions(...types: string[]) {
+/** 按类型读取字典；尚未加载完成或读取失败时为空列表。 */
+export default function useDictOptions<T extends string>(...types: T[]): Record<T, DictDataOption[]> {
   const typeKey = types.filter(Boolean).join('|');
   const uniqueTypes = useMemo(() => Array.from(new Set(typeKey.split('|').filter(Boolean))), [typeKey]);
   const [optionsMap, setOptionsMap] = useState<Record<string, DictDataOption[]>>(() =>
@@ -90,5 +91,5 @@ export default function useDictOptions(...types: string[]) {
   return uniqueTypes.reduce<Record<string, DictDataOption[]>>((result, type) => {
     result[type] = optionsMap[type] || [];
     return result;
-  }, {});
+  }, {}) as Record<T, DictDataOption[]>;
 }

@@ -216,6 +216,22 @@ html[data-theme-mode='dark'] .search {
   inset: 0;
 }
 
+/* 窄屏空间不足，展开的侧栏浮在内容上方 */
+.layout-shell.mobile .layout-sider {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 1001;
+  overflow: auto;
+}
+
+.layout-sider-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgb(0 0 0 / 30%);
+}
+
 .layout-shell .layout-sider {
   background: var(--menu-bg) !important;
   border-inline-end: 1px solid var(--menu-border);
@@ -481,37 +497,6 @@ html[data-theme-mode='dark'] .tags-view-tabs .ant-tabs-tab {
 html[data-theme-mode='dark'] .tags-view-tabs .ant-tabs-tab.ant-tabs-tab-active {
   border-color: var(--iq-accent-text) !important;
   background: var(--iq-accent-soft) !important;
-}
-
-.tags-view-contextmenu {
-  position: fixed;
-  z-index: 2000;
-  margin: 0;
-  min-width: 120px;
-  padding: 6px 0;
-  list-style: none;
-  border-radius: 4px;
-  background: #ffffff;
-  box-shadow: 0 2px 12px rgb(0 0 0 / 12%);
-}
-
-.tags-view-contextmenu li {
-  cursor: pointer;
-  padding: 8px 16px;
-  color: #303133;
-  font-size: 13px;
-  line-height: 1;
-}
-
-.tags-view-contextmenu li:hover {
-  background: var(--iq-accent-soft);
-  color: var(--iq-accent-text);
-}
-
-.tags-view-contextmenu-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .layout-content {

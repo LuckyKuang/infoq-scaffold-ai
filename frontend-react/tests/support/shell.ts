@@ -1,6 +1,6 @@
 import { serveSession, startApp, type Session } from './app';
 import { backend, ok, page } from './backend';
-import type { Screen } from './screen';
+import { Screen, settle } from './screen';
 
 /** 菜单接口返回的一项，默认值与后端 RouterVo 一致。 */
 export const menu = (name: string, path: string, component: string, title: string, more: object = {}) => ({
@@ -62,3 +62,75 @@ export const openShell = (at = '/index', { unread = 0, ...session }: Session & {
     .on('GET /monitor/server', ok(server));
   return startApp(at);
 };
+
+const text = (element: Element | null | undefined) => (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+const fire = async (element: Element, type: string, init: MouseEventInit = {}) => {
+  element.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, ...init }));
+  await settle();
+};
+const byText = (selector: string, name: string) => {
+  const found = [...document.querySelectorAll(selector)];
+  const element = found.find((item) => text(item) === name);
+  if (!element) throw new Error(`没有“${name}”，现有：${found.map(text).join('、')}`);
+  return element;
+};
+const body = new Screen(() => document.body);
+
+/** 页面顶部的标签页。 */
+export const tabs = {
+  all: () => [...document.querySelectorAll('.tags-view-tabs .ant-tabs-tab')].map(text),
+  active: () => text(document.querySelector('.tags-view-tabs .ant-tabs-tab-active')),
+  find: (title: string) => byText('.tags-view-tabs .ant-tabs-tab', title),
+  select: (title: string) => fire(tabs.find(title).querySelector('.ant-tabs-tab-btn')!, 'click'),
+  /** 标签页上的关闭图标；固定的标签页没有。 */
+  closeIcon: (title: string) => tabs.find(title).querySelector('.ant-tabs-tab-remove'),
+  close: (title: string) => fire(tabs.closeIcon(title)!, 'click'),
+  /** 打开右键菜单，返回其中的操作。 */
+  async menu(title: string) {
+    await fire(tabs.find(title).querySelector('.ant-dropdown-trigger')!, 'contextmenu');
+    return body.menuItems();
+  },
+  async choose(title: string, action: string) {
+    await tabs.menu(title);
+    await body.choose(action);
+  }
+};
+
+const MENU = '.sidebar-menu';
+const TITLE = '.ant-menu-submenu-title';
+
+/** 左侧菜单。 */
+export const sidebar = {
+  element: () => document.querySelector<HTMLElement>('.layout-sider'),
+  /** 展开全部目录，返回各级菜单的文字；下级菜单在数组中。 */
+  async tree(): Promise<unknown[]> {
+    for (;;) {
+      const closed = document.querySelector(`${MENU} .ant-menu-submenu:not(.ant-menu-submenu-open) > ${TITLE}`);
+      if (!closed) break;
+      await fire(closed, 'click');
+    }
+    const read = (list: Element): unknown[] =>
+      [...list.children].map((item) =>
+        item.matches('.ant-menu-submenu') ? [text(item.querySelector(TITLE)), ...read(item.querySelector('ul')!)] : text(item)
+      );
+    return read(document.querySelector(MENU)!);
+  },
+  /** 当前展开的目录。 */
+  opened: () => [...document.querySelectorAll(`${MENU} .ant-menu-submenu-open > ${TITLE}`)].map(text),
+  active: () => text(document.querySelector(`${MENU} .ant-menu-item-selected`)),
+  find: (title: string) => byText(`${MENU} .ant-menu-item`, title),
+  /** 依次展开目录并点击最后一项。 */
+  async open(...path: string[]) {
+    for (const title of path.slice(0, -1)) {
+      const entry = byText(`${MENU} ${TITLE}`, title);
+      if (!entry.parentElement!.matches('.ant-menu-submenu-open')) await fire(entry, 'click');
+    }
+    await fire(sidebar.find(path.at(-1)!), 'click');
+  }
+};
+
+/** 面包屑的文字。 */
+export const crumbs = () => [...document.querySelectorAll('.layout-header .ant-breadcrumb li:not(.ant-breadcrumb-separator)')].map(text);
+
+/** 点击指定选择器中文字相同的元素。 */
+export const pressText = (selector: string, name: string) => fire(byText(selector, name), 'click');

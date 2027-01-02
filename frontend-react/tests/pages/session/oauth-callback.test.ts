@@ -1,3 +1,4 @@
+import { createElement, StrictMode, useEffect, useState } from 'react';
 import OAuthCallbackPage from '@/pages/oauth-callback';
 import { CLIENT_ID, currentPath, open, serveSession, TOKEN } from '../../support/app';
 import { backend, fail, ok } from '../../support/backend';
@@ -19,6 +20,19 @@ describe('第三方登录回调页', () => {
     expect(call.headers).toMatchObject({ isencrypt: 'true' });
     expect(backend.last('PUT /auth/browser-session').headers.authorization).toBe(`Bearer ${TOKEN}`);
     expect(currentPath()).toBe('/user/profile');
+  });
+
+  it('票据只能使用一次，开发模式下重复渲染也只提交一次', async () => {
+    // 严格模式只对后加入的内容重复执行副作用
+    const Later = () => {
+      const [ready, setReady] = useState(false);
+      useEffect(() => setReady(true), []);
+      return ready && createElement(StrictMode, null, createElement(OAuthCallbackPage));
+    };
+    await open(Later, { permissions: null, at: '/oauth/callback?loginTicket=ticket-1' });
+
+    expect(backend.calls('POST /auth/oauth/ticket')).toHaveLength(1);
+    expect(currentPath()).toBe('/index');
   });
 
   it('没有指定回跳地址时进入首页', async () => {
@@ -45,6 +59,7 @@ describe('第三方登录回调页', () => {
     ['?loginTicket=', '登录凭据缺失，请重新登录'],
     ['?error=', '登录凭据缺失，请重新登录'],
     ['?loginTicket=ticket-1&redirect=%2F%2Fevil.example', '登录回跳地址无效，请从站内页面重新进入'],
+    ['?loginTicket=ticket-1&redirect=%2Findex&redirect=%2Fuser%2Fprofile', '登录回跳地址无效，请从站内页面重新进入'],
     ['?loginTicket=ticket-1&redirect', '登录回跳地址无效，请从站内页面重新进入']
   ])('参数为 %s 时不换取登录并说明“%s”', async (query, message) => {
     const screen = await openCallback(query);

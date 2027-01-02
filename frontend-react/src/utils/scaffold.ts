@@ -1,3 +1,5 @@
+import type { Dayjs } from 'dayjs';
+
 type ParseTimeInput = Date | string | number;
 type TimeFormatKey = 'y' | 'm' | 'd' | 'h' | 'i' | 's' | 'a';
 type DictEntry = {
@@ -5,7 +7,6 @@ type DictEntry = {
   value: string | number;
 };
 type DictSource = DictEntry[] | Record<string, DictEntry>;
-type SearchParamsCarrier = Record<string, unknown> & { params?: Record<string, unknown> };
 type PrimitiveValue = string | number | boolean | null | undefined;
 type TreeNode = Record<string, unknown>;
 
@@ -31,7 +32,10 @@ export function parseTime(time?: ParseTimeInput | null, pattern?: string) {
     if (typeof timeValue === 'string' && /^[0-9]+$/.test(timeValue)) {
       timeValue = parseInt(timeValue, 10);
     } else if (typeof timeValue === 'string') {
-      timeValue = timeValue.replace(/-/gm, '/').replace('T', ' ').replace(/\.[\d]{3}/gm, '');
+      timeValue = timeValue
+        .replace(/-/gm, '/')
+        .replace('T', ' ')
+        .replace(/\.[\d]{3}/gm, '');
     }
     if (typeof timeValue === 'number' && timeValue.toString().length === 10) {
       timeValue = timeValue * 1000;
@@ -61,28 +65,10 @@ export function parseTime(time?: ParseTimeInput | null, pattern?: string) {
   });
 }
 
-/**
- * 添加日期范围
- * @param params
- * @param dateRange
- * @param propName
- */
-export const addDateRange = <T extends SearchParamsCarrier>(
-  params: T,
-  dateRange: Array<string | number | undefined>,
-  propName?: string
-): T & { params: Record<string, unknown> } => {
-  const search = params as T & { params: Record<string, unknown> };
-  search.params = isRecord(search.params) ? search.params : {};
-  const currentDateRange = Array.isArray(dateRange) ? dateRange : [];
-  if (typeof propName === 'undefined') {
-    search.params.beginTime = currentDateRange[0];
-    search.params.endTime = currentDateRange[1];
-  } else {
-    search.params[`begin${propName}`] = currentDateRange[0];
-    search.params[`end${propName}`] = currentDateRange[1];
-  }
-  return search;
+/** 在查询条件中加入选择的起止时间；name 是时间字段的名称，例如 CreateTime。 */
+export const addDateRange = <T extends object>(query: T, range: [Dayjs, Dayjs] | null, name = 'Time') => {
+  const [begin, end] = (range ?? []).map((item) => item.format('YYYY-MM-DD HH:mm:ss'));
+  return { ...query, params: { [`begin${name}`]: begin, [`end${name}`]: end } };
 };
 
 // 回显数据字典
@@ -95,11 +81,7 @@ export const selectDictLabel = (datas: DictSource, value: number | string | unde
 };
 
 // 回显数据字典（字符串数组）
-export const selectDictLabels = (
-  datas: DictSource,
-  value: string | number | Array<string | number> | undefined,
-  separator?: string
-) => {
+export const selectDictLabels = (datas: DictSource, value: string | number | Array<string | number> | undefined, separator?: string) => {
   if (value === undefined || value === null || value === '') {
     return '';
   }

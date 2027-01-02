@@ -101,18 +101,18 @@ RegisterPage / ForgotPasswordPage
 ```text
 getRouters()
 -> res.data
--> filterAsyncRouter()
--> withAbsoluteRoutePaths()
--> buildRouteComponentMap()
--> sidebarRouters / topbarRouters / routeComponentMap
+-> buildMenus()
+-> reportRouteConflicts()
+-> indexMenus()
+-> menus / pages
 ```
 
 页面真正渲染时，`BackendRouteView.tsx` 会按以下顺序解析：
 
-1. 先按当前 pathname 查 `routeComponentMap`
-2. 查不到时按路径推导 `component` 名
-3. 对 `Layout`、`ParentView`、`InnerLink` 做特殊分支
-4. 最终调用 `resolvePageComponent(componentName)` 懒加载页面
+1. 用 `getPage(pathname)` 查找菜单中分配的页面，先精确匹配，再匹配带参数的地址（如 `/system/user-auth/role/:userId`）
+2. 目录（`Layout`、`ParentView`）跳转到第一个可显示的子菜单，`InnerLink` 显示内嵌网页
+3. 其余用 `resolvePageComponent(componentName)` 懒加载页面
+4. 菜单中没有的地址显示 404，不按地址推测页面
 
 这意味着当前前端“菜单是什么”和“页面组件在哪里”的桥梁，不是单一文件，而是 `permission store + route transform + BackendRouteView` 三段协作。
 

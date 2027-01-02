@@ -5,6 +5,7 @@ export interface DictDataQuery extends PageQuery {
 }
 
 export interface DictDataVO extends BaseEntity {
+  dictType: string;
   dictCode: string;
   dictLabel: string;
   dictValue: string;

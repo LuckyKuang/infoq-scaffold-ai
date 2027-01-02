@@ -33,6 +33,8 @@ const toTagColor = (type?: ElTagType) => {
 };
 
 export default function DictTag({ options, value, showValue = true, separator = ',' }: DictTagProps) {
+  // 字典尚未加载完成时不显示原始值
+  if (!options.length) return null;
   const values = toValues(value, separator);
   const matched = options.filter((item) => values.some((val) => String(item.value) === val));
   const unmatched = values.filter((val) => !options.some((item) => String(item.value) === val));
@@ -40,12 +42,8 @@ export default function DictTag({ options, value, showValue = true, separator = 
   return (
     <>
       {matched.map((item) => {
-        if (!item.elTagType && !item.elTagClass) {
-          return (
-            <span key={String(item.value)} className={item.elTagClass}>
-              {item.label}{' '}
-            </span>
-          );
+        if ((!item.elTagType || item.elTagType === 'default') && !item.elTagClass) {
+          return <span key={String(item.value)}>{item.label} </span>;
         }
         return (
           <Tag key={String(item.value)} color={toTagColor(item.elTagType)} className={item.elTagClass}>

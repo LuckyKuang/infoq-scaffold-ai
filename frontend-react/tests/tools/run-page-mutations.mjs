@@ -52,7 +52,7 @@ const startWorker = () => {
   let child = start();
   return {
     stop: () => child.kill(),
-    failure: (tests, mutant = '', limit = 300_000) =>
+    failure: (tests, mutant = '', limit = 300_000, only = undefined) =>
       new Promise((resolve, reject) => {
         const finish = (settle, value) => {
           clearTimeout(timer);
@@ -68,7 +68,7 @@ const startWorker = () => {
         }, limit);
         child.once('exit', () => finish(reject, new Error('测试进程意外退出')));
         child.once('message', ({ reason, error }) => (error ? finish(reject, new Error(error)) : finish(resolve, reason)));
-        child.send({ tests, mutant });
+        child.send({ tests, mutant, only });
       })
   };
 };
@@ -130,25 +130,36 @@ await inParallel(covered, async (page, worker) => {
 });
 if (unopened.length) fail(`测试没有真正打开这些页面：${unopened.join('、')}`);
 
-await inParallel(
-  covered.flatMap((page) => page.mutants.map((mutant) => ({ page, mutant }))),
-  async ({ page, mutant }, worker) => {
-    const usual = page.tests.reduce((sum, file) => sum + durations.get(file), 0);
-    mutant.reason = await worker.failure(page.tests, `${page.file}#${mutant.index}`, Math.max(MIN_TIMEOUT, usual * TIMEOUT_FACTOR));
-  }
-);
-stop();
+/** 用例单独运行时在原始代码上是否通过；依赖其他用例才能通过的，不能单独使用。 */
+const alone = new Map();
+const passesAlone = (name, tests, worker) => {
+  if (!alone.has(name))
+    alone.set(
+      name,
+      worker.failure(tests, '', undefined, [name]).then((reason) => !reason)
+    );
+  return alone.get(name);
+};
+/** 先运行发现过附近改动的用例，没有发现时再运行全部用例；结论与直接运行全部用例相同，但快得多。 */
+const inspect = async (page, mutant, worker) => {
+  const usual = page.tests.reduce((sum, file) => sum + durations.get(file), 0);
+  const limit = Math.max(MIN_TIMEOUT, usual * TIMEOUT_FACTOR);
+  const id = `${page.file}#${mutant.index}`;
+  const distance = (other) => Math.abs(other.line - mutant.line);
+  const nearby = page.mutants.filter((other) => other.test).sort((a, b) => distance(a) - distance(b));
+  const names = [...new Set(nearby.map((other) => other.test))].slice(0, 3);
+  const usable = [];
+  for (const name of names) if (await passesAlone(name, page.tests, worker)) usable.push(name);
+  mutant.reason = (usable.length && (await worker.failure(page.tests, id, limit, usable))) || (await worker.failure(page.tests, id, limit));
+  // 超时和文件级错误没有用例名称
+  const [name] = mutant.reason.split('\n');
+  if (name.includes(' > ')) mutant.test = name;
+};
 
-let total = 0;
-let stuck = 0;
-let detected = 0;
-for (const { file, mutants } of covered) {
+const report = ({ file, mutants }) => {
   const missed = mutants.filter((mutant) => !mutant.reason).sort((a, b) => a.line - b.line);
-  const rate = (100 * (mutants.length - missed.length)) / mutants.length;
-  total += mutants.length;
   const loops = mutants.filter((mutant) => mutant.reason === STUCK);
-  stuck += loops.length;
-  detected += mutants.length - missed.length;
+  const rate = (100 * (mutants.length - missed.length)) / mutants.length;
   if (rate < minimum) process.exitCode = 1;
   console.log(`${file.replace('src/', '')}  ${mutants.length - missed.length}/${mutants.length}  ${rate.toFixed(1)}%`);
   if ('verbose' in options) {
@@ -157,7 +168,22 @@ for (const { file, mutants } of covered) {
   }
   for (const { line, kind, original } of loops) console.log(`    超时 第 ${line} 行 ${kind}: ${original.slice(0, 110)}`);
   for (const mutant of missed) console.log(`    未发现 第 ${mutant.line} 行 ${mutant.kind}: ${mutant.original.slice(0, 110)}`);
-}
+};
+
+await inParallel(
+  covered.flatMap((page) => page.mutants.map((mutant) => ({ page, mutant }))),
+  async ({ page, mutant }, worker) => {
+    await inspect(page, mutant, worker);
+    page.done = (page.done ?? 0) + 1;
+    if (page.done === page.mutants.length) report(page);
+  }
+);
+stop();
+
+const checked = covered.flatMap((page) => page.mutants);
+const total = checked.length;
+const detected = checked.filter((mutant) => mutant.reason).length;
+const stuck = checked.filter((mutant) => mutant.reason === STUCK).length;
 const untested = pages.filter((page) => !page.tests.length).map((page) => page.file.replace('src/', ''));
 if (untested.length) console.log(`没有页面测试：${untested.join('、')}`);
 console.log(`共改坏 ${total} 处，发现 ${detected} 处（其中 ${stuck} 处因用例无法结束而判定），检出率 ${((100 * detected) / total).toFixed(1)}%`);

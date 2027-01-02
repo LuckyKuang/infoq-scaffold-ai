@@ -42,14 +42,8 @@ export type UserState = {
 
 const getRealtimeSSEUrl = () => `${runtimeConfig.apiBase}/resource/sse`;
 
-const getRealtimeWebSocketUrl = () => {
-  const baseApi = runtimeConfig.apiBase;
-  if (typeof window === 'undefined' || !window.location?.host) {
-    return `${baseApi}/resource/websocket`;
-  }
-  const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
-  return `${protocol}${window.location.host}${baseApi}/resource/websocket`;
-};
+/** http 对应 ws，https 对应 wss。 */
+const getRealtimeWebSocketUrl = () => `${window.location.origin.replace(/^http/, 'ws')}${runtimeConfig.apiBase}/resource/websocket`;
 
 let sessionVersion = 0;
 let bootstrapRequest: Promise<void> | undefined;
@@ -65,9 +59,9 @@ const clearLocalSession = (set: (state: Partial<UserState>) => void) => {
   closeSSE();
   closeWebSocket();
   removeToken();
-  usePermissionStore.setState({ routes: [], addRoutes: [], defaultRoutes: [], topbarRouters: [], sidebarRouters: [], routeComponentMap: {} });
+  usePermissionStore.setState({ menus: [], pages: {} });
   useNoticeStore.getState().clearNotices();
-  useTagsViewStore.setState({ visitedViews: [], cachedViews: [] });
+  useTagsViewStore.setState({ visitedViews: [] });
   set({ token: '', roles: [], permissions: [], name: '', nickname: '', avatar: '', userId: '', bootstrapReady: false });
 };
 
@@ -83,7 +77,7 @@ const bindLoginToken = async (token: string, version: number, set: (state: Parti
   } catch (error) {
     if (version === sessionVersion) {
       clearLocalSession(set);
-      set({ sessionState: 'failed', sessionError: error instanceof Error ? error.message : '登录会话绑定失败' });
+      set({ sessionState: 'failed', sessionError: (error as Error).message });
     }
     if (token) {
       try {
@@ -142,7 +136,6 @@ export const useUserStore = create<UserState>((set, get) => ({
     });
   },
   initializeRealtimeChannels: () => {
-    if (!get().bootstrapReady || !getToken()) return;
     initSSE(getRealtimeSSEUrl());
     initWebSocket(getRealtimeWebSocketUrl());
   },
@@ -175,7 +168,7 @@ export const useUserStore = create<UserState>((set, get) => ({
           return;
         }
         clearBrowserSessionCsrf();
-        set({ sessionState: 'failed', sessionError: error instanceof Error ? error.message : '会话初始化失败，请重试' });
+        set({ sessionState: 'failed', sessionError: (error as Error).message });
         throw error;
       } finally {
         if (bootstrapRequest === pending) bootstrapRequest = undefined;
@@ -195,7 +188,7 @@ export const useUserStore = create<UserState>((set, get) => ({
     if (logoutRequest) return logoutRequest;
     set({ logoutState: 'pending', sessionError: '' });
     get().invalidateSession();
-    const pending = (async () => {
+    logoutRequest = (async () => {
       try {
         await deleteBrowserSession();
         set({ logoutState: 'idle', sessionState: 'anonymous', sessionError: '' });
@@ -203,12 +196,11 @@ export const useUserStore = create<UserState>((set, get) => ({
         set({ logoutState: 'failed', sessionError: '退出未完成，服务端会话撤销未获确认，请重试退出' });
         throw error;
       } finally {
-        if (logoutRequest === pending) logoutRequest = undefined;
+        logoutRequest = undefined;
         notifySessionChange('logout');
       }
     })();
-    logoutRequest = pending;
-    return pending;
+    return logoutRequest;
   },
   setAvatar: (value) => set({ avatar: value })
 }));
@@ -222,11 +214,7 @@ window.addEventListener('storage', (event) => {
     return;
   }
   if (!change || typeof change !== 'object') return;
-  if (
-    change.scope === 'react' &&
-    change.clientId === runtimeConfig.clientId &&
-    (change.action === 'bound' || change.action === 'logout')
-  ) {
+  if (change.scope === 'react' && change.clientId === runtimeConfig.clientId && (change.action === 'bound' || change.action === 'logout')) {
     useUserStore.getState().invalidateSession();
   }
 });

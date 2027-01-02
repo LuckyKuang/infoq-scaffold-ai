@@ -1,5 +1,6 @@
 import { message, Modal, notification } from 'antd';
 import type { ArgsProps } from 'antd/es/notification/interface';
+import { createElement } from 'react';
 
 const LOADING_MESSAGE_KEY = 'global-loading';
 let loadingCloser: (() => void) | null = null;
@@ -57,6 +58,14 @@ const modal = {
     getModalApi().info({
       title: '系统提示',
       content: asText(content)
+    }),
+  /** 逐行显示结果；内容始终作为文字处理。 */
+  alertLines: (title: string, lines: string[]) =>
+    getModalApi().info({
+      title,
+      width: 560,
+      okText: '确定',
+      content: createElement('div', { style: { maxHeight: '50vh', overflowY: 'auto', whiteSpace: 'pre-line' } }, lines.join('\n'))
     }),
   alertError: (content: unknown) =>
     getModalApi().error({

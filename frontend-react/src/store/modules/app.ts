@@ -3,56 +3,37 @@ import { create } from 'zustand';
 export type DeviceType = 'desktop' | 'mobile';
 export type AppSize = 'large' | 'middle' | 'small';
 
-const readPersistedSize = (): AppSize => {
-  const persistedSize = localStorage.getItem('size');
-  if (persistedSize === 'large' || persistedSize === 'middle' || persistedSize === 'small') {
-    return persistedSize;
-  }
-  if (persistedSize === 'default') {
-    return 'middle';
-  }
-  return 'middle';
+const SIZES = ['large', 'middle', 'small'];
+const isSidebarOpened = () => localStorage.getItem('sidebarStatus') !== '0';
+
+/** 用户上次选择的语言、界面尺寸和侧栏状态。 */
+export const readPreferences = () => {
+  const size = localStorage.getItem('size') ?? '';
+  return {
+    sidebarOpened: isSidebarOpened(),
+    language: localStorage.getItem('language') || 'zh_CN',
+    size: (SIZES.includes(size) ? size : 'middle') as AppSize
+  };
 };
 
-type AppState = {
-  sidebarOpened: boolean;
-  sidebarHide: boolean;
+type AppState = ReturnType<typeof readPreferences> & {
   device: DeviceType;
-  language: string;
-  size: AppSize;
   toggleSideBar: () => void;
-  closeSideBar: () => void;
-  openSideBar: () => void;
-  toggleDevice: (device: DeviceType) => void;
-  toggleSideBarHide: (status: boolean) => void;
+  /** 窄屏时收起侧栏；回到宽屏时恢复用户在宽屏上的选择。 */
+  setDevice: (device: DeviceType) => void;
   changeLanguage: (language: string) => void;
   setSize: (size: AppSize) => void;
 };
 
-const sidebarStatus = localStorage.getItem('sidebarStatus');
-
-export const useAppStore = create<AppState>((set) => ({
-  sidebarOpened: sidebarStatus ? sidebarStatus === '1' : true,
-  sidebarHide: false,
+export const useAppStore = create<AppState>((set, get) => ({
+  ...readPreferences(),
   device: 'desktop',
-  language: localStorage.getItem('language') || 'zh_CN',
-  size: readPersistedSize(),
-  toggleSideBar: () =>
-    set((state) => {
-      const next = !state.sidebarOpened;
-      localStorage.setItem('sidebarStatus', next ? '1' : '0');
-      return { sidebarOpened: next };
-    }),
-  closeSideBar: () => {
-    localStorage.setItem('sidebarStatus', '0');
-    set({ sidebarOpened: false });
+  toggleSideBar: () => {
+    const { device, sidebarOpened } = get();
+    if (device === 'desktop') localStorage.setItem('sidebarStatus', sidebarOpened ? '0' : '1');
+    set({ sidebarOpened: !sidebarOpened });
   },
-  openSideBar: () => {
-    localStorage.setItem('sidebarStatus', '1');
-    set({ sidebarOpened: true });
-  },
-  toggleDevice: (device) => set({ device }),
-  toggleSideBarHide: (status) => set({ sidebarHide: status }),
+  setDevice: (device) => set({ device, sidebarOpened: device === 'desktop' && isSidebarOpened() }),
   changeLanguage: (language) => {
     localStorage.setItem('language', language);
     set({ language });

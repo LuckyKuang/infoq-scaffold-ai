@@ -9,9 +9,9 @@
 - `AppRouter.tsx`：固定路由树与外层 `BrowserRouter` 壳；`RouterEffects` 把当前 fullPath 同步给 `utils/router-utils`，供 401 重登弹窗保留 redirect。
 - `AuthGuard.tsx`：登录态检查、用户信息初始化、动态路由装配引导、实时通道恢复与初始化失败清理。
 - `public-routes.ts`：登录前公开路由白名单匹配。
-- `BackendRouteView.tsx`：后端组件名到真实页面组件的解析与 tags view 同步。
-- `route-transform.ts`：后端菜单结构转换、组件映射构建、冲突检测。
-- `component-map.ts`、`path-to-component.ts`：组件路径和页面组件解析。
+- `BackendRouteView.tsx`：按当前地址显示页面；目录进入第一个可显示的子菜单，菜单中没有的地址显示 404。
+- `route-transform.ts`：把后端菜单转换为侧栏菜单和“地址 → 页面”索引，查找当前页面所在的各级菜单，检测冲突。
+- `component-map.ts`：组件路径到页面组件的解析。
 
 ## 3. 子模块职责摘要
 
@@ -20,12 +20,12 @@
 | `AppRouter.tsx` | 固定公开路由、OAuth 回调页、主布局壳路由和 404 入口 |
 | `AuthGuard.tsx` | 等待共享恢复与用户/动态菜单初始化；401回登录，依赖或协议失败显示重试 |
 | `public-routes.ts` | `/login`、`/register`、`/forgot-password`、`/oauth/callback` 等公开路径匹配 |
-| `BackendRouteView.tsx` | 根据路径或组件名渲染真实页面 |
-| `route-transform.ts` | 规范化后端菜单并生成 `routeComponentMap` |
+| `BackendRouteView.tsx` | 渲染当前地址对应的页面、跳转目录或显示 404 |
+| `route-transform.ts` | `buildMenus` 生成菜单，`indexMenus` 生成页面索引，`findMenuChain` 供侧栏高亮和面包屑使用 |
 
 ## 4. 依赖方向
 
-- `router` 依赖 `pages`、`layouts`、`store/modules/user`、`store/modules/permission`、`store/modules/tagsView`。
+- `router` 依赖 `pages`、`layouts`、`store/modules/user`、`store/modules/permission`。
 - 上游由 `App.tsx` 直接接入。
 
 ## 5. 典型调用链
@@ -46,7 +46,8 @@ App.tsx
 ## 6. 公共约束
 
 - `/login`、`/oauth/callback`、`/register`、`/forgot-password`、`/401`、`/index` 等固定路由必须稳定存在。
-- 后端返回的特殊组件名 `Layout`、`ParentView`、`InnerLink` 由本目录做特殊处理。
+- 后端返回的特殊组件名 `Layout`、`ParentView`、`InnerLink` 由本目录做特殊处理；外部网址原样保留，点击时在新窗口打开。
+- 只有菜单中分配的页面可以打开，不按地址推测页面组件。
 - 路由冲突需要在 `route-transform.ts` 阶段显式检测，而不是等运行时偶发 404。
 - 用户信息或动态路由初始化失败时，守卫必须清理本地会话；只有明确401/匿名才回登录，403/503/网络失败显示错误及显式重试，不能继续渲染受保护布局。
 - `BrowserRouter.basename` 使用 Vite 的 `import.meta.env.BASE_URL`；`VITE_APP_CONTEXT_PATH` 经构建配置校验后决定同一个 base，菜单和应用内导航不手工拼接部署前缀。

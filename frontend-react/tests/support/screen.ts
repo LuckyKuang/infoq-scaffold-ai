@@ -24,6 +24,8 @@ const internals = (element: Element, prefix: string) => {
   const key = Object.keys(element).find((name) => name.startsWith(prefix));
   return key ? (element as unknown as Record<string, Fiber>)[key] : undefined;
 };
+/** 渲染这个元素的组件；只用于读取不会改变的属性。 */
+export const fiberOf = (element: Element) => internals(element, '__reactFiber$') ?? null;
 const SUSPENSE = 13;
 
 /** 按需加载的页面尚未就绪：正在显示占位内容，或跳转时仍停留在原来的页面。 */
@@ -46,7 +48,7 @@ export const settle = async () => {
   for (let quiet = 0, round = 0; quiet < 4 && round < 200; round++) {
     await new Promise<void>((resolve) => realImmediate(resolve));
     // 零延迟定时器实际至少等 1 毫秒
-    if (quiet) await new Promise((resolve) => realTimeout(resolve, 1));
+    if (quiet || backend.busy()) await new Promise((resolve) => realTimeout(resolve, 1));
     for (let wait = 0; quiet === 2 && wait < 2000 && loadingPage(); wait++) await new Promise((resolve) => realTimeout(resolve, 2));
     const current = content();
     quiet = !backend.busy() && current === previous ? quiet + 1 : 0;
@@ -82,7 +84,7 @@ const shown = (selector: string, root: ParentNode = document) => [...root.queryS
 const nameOf = (button: Element) => {
   const text = button.getAttribute('aria-label') || textOf(button);
   if (compact(text)) return compact(text);
-  for (let fiber = internals(button, '__reactFiber$') ?? null; fiber; fiber = fiber.return) {
+  for (let fiber = fiberOf(button); fiber; fiber = fiber.return) {
     if (fiber.type === Tooltip) return compact(String(fiber.memoizedProps?.title ?? ''));
     if (fiber.type === 'td' || fiber.type === 'form') break;
   }
@@ -147,6 +149,12 @@ const pickFromPopup = async (option: string) => {
   await press(item);
 };
 
+/** 可以选择时分的日期控件需要点“确定”才生效。 */
+const confirmDate = async () => {
+  const button = shown('.ant-picker-ok')[0];
+  if (button) await press(button);
+};
+
 const CHOICES = '.ant-radio-wrapper, .ant-radio-button-wrapper, .ant-checkbox-wrapper';
 
 export class Field {
@@ -167,9 +175,12 @@ export class Field {
           await press(shown(first > date ? '.ant-picker-header-prev-btn' : '.ant-picker-header-next-btn', panel)[0]);
         }
         await press(day()!);
+        await confirmDate();
       }
-      const ok = shown('.ant-picker-ok button')[0];
-      if (ok) await press(ok);
+    } else if (this.find('.ant-picker')) {
+      await press(this.find('.ant-picker-input input')!);
+      await type(this.find<HTMLInputElement>('.ant-picker-input input')!, String(value));
+      await confirmDate();
     } else if (this.find('.ql-editor')) {
       this.find('.ql-editor')!.innerHTML = String(value);
       await settle();
@@ -251,6 +262,11 @@ export class Field {
     return inputs.length > 1 ? inputs : inputs[0];
   }
 
+  /** 最多可以输入的字数。 */
+  get limit() {
+    return this.find<HTMLInputElement>('input, textarea')!.maxLength;
+  }
+
   get disabled() {
     return [...this.item.querySelectorAll<HTMLInputElement>('input, textarea, button')].some((control) => control.disabled);
   }
@@ -291,6 +307,8 @@ export class Row {
   }
 
   isDisabled = (name: string) => isDisabled(this.button(name));
+
+  isSelectable = () => !this.element.querySelector<HTMLInputElement>('.ant-table-selection-column input')!.disabled;
 
   select = () => press(this.element.querySelector('.ant-table-selection-column input')!);
 
@@ -368,8 +386,17 @@ export class Screen {
     await new Screen(() => document.body).click(item);
   }
 
+  /** 当前打开的下拉菜单中的选项。 */
+  menuItems = () => shown('.ant-dropdown [role="menuitem"]').map((element) => clean(textOf(element)));
+
+  /** 在打开的下拉菜单中选择一项。 */
+  choose = (item: string) => press(shown('.ant-dropdown [role="menuitem"]').find((element) => clean(textOf(element)) === item)!);
+
   /** 点击没有名称的元素，例如图片。 */
   press = (selector: string) => press(this.find(selector));
+
+  /** 点击对话框以外的空白处。 */
+  pressOutside = () => press(shown('.ant-modal-wrap').at(-1)!);
 
   /** 点击独立的复选框。 */
   async check(name: string) {
@@ -459,8 +486,11 @@ export class Screen {
   selectAll = () => press(this.tableElement(0).querySelector('.ant-table-thead .ant-checkbox-input')!);
 
   /** 点击分页的页码。 */
+  currentPage = () => this.find('.ant-pagination-item-active')?.textContent;
+
   async goToPage(number: number) {
-    await press(this.all('.ant-pagination-item').find((element) => clean(element.textContent) === String(number))!);
+    const item = this.all('.ant-pagination-item').find((element) => clean(element.textContent) === String(number));
+    await press(item!.querySelector('a, button')!);
   }
 
   /** 修改每页条数。 */
@@ -482,6 +512,12 @@ export class Screen {
     const node = this.all('.ant-tree-treenode').find((element) => clean(element.textContent) === label);
     if (!node) throw new Error(`没有“${label}”，现有：${this.nodes().join('、')}`);
     await press(node.querySelector('.ant-tree-checkbox')!);
+  }
+
+  /** 展开或收起树节点。 */
+  async toggleNode(label: string) {
+    const node = this.all('.ant-tree-treenode').find((element) => clean(element.textContent) === label)!;
+    await press(node.querySelector('.ant-tree-switcher')!);
   }
 
   nodes = () => this.all('.ant-tree-treenode').map((element) => clean(element.textContent));

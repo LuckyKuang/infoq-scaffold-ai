@@ -1,196 +1,42 @@
+import { matchPath } from 'react-router-dom';
 import { create } from 'zustand';
 import { getRouters } from '@/api/menu';
+import { buildMenus, indexMenus, reportRouteConflicts, resolveAddress } from '@/router/route-transform';
 import type { AppRoute } from '@/types/router';
-import auth from '@/utils/permission';
-import {
-  buildRouteComponentMap,
-  filterAsyncRouter,
-  reportRouteConflicts,
-  type RouteComponentMapItem,
-  withAbsoluteRoutePaths
-} from '@/router/route-transform';
 
-const HOME_ROUTE: AppRoute = {
-  path: '/index',
-  name: 'index',
-  component: 'index',
-  meta: {
-    title: '首页',
-    icon: 'dashboard',
-    affix: true
-  }
-};
-
-const PROFILE_ROUTE: AppRoute = {
-  path: '/user',
-  hidden: true,
-  redirect: 'noredirect',
-  children: [
-    {
-      path: 'profile',
-      name: 'Profile',
-      component: 'system/user/profile/index',
-      meta: {
-        title: '个人中心',
-        icon: 'user'
-      }
-    }
-  ]
-};
-
-const cloneRoute = <T>(route: T): T => JSON.parse(JSON.stringify(route));
-
-const cloneRouteList = (routes: AppRoute[]) => {
-  if (!Array.isArray(routes)) {
-    throw new Error('路由响应 data 必须是数组');
-  }
-  return JSON.parse(JSON.stringify(routes)) as AppRoute[];
-};
-
-const hasRoutePath = (routes: AppRoute[], targetPath: string): boolean => {
-  return routes.some((route) => route.path === targetPath || (route.children ? hasRoutePath(route.children, targetPath) : false));
-};
-
-const withHomeMeta = (routes: AppRoute[]): AppRoute[] => {
-  return routes.map((route) => {
-    const next: AppRoute = {
-      ...route,
-      children: route.children ? withHomeMeta(route.children) : route.children
-    };
-
-    if (next.path !== HOME_ROUTE.path) {
-      return next;
-    }
-
-    const title = next.meta?.title || HOME_ROUTE.meta?.title;
-    const icon = next.meta?.icon && next.meta.icon !== '#' ? next.meta.icon : HOME_ROUTE.meta?.icon;
-
-    next.meta = {
-      ...next.meta,
-      title,
-      icon,
-      affix: next.meta?.affix ?? HOME_ROUTE.meta?.affix
-    };
-
-    return next;
-  });
-};
-
-const ensureStaticRoutes = (routes: AppRoute[]): AppRoute[] => {
-  const next = withHomeMeta([...routes]);
-
-  if (!hasRoutePath(next, HOME_ROUTE.path)) {
-    next.unshift(cloneRoute(HOME_ROUTE));
-  }
-
-  if (!hasRoutePath(next, '/user/profile')) {
-    next.push(cloneRoute(PROFILE_ROUTE));
-  }
-
-  return next;
-};
-
-const normalizeSidebarRoutes = (routes: AppRoute[]): AppRoute[] => {
-  return routes.flatMap((route) => {
-    const next = {
-      ...route,
-      children: route.children ? normalizeSidebarRoutes(route.children) : route.children
-    };
-
-    if (next.path === '/' && !next.meta?.title && next.children?.length === 1) {
-      return next.children.map((child) => ({ ...child }));
-    }
-
-    return [next];
-  });
-};
-
-export const filterDynamicRoutes = (routes: AppRoute[]) => {
-  const res: AppRoute[] = [];
-  routes.forEach((route) => {
-    if (route.permissions) {
-      if (auth.hasPermiOr(route.permissions)) {
-        res.push(route);
-      }
-    } else if (route.roles) {
-      if (auth.hasRoleOr(route.roles)) {
-        res.push(route);
-      }
-    }
-  });
-  return res;
-};
+const HOME: AppRoute = { path: '/index', component: 'index', meta: { title: '首页', icon: 'dashboard' } };
+/** 不由后端菜单提供、也不显示在菜单中的页面。 */
+const FIXED_PAGES: AppRoute[] = [
+  { path: '/user/profile', component: 'system/user/profile/index', hidden: true, meta: { title: '个人中心', icon: 'user' } },
+  { path: '/message-center', hidden: true, meta: { title: '消息中心', icon: 'message' } }
+];
 
 type PermissionState = {
-  routes: AppRoute[];
-  addRoutes: AppRoute[];
-  defaultRoutes: AppRoute[];
-  topbarRouters: AppRoute[];
-  sidebarRouters: AppRoute[];
-  routeComponentMap: Record<string, RouteComponentMapItem>;
-  setRoutes: (newRoutes: AppRoute[]) => void;
-  setDefaultRoutes: (routes: AppRoute[]) => void;
-  setTopbarRoutes: (routes: AppRoute[]) => void;
-  setSidebarRouters: (routes: AppRoute[]) => void;
-  resetSidebarRouters: () => void;
-  generateRoutes: (isCurrent?: () => boolean) => Promise<AppRoute[]>;
-  getRouteByPath: (path: string) => RouteComponentMapItem | undefined;
-  getRouteByComponent: (component?: string) => RouteComponentMapItem | undefined;
+  /** 侧栏、顶部导航、搜索和面包屑共用的菜单树，地址均为完整地址。 */
+  menus: AppRoute[];
+  /** 完整地址到菜单的对照，包含目录、隐藏的详情页和固定页面。 */
+  pages: Record<string, AppRoute>;
+  /** isCurrent 返回 false 时，说明等待期间会话已失效，丢弃收到的菜单。 */
+  generateRoutes: (isCurrent: () => boolean) => Promise<void>;
+  /** 当前地址对应的菜单；详情页的地址带有编号，按规则匹配。 */
+  getPage: (address: string) => AppRoute | undefined;
 };
 
 export const usePermissionStore = create<PermissionState>((set, get) => ({
-  routes: [],
-  addRoutes: [],
-  defaultRoutes: [],
-  topbarRouters: [],
-  sidebarRouters: [],
-  routeComponentMap: {},
-  setRoutes: (newRoutes) => set((state) => ({ addRoutes: newRoutes, routes: [...state.defaultRoutes, ...newRoutes] })),
-  setDefaultRoutes: (routes) => set({ defaultRoutes: routes }),
-  setTopbarRoutes: (routes) => set({ topbarRouters: routes }),
-  setSidebarRouters: (routes) => set({ sidebarRouters: routes }),
-  resetSidebarRouters: () => set((state) => ({ sidebarRouters: ensureStaticRoutes(normalizeSidebarRoutes(state.defaultRoutes)) })),
-  generateRoutes: async (isCurrent = () => true) => {
-    const res = await getRouters();
-    if (!isCurrent()) return [];
-    const data = cloneRouteList(res.data);
-    const sdata: AppRoute[] = JSON.parse(JSON.stringify(data));
-    const rdata: AppRoute[] = JSON.parse(JSON.stringify(data));
-    const defaultData: AppRoute[] = JSON.parse(JSON.stringify(data));
-
-    const sidebarRoutes = ensureStaticRoutes(normalizeSidebarRoutes(withAbsoluteRoutePaths(filterAsyncRouter(sdata))));
-    const rewriteRoutes = withAbsoluteRoutePaths(filterAsyncRouter(rdata, true));
-    const defaultRoutes = withAbsoluteRoutePaths(filterAsyncRouter(defaultData));
-
-    reportRouteConflicts(rewriteRoutes);
-
-    const routeComponentMap = {
-      ...buildRouteComponentMap(ensureStaticRoutes(defaultRoutes)),
-      ...buildRouteComponentMap(rewriteRoutes)
-    };
-
-    set({
-      addRoutes: rewriteRoutes,
-      routes: ensureStaticRoutes(rewriteRoutes),
-      sidebarRouters: sidebarRoutes,
-      defaultRoutes: ensureStaticRoutes(defaultRoutes),
-      topbarRouters: defaultRoutes,
-      routeComponentMap
-    });
-
-    return rewriteRoutes;
+  menus: [],
+  pages: {},
+  generateRoutes: async (isCurrent) => {
+    const { data } = await getRouters();
+    if (!isCurrent()) return;
+    if (!Array.isArray(data)) throw new Error('路由响应 data 必须是数组');
+    const menus = buildMenus(data);
+    reportRouteConflicts(menus);
+    if (!indexMenus(menus)[HOME.path]) menus.unshift(HOME);
+    set({ menus, pages: indexMenus([...menus, ...FIXED_PAGES]) });
   },
-  getRouteByPath: (path) => {
-    const map = get().routeComponentMap;
-    const normalized = path.replace(/\/+/g, '/').replace(/\/$/, '') || '/';
-    return map[path] || map[normalized] || map[`${normalized}/index`];
-  },
-  getRouteByComponent: (component) => {
-    if (!component) {
-      return undefined;
-    }
-    const map = get().routeComponentMap;
-    const all = Object.values(map);
-    return all.find((item) => item.component === component && item.meta?.title) || all.find((item) => item.component === component);
+  getPage: (address) => {
+    const { pages } = get();
+    const path = resolveAddress(address);
+    return pages[path] ?? Object.values(pages).find((page) => matchPath(page.path, path));
   }
 }));

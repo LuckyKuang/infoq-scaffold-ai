@@ -1,27 +1,21 @@
-import type { ReactNode } from 'react';
-
 export interface RouteMeta {
   title?: string;
   icon?: string;
-  affix?: boolean;
   noCache?: boolean;
+  /** 内嵌网页的网址。 */
   link?: string;
+  /** 详情页所属的菜单，打开时突出显示。 */
   activeMenu?: string;
-  breadcrumb?: boolean;
 }
 
+/** 后端菜单接口返回的一项。 */
 export interface AppRoute {
   path: string;
   name?: string;
-  hidden?: boolean | string | number;
-  permissions?: string[];
-  roles?: string[];
-  alwaysShow?: boolean;
+  hidden?: boolean;
+  /** 路由参数，JSON 格式，例如 {"status":"0"}。 */
   query?: string;
-  parentPath?: string;
-  redirect?: string;
   component?: string;
   meta?: RouteMeta;
   children?: AppRoute[];
-  element?: ReactNode;
 }

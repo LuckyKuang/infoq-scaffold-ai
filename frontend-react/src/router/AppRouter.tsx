@@ -20,7 +20,7 @@ const Error404Page = lazy(() => import('@/pages/error/404'));
 
 NProgress.configure({ showSpinner: false });
 
-function RouterEffects() {
+export function RouterEffects() {
   const location = useLocation();
   const navigate = useNavigate();
 

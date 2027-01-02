@@ -115,3 +115,16 @@ export const isArray = (arg: string | string[]) => {
   }
   return Array.isArray(arg);
 };
+
+/** 密码强度，与后端一致：大小写字母、数字和特殊字符各至少一个。 */
+export const STRONG_PASSWORD = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+
+/** 设置新密码的表单规则，与后端字段校验一致。 */
+export const newPasswordRules = [
+  { required: true, message: '新密码不能为空' },
+  { min: 8, max: 30, message: '密码长度必须介于 8 和 30 之间' },
+  { pattern: STRONG_PASSWORD, message: '密码必须包含大写字母、小写字母、数字和特殊字符（@$!%*?&）' }
+];
+
+/** 文本长度上限的表单规则，数值与后端字段校验一致。 */
+export const maxLength = (label: string, max: number) => ({ max, message: `${label}长度不能超过${max}个字符` });

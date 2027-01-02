@@ -33,7 +33,7 @@ main.tsx
 辅助层还包括：
 
 - `store/modules/*`：承载用户、权限、标签页、设置、通知等前端状态
-- `layouts/*`：主布局、标签页、设置抽屉和 keep-alive 壳
+- `layouts/*`：主布局、标签页、设置抽屉和页面缓存
 - `utils/*`：请求、鉴权、缓存、加密、SSE、WebSocket、权限辅助
 
 ## 2. 各模块当前职责
@@ -44,9 +44,9 @@ main.tsx
 | `router/AppRouter.tsx` | 建立固定路由树并装配 `AuthGuard`/`MainLayout`/`BackendRouteView` | `BrowserRouter`、`Routes` |
 | `router/AuthGuard.tsx` | 等待共享浏览器恢复、`getInfo()` 与 `generateRoutes()`，成功后启动实时通道；匿名回登录，失败可重试 | `useUserStore.getState().getInfo()`、`usePermissionStore.getState().generateRoutes()`、`useUserStore.getState().initializeRealtimeChannels()` |
 | `router/public-routes.ts` | 登录前公开认证路径白名单匹配 | `isWhiteListRoute()` |
-| `router/BackendRouteView.tsx` | 根据路径或后端 `component` 值解析页面组件，并同步 tags view | `resolvePageComponent()`、`convertPathToComponent()` |
+| `router/BackendRouteView.tsx` | 按地址查找菜单中分配的页面；目录进入第一个子菜单，没有的地址显示 404 | `getPage()`、`resolvePageComponent()` |
 | `store/modules/user.ts` | 登录、拉取用户信息、登出、SSE/WebSocket 生命周期、退出失败本地清理 | `login()`、`getInfo()`、`logout()` |
-| `store/modules/permission.ts` | 获取后端菜单、转换路由、构建侧边栏与组件映射 | `generateRoutes()`、`buildRouteComponentMap()` |
+| `store/modules/permission.ts` | 获取后端菜单并转换为侧栏菜单和页面索引 | `generateRoutes()`、`buildMenus()`、`indexMenus()` |
 | `utils/request.ts` | 统一请求头、重复提交拦截、可选加解密、401 处理和下载 | axios request/response interceptors |
 | `pages/*` | 登录、首页、系统管理、监控、错误页和跳转页 | `src/pages/**` |
 
@@ -76,8 +76,8 @@ main.tsx
 登录后真正的后台页面入口来自 `usePermissionStore().generateRoutes()`：
 
 - 先通过 `getRouters()` 拉取后端菜单
-- 再经过 `filterAsyncRouter()`、`withAbsoluteRoutePaths()`、`buildRouteComponentMap()` 等转换
-- 最终得到 `sidebarRouters`、`topbarRouters`、`routes` 与 `routeComponentMap`
+- 再由 `buildMenus()` 补全地址、处理特殊组件，`reportRouteConflicts()` 提示重复的名称或地址
+- 最终得到侧栏使用的 `menus` 与按地址查找页面的 `pages`
 
 这说明当前 React admin 不是在前端手写完整菜单树，而是以“固定壳路由 + 后端动态页面映射”为主。
 
@@ -122,7 +122,7 @@ main.tsx
   - `settings`
   - `notice`
 
-其中 `permission` 模块不仅缓存路由结果，还维护 `routeComponentMap`，所以它本身就属于动态页面装配的一部分，而不只是 UI 偏好状态。
+其中 `permission` 模块不仅保存菜单，还维护按地址查找页面的索引，所以它本身就属于动态页面装配的一部分，而不只是 UI 偏好状态。
 
 ## 6. 公共约束
 

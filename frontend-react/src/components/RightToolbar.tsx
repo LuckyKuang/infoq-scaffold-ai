@@ -8,70 +8,36 @@ export type ToolbarColumn = {
 };
 
 type RightToolbarProps = {
-  showSearch?: boolean;
-  search?: boolean;
+  showSearch: boolean;
+  onShowSearchChange: (value: boolean) => void;
+  onQueryTable: () => void;
+  /** 可以选择是否显示的列；不需要时不传。 */
   columns?: ToolbarColumn[];
-  onShowSearchChange?: (value: boolean) => void;
-  onQueryTable?: () => void;
   onColumnsChange?: (columns: ToolbarColumn[]) => void;
 };
 
-export default function RightToolbar({
-  showSearch = true,
-  search = true,
-  columns,
-  onShowSearchChange,
-  onQueryTable,
-  onColumnsChange
-}: RightToolbarProps) {
-  const columnItems =
-    columns?.map((column) => ({
-      key: column.key,
-      label: column.label
-    })) || [];
-
-  const selectedKeys = (columns || []).filter((column) => column.visible).map((column) => column.key);
+export default function RightToolbar({ showSearch, onShowSearchChange, onQueryTable, columns, onColumnsChange }: RightToolbarProps) {
+  const updateColumns = ({ selectedKeys }: { selectedKeys: string[] }) =>
+    onColumnsChange?.(columns!.map((column) => ({ ...column, visible: selectedKeys.includes(column.key) })));
 
   return (
     <Space className="right-toolbar-actions" size={8}>
-      {search && (
-        <Tooltip title={showSearch ? '隐藏搜索' : '显示搜索'}>
-          <Button
-            shape="circle"
-            icon={<SearchOutlined />}
-            onClick={() => {
-              onShowSearchChange?.(!showSearch);
-            }}
-          />
-        </Tooltip>
-      )}
-      <Tooltip title="刷新">
-        <Button shape="circle" icon={<ReloadOutlined />} onClick={() => onQueryTable?.()} />
+      <Tooltip title={showSearch ? '隐藏搜索' : '显示搜索'}>
+        <Button shape="circle" icon={<SearchOutlined />} onClick={() => onShowSearchChange(!showSearch)} />
       </Tooltip>
-      {columns && columns.length > 0 && (
+      <Tooltip title="刷新">
+        <Button shape="circle" icon={<ReloadOutlined />} onClick={onQueryTable} />
+      </Tooltip>
+      {columns && (
         <Tooltip title="显示/隐藏列">
           <Dropdown
             menu={{
-              items: columnItems,
+              items: columns.map(({ key, label }) => ({ key, label })),
               selectable: true,
               multiple: true,
-              selectedKeys,
-              onSelect: ({ selectedKeys: keys }) => {
-                const visibleKeys = new Set(keys);
-                const next = columns.map((column) => ({
-                  ...column,
-                  visible: visibleKeys.has(column.key)
-                }));
-                onColumnsChange?.(next);
-              },
-              onDeselect: ({ selectedKeys: keys }) => {
-                const visibleKeys = new Set(keys);
-                const next = columns.map((column) => ({
-                  ...column,
-                  visible: visibleKeys.has(column.key)
-                }));
-                onColumnsChange?.(next);
-              }
+              selectedKeys: columns.filter((column) => column.visible).map((column) => column.key),
+              onSelect: updateColumns,
+              onDeselect: updateColumns
             }}
             trigger={['click']}
           >

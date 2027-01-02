@@ -1,9 +1,10 @@
-import { Dropdown, message, Tooltip } from 'antd';
+import { Dropdown, Tooltip } from 'antd';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AppSize } from '@/store/modules/app';
 import { useAppStore } from '@/store/modules/app';
 import SvgIcon from '@/components/SvgIcon';
+import modal from '@/utils/modal';
 
 const sizeOptions: Array<{ label: string; value: AppSize }> = [
   { label: '较大', value: 'large' },
@@ -28,7 +29,7 @@ export default function SizeSelect() {
         items,
         onClick: ({ key }) => {
           setSize(key as AppSize);
-          message.success(t('navbar.layoutSizeUpdated'));
+          modal.msgSuccess(t('navbar.layoutSizeUpdated'));
         }
       }}
       trigger={['click']}
@@ -37,9 +38,21 @@ export default function SizeSelect() {
     >
       <span style={{ display: 'inline-flex' }}>
         <Tooltip title={t('navbar.layoutSize')} open={dropdownOpen ? false : undefined}>
-          <div style={{ display: 'flex', alignItems: 'center', cursor: 'pointer', padding: '0 4px' }}>
+          <button
+            type="button"
+            aria-label={t('navbar.layoutSize')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              cursor: 'pointer',
+              padding: '0 4px',
+              border: 0,
+              background: 'transparent',
+              color: 'inherit'
+            }}
+          >
             <SvgIcon iconClass="size" size={18} title={t('navbar.layoutSize')} />
-          </div>
+          </button>
         </Tooltip>
       </span>
     </Dropdown>

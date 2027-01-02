@@ -1,106 +1,43 @@
 import { runtimeConfig } from '@/config/runtime';
 import { getToken } from '@/utils/auth';
-import { useNoticeStore } from '@/store/modules/notice';
+import { handlePush, withCredentials } from '@/utils/sse';
 
-let ws: WebSocket | null = null;
-let heartBeatTimer: ReturnType<typeof setInterval> | null = null;
-let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-let activeBaseUrl = '';
-let activeTargetUrl = '';
+const HEARTBEAT_INTERVAL = 10_000;
+const RECONNECT_DELAY = 3_000;
 
-const clearTimers = () => {
-  if (heartBeatTimer) {
-    clearInterval(heartBeatTimer);
-    heartBeatTimer = null;
-  }
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  }
-};
-
-const scheduleReconnect = () => {
-  if (!activeBaseUrl) {
-    return;
-  }
-  if (reconnectTimer) {
-    return;
-  }
-  reconnectTimer = setTimeout(() => {
-    reconnectTimer = null;
-    initWebSocket(activeBaseUrl);
-  }, 3000);
-};
-
-const closeSocket = () => {
-  clearTimers();
-  const socket = ws;
-  if (socket) {
-    socket.onopen = null;
-    socket.onmessage = null;
-    socket.onerror = null;
-    socket.onclose = null;
-    socket.close();
-  }
-  ws = null;
-};
-
-export const initWebSocket = (url: string) => {
-  if (!runtimeConfig.websocket) {
-    closeSocket();
-    return;
-  }
-
-  const token = getToken();
-  if (!token) {
-    closeSocket();
-    return;
-  }
-
-  const targetUrl = `${url}?Authorization=Bearer ${token}&clientid=${runtimeConfig.clientId}`;
-  if (activeTargetUrl === targetUrl && ws) {
-    return;
-  }
-
-  activeBaseUrl = url;
-  activeTargetUrl = targetUrl;
-  closeSocket();
-  ws = new WebSocket(targetUrl);
-
-  ws.onopen = () => {
-    heartBeatTimer = setInterval(() => {
-      ws?.send(JSON.stringify({ type: 'ping' }));
-    }, 10000);
-  };
-
-  ws.onmessage = (evt) => {
-    if (typeof evt.data === 'string' && evt.data.includes('ping')) {
-      return;
-    }
-    try {
-      const event = JSON.parse(String(evt.data)) as { type?: string };
-      if (event.type === 'message') {
-        void useNoticeStore.getState().refresh();
-      }
-    } catch {
-      // 只处理结构化消息刷新事件，其他 WebSocket 载荷不进入个人消息盒子。
-    }
-  };
-
-  ws.onerror = () => {
-    scheduleReconnect();
-  };
-
-  ws.onclose = () => {
-    clearTimers();
-    ws = null;
-    activeTargetUrl = '';
-    scheduleReconnect();
-  };
-};
+let socket: WebSocket | undefined;
+let activeUrl = '';
+let heartbeat: ReturnType<typeof setInterval> | undefined;
+let reconnect: ReturnType<typeof setTimeout> | undefined;
 
 export const closeWebSocket = () => {
-  activeBaseUrl = '';
-  activeTargetUrl = '';
-  closeSocket();
+  clearInterval(heartbeat);
+  clearTimeout(reconnect);
+  activeUrl = '';
+  if (socket) {
+    socket.onclose = null;
+    socket.onmessage = null;
+    socket.close();
+    socket = undefined;
+  }
+};
+
+/** 建立连接；已有相同的连接时保持不变。断开后定时重连，直到退出登录。 */
+export const initWebSocket = (baseUrl: string) => {
+  const url = withCredentials(baseUrl);
+  if (activeUrl === url) return;
+  closeWebSocket();
+  if (!runtimeConfig.websocket || !getToken()) return;
+  activeUrl = url;
+  const connection = new WebSocket(url);
+  socket = connection;
+  connection.onmessage = handlePush;
+  connection.onopen = () => {
+    heartbeat = setInterval(() => connection.send(JSON.stringify({ type: 'ping' })), HEARTBEAT_INTERVAL);
+  };
+  // 出错时浏览器随后也会触发关闭
+  connection.onclose = () => {
+    closeWebSocket();
+    reconnect = setTimeout(() => initWebSocket(baseUrl), RECONNECT_DELAY);
+  };
 };
