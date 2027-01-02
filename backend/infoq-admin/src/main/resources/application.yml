@@ -264,6 +264,11 @@ infoq:
     # 默认关闭；Broker URI、账号与密码仅通过部署环境变量注入。
     enabled: false
     required: false
+    # 消息处理失败后在内存中重试：次数包括第一次（1 表示不重试），间隔从 initial-delay 开始加倍
+    consume-retry:
+      max-attempts: 3
+      initial-delay: 1s
+      max-pending: 1000
     v3:
       enabled: false
       uri: ${MQTT_V3_URI:}

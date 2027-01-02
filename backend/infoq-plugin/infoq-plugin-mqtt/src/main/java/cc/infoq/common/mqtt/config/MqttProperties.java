@@ -15,6 +15,19 @@ public class MqttProperties {
     private boolean required;
     private ProtocolProperties v3 = new ProtocolProperties();
     private ProtocolProperties v5 = new ProtocolProperties();
+    private ConsumeRetry consumeRetry = new ConsumeRetry();
+
+    /** 消息处理失败后的重试，两个协议共用 */
+    @Data
+    public static class ConsumeRetry {
+
+        /** 处理次数上限，包括第一次；1 表示不重试 */
+        private int maxAttempts = 3;
+        /** 第一次重试前的等待时间，之后每次加倍 */
+        private Duration initialDelay = Duration.ofSeconds(1);
+        /** 等待重试的消息数量上限，超过后新的失败消息不再重试 */
+        private int maxPending = 1000;
+    }
 
     @Data
     public static class ProtocolProperties {

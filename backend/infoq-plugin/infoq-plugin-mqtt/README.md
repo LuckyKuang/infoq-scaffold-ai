@@ -11,6 +11,10 @@ infoq:
   mqtt:
     enabled: false
     required: false
+    consume-retry:
+      max-attempts: 3
+      initial-delay: 1s
+      max-pending: 1000
     v3:
       enabled: false
     v5:
@@ -21,7 +25,9 @@ infoq:
 - v3 与 v5 使用独立 URI、Client ID、认证、TLS、订阅、QoS 和超时配置；两个协议即使连接同一 Broker 也必须使用不同 Client ID。
 - 发布请求必须显式选择协议。指定协议关闭或不可用时不会自动降级到另一协议。
 - 协议只有在连接并完成配置订阅后才可发布。订阅失败会关闭该协议客户端；`required=true` 阻止应用启动并关闭已创建客户端，`required=false` 允许主应用继续运行但发布明确返回不可用。
-- 某个 `MqttMessageHandler` 抛出异常时只计入消费失败并记录日志，不断开连接，也不影响其他处理器和后续消息；需要重试的业务必须自行保存消息。
+- 某个 `MqttMessageHandler` 抛出异常时不断开连接，也不影响其他处理器和后续消息；只对失败的处理器延迟重试，默认连同第一次共处理 3 次，间隔从 1 秒开始加倍（`consume-retry`）。次数用完、等待重试的消息超过 `max-pending` 或应用正在关闭时放弃，记录错误日志并计入 `consumeAbandoned`；`max-attempts: 1` 表示不重试。
+- 处理器必须能重复处理同一条消息。重试的消息会晚于后到的消息，只关心最新状态的处理器应比较 `receivedAt`，不要用旧消息覆盖新状态。
+- 等待重试的消息只在内存中，应用重启后丢失；不能丢失的业务必须先保存消息再处理。
 
 ## 3. 边界
 

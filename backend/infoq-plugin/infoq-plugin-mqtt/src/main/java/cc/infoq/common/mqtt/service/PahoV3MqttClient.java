@@ -1,7 +1,6 @@
 package cc.infoq.common.mqtt.service;
 
 import cc.infoq.common.mqtt.MqttInboundMessage;
-import cc.infoq.common.mqtt.MqttMessageHandler;
 import cc.infoq.common.mqtt.MqttProtocol;
 import cc.infoq.common.mqtt.MqttPublishCommand;
 import cc.infoq.common.mqtt.config.MqttProperties;
@@ -17,17 +16,17 @@ import java.util.concurrent.atomic.AtomicLong;
 final class PahoV3MqttClient implements MqttProtocolClient, MqttCallbackExtended {
 
     private final MqttProperties.ProtocolProperties properties;
-    private final List<MqttMessageHandler> handlers;
+    private final MqttInboundMessageDispatcher dispatcher;
     private final MqttPluginMonitor monitor;
     private final MqttAsyncClient client;
     private final AtomicLong subscriptionEpoch = new AtomicLong();
     private volatile boolean subscriptionsReady;
 
     PahoV3MqttClient(MqttProperties.ProtocolProperties properties,
-                     List<MqttMessageHandler> handlers,
+                     MqttInboundMessageDispatcher dispatcher,
                      MqttPluginMonitor monitor) {
         this.properties = properties;
-        this.handlers = handlers;
+        this.dispatcher = dispatcher;
         this.monitor = monitor;
         try {
             this.client = new MqttAsyncClient(properties.getUri(), properties.getClientId(), new MemoryPersistence());
@@ -97,7 +96,7 @@ final class PahoV3MqttClient implements MqttProtocolClient, MqttCallbackExtended
     public void messageArrived(String topic, MqttMessage message) {
         MqttInboundMessage inbound = new MqttInboundMessage(MqttProtocol.V3_1_1, topic, message.getPayload(),
             message.getQos(), message.isRetained(), message.isDuplicate(), Instant.now(), null);
-        MqttInboundMessageDispatcher.dispatch(MqttProtocol.V3_1_1, inbound, handlers, monitor);
+        dispatcher.dispatch(MqttProtocol.V3_1_1, inbound);
     }
 
     @Override

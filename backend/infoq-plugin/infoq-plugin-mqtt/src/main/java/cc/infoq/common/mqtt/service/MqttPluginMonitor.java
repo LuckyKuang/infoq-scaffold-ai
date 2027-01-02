@@ -76,6 +76,11 @@ public class MqttPluginMonitor {
         protocolMetrics.lastFailure.set(failure.getClass().getSimpleName());
     }
 
+    /** 重试后仍然失败、不再处理的消息 */
+    public void consumeAbandoned(MqttProtocol protocol) {
+        metrics.get(protocol).consumeAbandoned.incrementAndGet();
+    }
+
     public MqttPluginStatus status() {
         Map<MqttProtocol, MqttProtocolStatus> statuses = new EnumMap<>(MqttProtocol.class);
         metrics.forEach((protocol, protocolMetrics) -> statuses.put(protocol, protocolMetrics.status()));
@@ -98,6 +103,7 @@ public class MqttPluginMonitor {
         private final AtomicLong consumeFailures = new AtomicLong();
         private final AtomicLong lastConsumeDurationMs = new AtomicLong();
         private final AtomicLong totalConsumeDurationMs = new AtomicLong();
+        private final AtomicLong consumeAbandoned = new AtomicLong();
 
         private ProtocolMetrics(boolean enabled) {
             this.enabled = enabled;
@@ -107,7 +113,7 @@ public class MqttPluginMonitor {
             return new MqttProtocolStatus(enabled, connected.get(), lastFailure.get(), connectionFailures.get(),
                 reconnects.get(), subscriptions.get(), published.get(), publishFailures.get(),
                 lastPublishDurationMs.get(), totalPublishDurationMs.get(), consumed.get(), consumeFailures.get(),
-                lastConsumeDurationMs.get(), totalConsumeDurationMs.get());
+                lastConsumeDurationMs.get(), totalConsumeDurationMs.get(), consumeAbandoned.get());
         }
 
         private void recordPublishDuration(long durationNanos) {

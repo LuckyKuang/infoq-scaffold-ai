@@ -2,6 +2,8 @@ package cc.infoq.common.mqtt.config;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.Duration;
 import java.util.List;
@@ -27,6 +29,38 @@ class MqttPropertiesValidatorTest {
         properties.getV3().setCompletionTimeout(Duration.ofNanos(999_999));
 
         assertEquals("MQTT V3_1_1 completion timeout must be at least 1 millisecond", assertThrows(IllegalStateException.class, () -> MqttPropertiesValidator.validate(properties)).getMessage());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "0,  PT1S,     1, max attempts must be between 1 and 10",
+        "11, PT1S,     1, max attempts must be between 1 and 10",
+        "3,  PT0S,     1, initial delay must be between 1 millisecond and 1 hour",
+        "3,  PT1H0.1S, 1, initial delay must be between 1 millisecond and 1 hour",
+        "3,  ,         1, initial delay must be between 1 millisecond and 1 hour",
+        "3,  PT1S,     0, max pending must be positive"
+    })
+    void shouldRejectUnusableConsumeRetry(int attempts, Duration delay, int pending, String reason) {
+        assertEquals("MQTT consume retry " + reason, assertThrows(IllegalStateException.class,
+            () -> MqttPropertiesValidator.validate(retrying(attempts, delay, pending))).getMessage());
+    }
+
+    @Test
+    void shouldAcceptConsumeRetryBounds() {
+        assertDoesNotThrow(() -> MqttPropertiesValidator.validate(retrying(1, Duration.ofMillis(1), 1)));
+        assertDoesNotThrow(() -> MqttPropertiesValidator.validate(retrying(10, Duration.ofHours(1), 1)));
+        MqttProperties missing = validV3Properties();
+        missing.setConsumeRetry(null);
+        assertEquals("MQTT consume retry configuration must not be null",
+            assertThrows(IllegalStateException.class, () -> MqttPropertiesValidator.validate(missing)).getMessage());
+    }
+
+    private static MqttProperties retrying(int attempts, Duration delay, int pending) {
+        MqttProperties properties = validV3Properties();
+        properties.getConsumeRetry().setMaxAttempts(attempts);
+        properties.getConsumeRetry().setInitialDelay(delay);
+        properties.getConsumeRetry().setMaxPending(pending);
+        return properties;
     }
 
     @Test

@@ -13,5 +13,6 @@ public record MqttProtocolStatus(boolean enabled,
                                  long consumed,
                                  long consumeFailures,
                                  long lastConsumeDurationMs,
-                                 long totalConsumeDurationMs) {
+                                 long totalConsumeDurationMs,
+                                 long consumeAbandoned) {
 }

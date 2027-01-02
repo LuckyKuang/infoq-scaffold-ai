@@ -16,6 +16,7 @@ public class MqttClientRegistry implements MqttPublisher, AutoCloseable {
 
     private final MqttProperties properties;
     private final MqttPluginMonitor monitor;
+    private final MqttInboundMessageDispatcher dispatcher;
     private final Map<MqttProtocol, MqttProtocolClient> clients = new EnumMap<>(MqttProtocol.class);
 
     public MqttClientRegistry(MqttProperties properties,
@@ -23,12 +24,13 @@ public class MqttClientRegistry implements MqttPublisher, AutoCloseable {
                               List<MqttMessageHandler> handlers) {
         this.properties = properties;
         this.monitor = monitor;
+        this.dispatcher = new MqttInboundMessageDispatcher(handlers, monitor, properties.getConsumeRetry());
         try {
             if (properties.getV3().isEnabled()) {
-                createClient(MqttProtocol.V3_1_1, () -> new PahoV3MqttClient(properties.getV3(), handlers, monitor));
+                createClient(MqttProtocol.V3_1_1, () -> new PahoV3MqttClient(properties.getV3(), dispatcher, monitor));
             }
             if (properties.getV5().isEnabled()) {
-                createClient(MqttProtocol.V5, () -> new PahoV5MqttClient(properties.getV5(), handlers, monitor));
+                createClient(MqttProtocol.V5, () -> new PahoV5MqttClient(properties.getV5(), dispatcher, monitor));
             }
             connectEnabledProtocols();
         } catch (RuntimeException ex) {
@@ -42,6 +44,7 @@ public class MqttClientRegistry implements MqttPublisher, AutoCloseable {
                        Map<MqttProtocol, MqttProtocolClient> protocolClients) {
         this.properties = properties;
         this.monitor = monitor;
+        this.dispatcher = new MqttInboundMessageDispatcher(List.of(), monitor, properties.getConsumeRetry());
         try {
             this.clients.putAll(protocolClients);
             connectEnabledProtocols();
@@ -82,6 +85,7 @@ public class MqttClientRegistry implements MqttPublisher, AutoCloseable {
                 log.warn("MQTT {} close failed: {}", protocol, ex.getClass().getSimpleName());
             }
         });
+        dispatcher.close();
     }
 
     private void connectEnabledProtocols() {

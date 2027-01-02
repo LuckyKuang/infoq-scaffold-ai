@@ -19,17 +19,17 @@ import java.util.concurrent.atomic.AtomicLong;
 final class PahoV5MqttClient implements MqttProtocolClient, MqttCallback {
 
     private final MqttProperties.ProtocolProperties properties;
-    private final List<MqttMessageHandler> handlers;
+    private final MqttInboundMessageDispatcher dispatcher;
     private final MqttPluginMonitor monitor;
     private final MqttAsyncClient client;
     private final AtomicLong subscriptionEpoch = new AtomicLong();
     private volatile boolean subscriptionsReady;
 
     PahoV5MqttClient(MqttProperties.ProtocolProperties properties,
-                     List<MqttMessageHandler> handlers,
+                     MqttInboundMessageDispatcher dispatcher,
                      MqttPluginMonitor monitor) {
         this.properties = properties;
-        this.handlers = handlers;
+        this.dispatcher = dispatcher;
         this.monitor = monitor;
         try {
             this.client = new MqttAsyncClient(properties.getUri(), properties.getClientId(), new MemoryPersistence());
@@ -100,7 +100,7 @@ final class PahoV5MqttClient implements MqttProtocolClient, MqttCallback {
         MqttInboundMessage inbound = new MqttInboundMessage(MqttProtocol.V5, topic, message.getPayload(),
             message.getQos(), message.isRetained(), message.isDuplicate(), Instant.now(),
             fromPahoProperties(message.getProperties()));
-        MqttInboundMessageDispatcher.dispatch(MqttProtocol.V5, inbound, handlers, monitor);
+        dispatcher.dispatch(MqttProtocol.V5, inbound);
     }
 
     @Override

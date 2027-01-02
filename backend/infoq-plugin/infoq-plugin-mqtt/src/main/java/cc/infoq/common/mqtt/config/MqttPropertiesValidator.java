@@ -23,10 +23,27 @@ final class MqttPropertiesValidator {
         if (!v3.isEnabled() && !v5.isEnabled()) {
             throw new IllegalStateException("infoq.mqtt.enabled=true requires v3 or v5 to be enabled");
         }
+        validateConsumeRetry(properties.getConsumeRetry());
         validateProtocol(MqttProtocol.V3_1_1, v3);
         validateProtocol(MqttProtocol.V5, v5);
         if (v3.isEnabled() && v5.isEnabled() && v3.getClientId().equals(v5.getClientId())) {
             throw new IllegalStateException("MQTT v3 and v5 client IDs must be different");
+        }
+    }
+
+    private static void validateConsumeRetry(MqttProperties.ConsumeRetry retry) {
+        if (retry == null) {
+            throw new IllegalStateException("MQTT consume retry configuration must not be null");
+        }
+        if (retry.getMaxAttempts() < 1 || retry.getMaxAttempts() > 10) {
+            throw new IllegalStateException("MQTT consume retry max attempts must be between 1 and 10");
+        }
+        Duration delay = retry.getInitialDelay();
+        if (delay == null || delay.compareTo(Duration.ofMillis(1)) < 0 || delay.compareTo(Duration.ofHours(1)) > 0) {
+            throw new IllegalStateException("MQTT consume retry initial delay must be between 1 millisecond and 1 hour");
+        }
+        if (retry.getMaxPending() < 1) {
+            throw new IllegalStateException("MQTT consume retry max pending must be positive");
         }
     }
 

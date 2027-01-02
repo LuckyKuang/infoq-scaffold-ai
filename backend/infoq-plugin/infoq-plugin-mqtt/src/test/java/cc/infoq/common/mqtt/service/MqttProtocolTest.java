@@ -17,9 +17,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
@@ -237,11 +237,12 @@ class MqttProtocolTest {
 
     @ParameterizedTest
     @EnumSource(MqttProtocol.class)
-    @DisplayName("handlers: failures should be counted without dropping the connection")
-    void handlerFailuresAreCounted(MqttProtocol protocol) throws Exception {
+    @DisplayName("handlers: failures should be retried without dropping the connection")
+    void handlerFailuresAreRetried(MqttProtocol protocol) throws Exception {
         byte[] properties5 = protocol == MqttProtocol.V5 ? new byte[0] : null;
         use(protocol, "device/+");
-        List<String> seen = new ArrayList<>();
+        properties.getConsumeRetry().setInitialDelay(Duration.ofMillis(200));
+        List<String> seen = new CopyOnWriteArrayList<>();
         monitor = new MqttPluginMonitor(properties);
         registry = new MqttClientRegistry(properties, monitor, List.of(message -> {
             seen.add(message.topic());
@@ -251,10 +252,31 @@ class MqttProtocolTest {
         }));
         broker.deliver("device/bad", "x", 0, properties5);
         broker.deliver("device/good", "x", 0, properties5);
-        await("后续消息", () -> status(protocol).consumed() == 1);
-        assertEquals(List.of("device/bad", "device/good"), seen);
-        assertEquals(1, status(protocol).consumeFailures());
+        await("重试结束", () -> status(protocol).consumeAbandoned() == 1);
+        assertEquals(List.of("device/bad", "device/good", "device/bad", "device/bad"), seen);
+        assertEquals(1, status(protocol).consumed());
+        assertEquals(3, status(protocol).consumeFailures());
         assertEquals(1, broker.connects.size());
         assertTrue(status(protocol).connected());
+    }
+
+    @Test
+    @DisplayName("close: waiting retries should not run after the application released its resources")
+    void closingDropsWaitingRetries() throws Exception {
+        use(MqttProtocol.V5, "device/+");
+        properties.getConsumeRetry().setInitialDelay(Duration.ofMillis(300));
+        List<String> seen = new CopyOnWriteArrayList<>();
+        monitor = new MqttPluginMonitor(properties);
+        registry = new MqttClientRegistry(properties, monitor, List.of(message -> {
+            seen.add(message.topic());
+            throw new IllegalStateException("broken payload");
+        }));
+        broker.deliver("device/bad", "x", 0, new byte[0]);
+        await("第一次处理失败", () -> status(MqttProtocol.V5).consumeFailures() == 1);
+
+        registry.close();
+
+        Thread.sleep(600);
+        assertEquals(List.of("device/bad"), seen);
     }
 }
